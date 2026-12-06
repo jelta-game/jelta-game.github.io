@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JELTA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261206v13" />
+  <script>
+    (function () {
+      try {
+        var h = window.location.hash || '';
+        if (h.indexOf('#migrate=') === 0) {
+          var p = new URLSearchParams(h.slice(1));
+          var pid = (p.get('migrate') || '').trim().toUpperCase();
+          if (/^JLT-[A-Z0-9]{4,16}$/.test(pid)) {
+            localStorage.setItem('jelta_player_id_v1', pid);
+            var sid = parseInt(p.get('sid') || '', 10);
+            if (sid >= 100 && sid <= 999) localStorage.setItem('jelta_short_id_v1', String(sid));
+            var cat = parseInt(p.get('cat') || '', 10);
+            if (cat > 1700000000000) localStorage.setItem('jelta_created_at_v1', String(cat));
+            window.__jeltaMigrated = true;
+          }
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <!-- New Year Snowfall Overlay & Top Twinkling Garland -->
+  <canvas id="snowCanvas" class="ny-snow-canvas" aria-hidden="true"></canvas>
+  <div class="ny-garland" id="nyGarland" aria-hidden="true"></div>
+
+  <!-- Hidden SVG Sprite: Minimalist Gold Egg Currency & Crisp UI Icons -->
+  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="goldEggShiny" cx="34%" cy="26%" r="70%">
+        <stop offset="0%" stop-color="#fff8d6" />
+        <stop offset="35%" stop-color="#f5c518" />
+        <stop offset="85%" stop-color="#b8890b" />
+        <stop offset="100%" stop-color="#7a5905" />
+      </radialGradient>
+      <symbol id="icon-crystal" viewBox="0 0 32 32">
+        <path d="M16 3 C22.2 3 26 10.6 26 18.6 C26 24.8 21.8 29 16 29 C10.2 29 6 24.8 6 18.6 C6 10.6 9.8 3 16 3 Z"
+              fill="url(#goldEggShiny)" stroke="#f5c518" stroke-width="1"/>
+        <ellipse cx="12.4" cy="11.2" rx="2.1" ry="4.2" fill="#ffffff" opacity="0.55" transform="rotate(-18 12.4 11.2)"/>
+      </symbol>
+      <symbol id="icon-history" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M3 3v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M12 7v5l3.2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-trophy" viewBox="0 0 24 24">
+        <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-mail" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M3 7l9 6 9-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-vault" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 8.5V7M12 17v-1.5M8.5 12H7M17 12h-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-promo" viewBox="0 0 24 24">
+        <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <line x1="9" y1="7" x2="9" y2="19" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2.5"/>
+      </symbol>
+      <symbol id="icon-gift" viewBox="0 0 24 24">
+        <rect x="3" y="8" width="18" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 8H8.5a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8zm0 0h3.5a2.5 2.5 0 1 0 0-5C13 3 12 8 12 8z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="icon-chat" viewBox="0 0 24 24">
+        <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 1 1 16.1-3.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-leaderboard" viewBox="0 0 24 24">
+        <rect x="3" y="12" width="5" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <rect x="9.5" y="5" width="5" height="16" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <rect x="16" y="9" width="5" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="icon-nft-egg" viewBox="0 0 24 24">
+        <path d="M12 3 C16.6 3 19.5 8.8 19.5 14.3 C19.5 18.8 16.3 21.5 12 21.5 C7.7 21.5 4.5 18.8 4.5 14.3 C4.5 8.8 7.4 3 12 3 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M9 12.5 L12 9.5 L15 12.5 L12 16.5 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="icon-dice-mode" viewBox="0 0 24 24">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="8.5" cy="8.5" r="1.35" fill="currentColor"/>
+        <circle cx="15.5" cy="8.5" r="1.35" fill="currentColor"/>
+        <circle cx="12" cy="12" r="1.35" fill="currentColor"/>
+        <circle cx="8.5" cy="15.5" r="1.35" fill="currentColor"/>
+        <circle cx="15.5" cy="15.5" r="1.35" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-smile-mode" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <circle cx="9" cy="10" r="1.2" fill="currentColor"/>
+        <circle cx="15" cy="10" r="1.2" fill="currentColor"/>
+        <path d="M8.5 14.5 C9.5 16.4 14.5 16.4 15.5 14.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="icon-bank-mode" viewBox="0 0 24 24">
+        <path d="M3 10 L12 4 L21 10 Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <line x1="6" y1="10" x2="6" y2="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <line x1="10" y1="10" x2="10" y2="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <line x1="14" y1="10" x2="14" y2="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <line x1="18" y1="10" x2="18" y2="18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <line x1="3" y1="19.5" x2="21" y2="19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <!-- ==================== 1. TOP BAR ==================== -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <div class="brand">
+          <div class="brand-mark ny-brand-mark">
+            <svg class="ny-santa-hat" viewBox="0 0 28 20" width="22" height="16" aria-hidden="true">
+              <path d="M3 16 C6 5 17 2 24 9 L20 15 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2" stroke-linejoin="round"/>
+              <rect x="2" y="14" width="19" height="4.5" rx="2.2" fill="#f8fafc"/>
+              <circle cx="24.5" cy="9.5" r="2.6" fill="#ffffff"/>
+            </svg>
+            <svg width="22" height="22"><use href="#icon-crystal"/></svg>
+          </div>
+          <div class="brand-wordmark">
+            <span class="brand-name">JELTA</span>
+          </div>
+        </div>
+
+        <button type="button" class="profile-pill" id="profileOpenBtn" title="Профиль, аватар и закреплённые NFT">
+          <div class="profile-avatar-mini" id="headerAvatar"></div>
+          <span class="profile-nick" id="headerNick">Игрок</span>
+          <span class="profile-short-id" id="headerShortId">#000</span>
+          <div class="profile-pinned-nfts" id="headerPinnedNfts"></div>
+        </button>
+
+        <button type="button" class="mini-progress-pill" id="miniProgressBtn" title="Подробный график баланса">
+          <canvas id="miniProgressCanvas" width="68" height="24"></canvas>
+          <strong class="mini-prog-val" id="miniProgDelta">0</strong>
+        </button>
+      </div>
+
+      <div class="top-bar-right">
+        <!-- Collapsed Aquarium Trigger -->
+        <button type="button" class="bonus-pill" id="aquariumToggleBtn" title="Открыть аквариум с рыбками">
+          <span class="bonus-icon">🐟</span>
+          <span class="bonus-copy">
+            <span class="bonus-title" id="bonusBtnTitle">Аквариум</span>
+            <span class="bonus-sub" id="bonusBtnSub">Покормить рыбок</span>
+          </span>
+        </button>
+
+        <!-- Hidden legacy badge hook kept for JS sync -->
+        <span class="hidden" id="luckBadge"><span id="luckTimer">35s</span></span>
+
+        <!-- Balance + Top-up -->
+        <div class="balance-group">
+          <div class="balance-display-wrap">
+            <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+            <span class="balance-value" id="balanceDisplay">1 000</span>
+            <span class="balance-delta" id="balanceDelta"></span>
+          </div>
+          <button type="button" class="btn-topup" id="refillBtn" title="Додеп: поднимает баланс до 100 (доступно при балансе ниже 100)">Додеп</button>
+        </div>
+
+        <!-- Bank Vault Button -->
+        <button type="button" class="bank-pill" id="bankOpenBtn" title="Банк комиссии 1% (взлом сейфа)">
+          <svg width="16" height="16"><use href="#icon-vault"/></svg>
+          <span class="bank-pill-copy">
+            <span class="bank-pill-lbl">БАНК</span>
+            <strong class="bank-pill-val" id="headerBankVal">0</strong>
+          </span>
+        </button>
+
+        <!-- Prominent Colorful New Year Daily Wheel Button -->
+        <button type="button" class="ny-wheel-hero-btn" id="dailyOpenBtn" title="Новогоднее ежедневное колесо" aria-label="Новогоднее ежедневное колесо">
+          <span class="ny-wh-ico">🎄</span>
+          <span class="ny-wh-txt">Колесо</span>
+          <span class="icon-counter hidden" id="dailyReadyBadge">!</span>
+        </button>
+
+        <!-- Utility Icons -->
+        <div class="util-icons">
+          <button type="button" class="icon-btn" id="nftOpenBtn" title="NFT Яйца и Кейсы" aria-label="NFT Яйца">
+            <svg width="17" height="17"><use href="#icon-nft-egg"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="leaderboardOpenBtn" title="Топ игроков" aria-label="Топ игроков">
+            <svg width="17" height="17"><use href="#icon-leaderboard"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="chatOpenBtn" title="Общий чат игроков" aria-label="Чат">
+            <svg width="17" height="17"><use href="#icon-chat"/></svg>
+            <span class="icon-counter hidden" id="chatUnreadBadge">0</span>
+          </button>
+          <button type="button" class="icon-btn" id="promoOpenBtn" title="Промокоды" aria-label="Промокоды">
+            <svg width="17" height="17"><use href="#icon-promo"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="mailOpenBtn" title="Почта и переводы" aria-label="Почта">
+            <svg width="17" height="17"><use href="#icon-mail"/></svg>
+            <span class="icon-counter hidden" id="mailUnreadBadge">0</span>
+          </button>
+          <button type="button" class="icon-btn" id="achievementsOpenBtn" title="Достижения" aria-label="Достижения">
+            <svg width="17" height="17"><use href="#icon-trophy"/></svg>
+            <span class="icon-counter hidden" id="achCounterBadge">0</span>
+          </button>
+          <button type="button" class="icon-btn" id="historyOpenBtn" title="Последние игры" aria-label="Последние игры">
+            <svg width="17" height="17"><use href="#icon-history"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="soundToggle" title="Звук вкл/выкл" aria-label="Звук">🔊</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 2. NAVIGATION TABS ==================== -->
+    <div class="nav-bar-wrap">
+      <div class="mode-split-btn" id="modeSplitBtn" role="group" aria-label="Переключить раздел: Казино, Фарм или Банк">
+        <button type="button" class="mode-half active" data-mode="casino" title="Казино игры" aria-label="Казино игры">
+          <svg width="16" height="16"><use href="#icon-dice-mode"/></svg>
+        </button>
+        <span class="mode-slash" aria-hidden="true">/</span>
+        <button type="button" class="mode-half" data-mode="farm" title="Игры для фарма" aria-label="Игры для фарма">
+          <svg width="16" height="16"><use href="#icon-smile-mode"/></svg>
+        </button>
+        <span class="mode-slash" aria-hidden="true">/</span>
+        <button type="button" class="mode-half" data-mode="bank" title="Банк и вклады" aria-label="Банк и вклады" style="position:relative">
+          <svg width="16" height="16"><use href="#icon-bank-mode"/></svg>
+          <span class="bank-ready-dot hidden" id="bankReadyDot"></span>
+        </button>
+      </div>
+      <nav class="nav-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="coinflip" data-section="casino" role="tab" aria-selected="true">Желток / Белок</button>
+        <button type="button" class="tab-btn" data-tab="cups" data-section="casino" role="tab" aria-selected="false">Напёрстки</button>
+        <button type="button" class="tab-btn" data-tab="roulette" data-section="casino" role="tab" aria-selected="false">Рулетка</button>
+        <button type="button" class="tab-btn" data-tab="slots" data-section="casino" role="tab" aria-selected="false">Слоты</button>
+        <button type="button" class="tab-btn" data-tab="upgrader" data-section="casino" role="tab" aria-selected="false">Апгрейдер</button>
+        <button type="button" class="tab-btn" data-tab="eggcrash" data-section="casino" role="tab" aria-selected="false">Яйцо-краш</button>
+        <button type="button" class="tab-btn" data-tab="mines" data-section="casino" role="tab" aria-selected="false">Мины</button>
+        <button type="button" class="tab-btn" data-tab="plinko" data-section="casino" role="tab" aria-selected="false">Плинко</button>
+        <button type="button" class="tab-btn" data-tab="dice" data-section="casino" role="tab" aria-selected="false">Кубики</button>
+        <button type="button" class="tab-btn" data-tab="gram" data-section="casino" role="tab" aria-selected="false">$GRAM</button>
+        <button type="button" class="tab-btn" data-tab="cases" data-section="casino" role="tab" aria-selected="false">Кейсы</button>
+        <button type="button" class="tab-btn hidden" data-tab="flappy" data-section="farm" role="tab" aria-selected="false">Флэппи</button>
+        <button type="button" class="tab-btn hidden" data-tab="tower" data-section="farm" role="tab" aria-selected="false">Башня</button>
+        <button type="button" class="tab-btn hidden" data-tab="panflip" data-section="farm" role="tab" aria-selected="false">Омлет</button>
+        <button type="button" class="tab-btn hidden" data-tab="simon" data-section="farm" role="tab" aria-selected="false">Саймон</button>
+        <button type="button" class="tab-btn hidden" data-tab="quiz" data-section="farm" role="tab" aria-selected="false">Угадай NFT</button>
+        <button type="button" class="tab-btn hidden" data-tab="wires" data-section="farm" role="tab" aria-selected="false">Яйце-провода</button>
+        <button type="button" class="tab-btn hidden" data-tab="clicker" data-section="farm" role="tab" aria-selected="false">Кликер</button>
+        <button type="button" class="tab-btn hidden" data-tab="match3" data-section="farm" role="tab" aria-selected="false">Три в ряд</button>
+        <button type="button" class="tab-btn hidden" data-tab="gudetama" data-section="farm" role="tab" aria-selected="false">Гудетама</button>
+        <button type="button" class="tab-btn hidden" data-tab="deposits" data-section="bank" role="tab" aria-selected="false">Вклады</button>
+        <button type="button" class="tab-btn hidden" data-tab="nfthold" data-section="bank" role="tab" aria-selected="false">Холд NFT</button>
+      </nav>
+    </div>
+
+    <!-- Live Feed of Big Wins -->
+    <div class="live-feed-bar" id="liveFeedBar" aria-label="Лента крупных выигрышей">
+      <span class="live-feed-tag">LIVE</span>
+      <div class="live-feed-track" id="liveFeedTrack">
+        <span class="feed-chip">🔥 Лента крупных выигрышей JELTA CASINO</span>
+      </div>
+    </div>
+
+    <!-- ==================== 3. GAME AREA ==================== -->
+    <main class="game-area">
+
+      <!-- ==================== ROULETTE ==================== -->
+      <section class="game-panel" id="panel-roulette">
+        <!-- Subtle Radial Spotlight Stage -->
+        <div class="roulette-stage">
+          <div class="stage-meta-row">
+            <div class="stage-title-group">
+              <h2>Европейская Рулетка</h2>
+              <span class="meta-chip">Single Zero • 37 секторов</span>
+            </div>
+            <div class="history-strip">
+              <span class="history-label">Последние числа:</span>
+              <div class="roulette-history" id="rouletteHistory">
+                <span class="rh-empty">Сделайте первую ставку, чтобы начать историю</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="roulette-center-grid">
+            <!-- Wheel -->
+            <div class="wheel-column">
+              <div class="wheel-wrap">
+                <div class="wheel-pointer">▼</div>
+                <canvas id="rouletteCanvas" width="356" height="356"></canvas>
+              </div>
+              <div class="wheel-result-badge" id="rouletteResultBadge">
+                <span class="res-sub">Выберите фишку и поставьте на поле</span>
+              </div>
+            </div>
+
+            <!-- Grouped Felt Table with Clear Visual Dividers -->
+            <div class="table-column">
+              <div class="felt-table" id="rouletteFeltTable">
+                <!-- Group 1: Numbers & Columns -->
+                <div class="bet-group">
+                  <div class="bet-group-header">
+                    <span>ЧИСЛА (0–36 • ×36)</span>
+                    <span>КОЛОНКИ (×3)</span>
+                  </div>
+                  <div class="roulette-grid-wrap">
+                    <button type="button" class="r-cell r-zero" data-bet-type="number" data-bet-val="0"><span>0</span></button>
+                    <div class="r-numbers-grid" id="rouletteNumbersGrid"></div>
+                    <div class="r-columns-col">
+                      <button type="button" class="r-cell r-col-btn" data-bet-type="column" data-bet-val="3">2:1</button>
+                      <button type="button" class="r-cell r-col-btn" data-bet-type="column" data-bet-val="2">2:1</button>
+                      <button type="button" class="r-cell r-col-btn" data-bet-type="column" data-bet-val="1">2:1</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bet-group-divider"></div>
+
+                <!-- Group 2: Dozens -->
+                <div class="bet-group">
+                  <div class="bet-group-header">
+                    <span>ДЮЖИНЫ (×3)</span>
+                  </div>
+                  <div class="r-dozens">
+                    <button type="button" class="r-cell r-outside" data-bet-type="dozen" data-bet-val="1">1–12 <small>×3</small></button>
+                    <button type="button" class="r-cell r-outside" data-bet-type="dozen" data-bet-val="2">13–24 <small>×3</small></button>
+                    <button type="button" class="r-cell r-outside" data-bet-type="dozen" data-bet-val="3">25–36 <small>×3</small></button>
+                  </div>
+                </div>
+
+                <div class="bet-group-divider"></div>
+
+                <!-- Group 3: Colors & Even Money -->
+                <div class="bet-group">
+                  <div class="bet-group-header">
+                    <span>ЦВЕТА И ШАНСЫ 1:1 (×2)</span>
+                  </div>
+                  <div class="r-even-money">
+                    <button type="button" class="r-cell r-outside" data-bet-type="low" data-bet-val="low">1–18 <small>×2</small></button>
+                    <button type="button" class="r-cell r-outside" data-bet-type="even" data-bet-val="even">ЧЁТ <small>×2</small></button>
+                    <button type="button" class="r-cell r-outside r-red-btn" data-bet-type="color" data-bet-val="red">КРАСНОЕ <small>×2</small></button>
+                    <button type="button" class="r-cell r-outside r-black-btn" data-bet-type="color" data-bet-val="black">ЧЁРНОЕ <small>×2</small></button>
+                    <button type="button" class="r-cell r-outside" data-bet-type="odd" data-bet-val="odd">НЕЧЁТ <small>×2</small></button>
+                    <button type="button" class="r-cell r-outside" data-bet-type="high" data-bet-val="high">19–36 <small>×2</small></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 4. BET PANEL (Prominent SPIN CTA) ==================== -->
+        <div class="bet-panel">
+          <div class="bet-panel-stats">
+            <div class="bp-stat">
+              <span class="bp-label">ТЕКУЩАЯ СТАВКА</span>
+              <strong class="bp-number">
+                <svg width="16" height="16"><use href="#icon-crystal"/></svg>
+                <span id="rouletteTotalBet">0</span>
+              </strong>
+            </div>
+            <div class="bp-divider"></div>
+            <div class="bp-stat">
+              <span class="bp-label">ПОСЛЕДНИЙ ВЫИГРЫШ</span>
+              <strong class="bp-number">
+                <svg width="16" height="16"><use href="#icon-crystal"/></svg>
+                <span id="rouletteLastWin">0</span>
+              </strong>
+            </div>
+          </div>
+
+          <div class="bet-panel-chips">
+            <div class="chip-tray-top">
+              <span class="bp-label">НОМИНАЛ ФИШКИ</span>
+              <div class="chip-set-tabs" id="chipSetTabs">
+                <button type="button" class="chip-set-btn active" data-set="std">10 – 1K</button>
+                <button type="button" class="chip-set-btn" data-set="vip">VIP 5K – 100K</button>
+              </div>
+            </div>
+            <div class="chip-rack" id="chipRack">
+              <button type="button" class="chip chip-10 active" data-set="std" data-val="10">10</button>
+              <button type="button" class="chip chip-25" data-set="std" data-val="25">25</button>
+              <button type="button" class="chip chip-50" data-set="std" data-val="50">50</button>
+              <button type="button" class="chip chip-100" data-set="std" data-val="100">100</button>
+              <button type="button" class="chip chip-500" data-set="std" data-val="500">500</button>
+              <button type="button" class="chip chip-1000" data-set="std" data-val="1000">1K</button>
+
+              <button type="button" class="chip chip-5k hidden" data-set="vip" data-val="5000">5K</button>
+              <button type="button" class="chip chip-10k hidden" data-set="vip" data-val="10000">10K</button>
+              <button type="button" class="chip chip-25k hidden" data-set="vip" data-val="25000">25K</button>
+              <button type="button" class="chip chip-50k hidden" data-set="vip" data-val="50000">50K</button>
+              <button type="button" class="chip chip-100k hidden" data-set="vip" data-val="100000">100K</button>
+            </div>
+          </div>
+
+          <div class="bet-panel-controls">
+            <div class="secondary-controls">
+              <button type="button" class="btn-secondary" id="rouletteUndoBtn" title="Отменить последнюю фишку">↩ Отмена</button>
+              <button type="button" class="btn-secondary" id="rouletteRebetBtn" title="Повторить прошлую ставку">Повтор</button>
+              <button type="button" class="btn-secondary" id="rouletteDoubleBtn" title="Удвоить">×2</button>
+              <button type="button" class="btn-secondary" id="rouletteClearBtn" title="Очистить стол">Очистить</button>
+            </div>
+            <button type="button" class="btn-spin-hero" id="rouletteSpinBtn">КРУТИТЬ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLOTS (3-REEL MACHINE) ==================== -->
+      <section class="game-panel" id="panel-slots">
+        <div class="slots-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>Слоты 777</h2>
+              <div class="slots-header-actions">
+                <button type="button" class="btn-secondary btn-sm" id="slotsOddsBtn">Шансы</button>
+                <button type="button" class="btn-secondary btn-sm" id="slotsFastToggle">⚡ Быстро</button>
+                <span class="meta-chip">RTP 99%</span>
+              </div>
+            </div>
+
+            <div class="slot-cabinet" id="slotCabinet">
+              <div class="slot-winline"></div>
+              <div class="slot-reels-frame">
+                <div class="slot-reel-window"><div class="slot-reel-strip" id="slotReel0"></div></div>
+                <div class="slot-reel-window"><div class="slot-reel-strip" id="slotReel1"></div></div>
+                <div class="slot-reel-window"><div class="slot-reel-strip" id="slotReel2"></div></div>
+              </div>
+            </div>
+
+            <div class="slot-status" id="slotsStatus">НАЖМИТЕ «КРУТИТЬ», ЧТОБЫ ЗАПУСТИТЬ АВТОМАТ</div>
+
+            <div class="control-block" style="margin-top:14px">
+              <label class="control-label">Ставка (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="slotsBetInput" value="100" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-s-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-s-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-s-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="slotsSpinBtn">КРУТИТЬ</button>
+            <div class="upgrader-history" id="slotsHistory" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== UPGRADER ==================== -->
+      <section class="game-panel" id="panel-upgrader">
+        <div class="two-col-layout">
+          <div class="surface-card upgrader-dial-card">
+            <div class="card-header">
+              <h2>Апгрейдер</h2>
+              <span class="meta-chip">RTP 99%</span>
+            </div>
+
+            <div class="upgrader-wheel-wrap">
+              <svg class="upgrader-svg" viewBox="0 0 320 320" id="upgraderSvg">
+                <defs>
+                  <linearGradient id="upgraderWinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f5c518" />
+                    <stop offset="100%" stop-color="#d4a308" />
+                  </linearGradient>
+                </defs>
+                <circle cx="160" cy="160" r="146" fill="#12100e" stroke="#2c2722" stroke-width="3"/>
+                <circle cx="160" cy="160" r="118" fill="none" stroke="#221e1a" stroke-width="24"/>
+                <circle id="upgraderArc" cx="160" cy="160" r="118" fill="none" stroke="url(#upgraderWinGrad)"
+                        stroke-width="24" stroke-linecap="butt"
+                        stroke-dasharray="370.7 741.4" transform="rotate(-90 160 160)" />
+                <circle cx="160" cy="160" r="118" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="24" stroke-dasharray="1.2 17.335" transform="rotate(-90 160 160)"/>
+                <circle cx="160" cy="160" r="98" fill="#1a1714" stroke="#2c2722" stroke-width="2"/>
+              </svg>
+
+              <div class="upgrader-needle-pivot" id="upgraderNeedle">
+                <div class="upgrader-needle-head"></div>
+              </div>
+
+              <div class="upgrader-center">
+                <div class="upgrader-chance-big" id="upgraderChanceDisplay">50%</div>
+                <div class="upgrader-mult-tag" id="upgraderMultDisplay">×1.98</div>
+                <div class="upgrader-status" id="upgraderStatus">ОЖИДАНИЕ</div>
+              </div>
+            </div>
+
+            <div class="upgrader-history" id="upgraderHistory"></div>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-header">
+              <div class="upgrader-mode-header">
+                <h3>Ставка и приз</h3>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" id="upgraderFlipBtn">⇄ Перевернуть</button>
+            </div>
+
+            <!-- 1. STAKE: Golden Eggs + Optional NFT -->
+            <div class="control-block">
+              <label class="control-label">1. Ставка золотыми яйцами (можно 0)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="upgraderBetInput" value="100" min="0" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-u-bet="zero">0</button>
+                  <button type="button" class="btn-mini" data-u-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-u-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-u-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <div class="label-row">
+                <label class="control-label">Добавить ваши NFT в ставку</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-mini" id="upgToggleAllNftBtn">Выбрать все</button>
+                  <button type="button" class="btn-secondary btn-sm" id="upgBuyNftBtn">Купить NFT</button>
+                </div>
+              </div>
+              <div class="nft-mini-picker" id="upgOwnedList"></div>
+            </div>
+
+            <!-- 2. PRIZE: Golden Eggs OR NFT Egg -->
+            <div class="control-block">
+              <div class="label-row">
+                <label class="control-label">2. Что хотите получить</label>
+                <div class="subtab-bar" id="upgraderPrizeTabs">
+                  <button type="button" class="subtab-btn active" data-uprize="coins">Золотые яйца</button>
+                  <button type="button" class="subtab-btn" data-uprize="nft">NFT Яйцо</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="upgPrizeCoinsBlock">
+              <div class="control-block">
+                <div class="label-row">
+                  <label class="control-label" for="upgraderChanceSlider">Шанс успеха (0.01% – 99.9%)</label>
+                  <div class="chance-input-wrap">
+                    <input type="number" id="upgraderChanceInput" value="50" min="0.01" max="99.9" step="0.01" />
+                    <span>%</span>
+                  </div>
+                </div>
+                <input type="range" id="upgraderChanceSlider" class="clean-slider" min="1" max="9990" value="5000" step="1" />
+                <div class="preset-row preset-row-4">
+                  <button type="button" class="btn-preset" data-chance="0.01">0.01%</button>
+                  <button type="button" class="btn-preset" data-chance="1">1%</button>
+                  <button type="button" class="btn-preset" data-chance="10">10%</button>
+                  <button type="button" class="btn-preset" data-chance="25">25%</button>
+                  <button type="button" class="btn-preset" data-chance="33">33%</button>
+                  <button type="button" class="btn-preset active" data-chance="50">50%</button>
+                  <button type="button" class="btn-preset" data-chance="75">75%</button>
+                  <button type="button" class="btn-preset" data-chance="95">95%</button>
+                </div>
+              </div>
+
+              <div class="payout-preview-box">
+                <div class="payout-col">
+                  <span class="payout-lbl">Множитель</span>
+                  <strong class="payout-num gold" id="upgraderMultBox">×1.98</strong>
+                </div>
+                <div class="payout-divider"></div>
+                <div class="payout-col">
+                  <span class="payout-lbl">Выигрыш</span>
+                  <strong class="payout-num currency-inline">
+                    <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                    <span id="upgraderWinBox">198</span>
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div id="upgPrizeNftBlock" class="hidden">
+              <div class="control-block">
+                <label class="control-label">Выберите целевое NFT яйцо</label>
+                <div class="nft-mini-picker" id="upgTargetList"></div>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="upgraderSpinBtn">АПГРЕЙДИТЬ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ROLLING EGG CRASH ==================== -->
+      <section class="game-panel" id="panel-eggcrash">
+        <div class="two-col-layout">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>Яйцо-краш</h2>
+              <span class="meta-chip">RTP 99%</span>
+            </div>
+            <div class="crash-stage-wrap">
+              <canvas id="eggCrashCanvas" width="540" height="270"></canvas>
+              <div class="crash-overlay-hud">
+                <div class="crash-mult-big" id="crashMultDisplay">×1.00</div>
+                <div class="crash-status-txt" id="crashStatusText">Успейте забрать, пока яйцо не разбилось</div>
+              </div>
+            </div>
+            <div class="crash-live-prize hidden" id="crashLivePrize"></div>
+            <div class="upgrader-history" id="crashHistory" style="margin-top:10px"></div>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-header">
+              <h3>Ваша ставка</h3>
+            </div>
+
+            <div class="control-block">
+              <div class="label-row">
+                <label class="control-label" for="crashPctSlider">Доля от баланса: <strong class="mono-gold" id="crashPctLabel">20%</strong></label>
+                <span class="meta-chip"><strong class="mono-gold" id="crashEggsAmount">0</strong> 🥚</span>
+              </div>
+              <input type="range" id="crashPctSlider" class="clean-slider" min="0" max="100" value="20" step="1" />
+              <div class="preset-row preset-row-4">
+                <button type="button" class="btn-preset" data-crash-pct="0">0%</button>
+                <button type="button" class="btn-preset" data-crash-pct="25">25%</button>
+                <button type="button" class="btn-preset" data-crash-pct="50">50%</button>
+                <button type="button" class="btn-preset" data-crash-pct="100">100%</button>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <div class="label-row">
+                <label class="control-label">Или / и добавьте ваши NFT яйца</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-mini" id="crashToggleAllNftBtn">Выбрать все</button>
+                  <button type="button" class="btn-secondary btn-sm" id="crashBuyNftBtn">Купить NFT</button>
+                </div>
+              </div>
+              <div class="nft-mini-picker" id="crashNftPicker"></div>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Авто-вывод (множитель ×, 0 = выкл)</label>
+              <div class="input-currency-row">
+                <span class="mono-gold">×</span>
+                <input type="number" id="crashAutoCashoutInput" min="0" max="100" step="0.1" placeholder="Например: 2.00" />
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="crashActionBtn">ЗАПУСТИТЬ ЯЙЦО</button>
+            <button type="button" class="btn-secondary btn-large hidden" id="crashWatchBtn" style="margin-top:8px;width:100%">👀 ДОСМОТРЕТЬ ДО КРАША</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MINES ==================== -->
+      <section class="game-panel" id="panel-mines">
+        <div class="two-col-layout mines-layout">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>Мины — Чистка яиц</h2>
+              <span class="meta-chip">5 × 5 • RTP 99%</span>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Ставка (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="minesBetInput" value="50" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-m-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-m-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-m-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <div class="label-row">
+                <label class="control-label">Сырых яиц (мин)</label>
+                <strong class="mono-gold" id="minesCountLabel">5</strong>
+              </div>
+              <div class="preset-row preset-row-5" id="minesPresets">
+                <button type="button" class="btn-preset" data-mines="3">3</button>
+                <button type="button" class="btn-preset active" data-mines="5">5</button>
+                <button type="button" class="btn-preset" data-mines="8">8</button>
+                <button type="button" class="btn-preset" data-mines="12">12</button>
+                <button type="button" class="btn-preset" data-mines="18">18</button>
+              </div>
+            </div>
+
+            <div class="payout-preview-box">
+              <div class="payout-col">
+                <span class="payout-lbl">Текущий / След.</span>
+                <strong class="payout-num gold" id="minesMultDisplay">×1.00 → ×1.20</strong>
+              </div>
+              <div class="payout-divider"></div>
+              <div class="payout-col">
+                <span class="payout-lbl">К выводу</span>
+                <strong class="payout-num currency-inline">
+                  <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                  <span id="minesCashoutAmount">0</span>
+                </strong>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="minesStartBtn">НАЧАТЬ ИГРУ</button>
+            <button type="button" class="btn-success btn-large hidden" id="minesCashoutBtn">ЗАБРАТЬ ВЫИГРЫШ</button>
+            <p class="subtle-hint" id="minesHint">Чистите яйца по одному. Сырое яйцо растечётся и сожжёт ставку.</p>
+          </div>
+
+          <div class="surface-card">
+            <div class="mines-grid" id="minesGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PLINKO ==================== -->
+      <section class="game-panel" id="panel-plinko">
+        <div class="two-col-layout plinko-layout">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>Плинко</h2>
+              <span class="meta-chip">RTP 99%</span>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Ставка за яйцо</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="plinkoBetInput" value="50" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-p-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-p-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-p-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Риск</label>
+              <div class="preset-row preset-row-3" id="plinkoRiskRow">
+                <button type="button" class="btn-preset" data-risk="low">Низкий</button>
+                <button type="button" class="btn-preset active" data-risk="med">Средний</button>
+                <button type="button" class="btn-preset" data-risk="high">Высокий</button>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Ряды штырьков</label>
+              <div class="preset-row preset-row-3" id="plinkoRowsRow">
+                <button type="button" class="btn-preset" data-rows="8">8</button>
+                <button type="button" class="btn-preset active" data-rows="12">12</button>
+                <button type="button" class="btn-preset" data-rows="16">16</button>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="plinkoDropBtn">БРОСИТЬ ЯЙЦО</button>
+            <div class="plinko-recent" id="plinkoRecent"></div>
+          </div>
+
+          <div class="surface-card plinko-board-card">
+            <canvas id="plinkoCanvas" width="640" height="500"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== DICE ==================== -->
+      <section class="game-panel" id="panel-dice">
+        <div class="two-col-layout">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>Кубики 2D6</h2>
+              <div class="dice-history" id="diceHistory"></div>
+            </div>
+
+            <div class="dice-tray">
+              <div class="dice-stage">
+                <div class="cube-scene">
+                  <div class="cube" id="die1">
+                    <div class="cube-face face-1"><span class="pip c"></span></div>
+                    <div class="cube-face face-2"><span class="pip tl"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-3"><span class="pip tl"></span><span class="pip c"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-4"><span class="pip tl"></span><span class="pip tr"></span><span class="pip bl"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-5"><span class="pip tl"></span><span class="pip tr"></span><span class="pip c"></span><span class="pip bl"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-6"><span class="pip tl"></span><span class="pip tr"></span><span class="pip ml"></span><span class="pip mr"></span><span class="pip bl"></span><span class="pip br"></span></div>
+                  </div>
+                </div>
+                <div class="cube-scene">
+                  <div class="cube" id="die2">
+                    <div class="cube-face face-1"><span class="pip c"></span></div>
+                    <div class="cube-face face-2"><span class="pip tl"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-3"><span class="pip tl"></span><span class="pip c"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-4"><span class="pip tl"></span><span class="pip tr"></span><span class="pip bl"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-5"><span class="pip tl"></span><span class="pip tr"></span><span class="pip c"></span><span class="pip bl"></span><span class="pip br"></span></div>
+                    <div class="cube-face face-6"><span class="pip tl"></span><span class="pip tr"></span><span class="pip ml"></span><span class="pip mr"></span><span class="pip bl"></span><span class="pip br"></span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dice-sum-display" id="diceResultBanner">
+                <span class="dice-sum-label">СУММА</span>
+                <span class="dice-sum-num" id="diceSumNum">7</span>
+                <span class="dice-outcome-text" id="diceOutcomeText">Выберите исход и бросайте кости</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-header">
+              <h3>Ставка на бросок</h3>
+              <span class="meta-chip">RTP 99%</span>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Ставка (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="diceBetInput" value="50" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-d-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-d-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-d-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Исход</label>
+              <div class="dice-modes-grid" id="diceModesGrid">
+                <button type="button" class="dice-mode-btn active" data-mode="under7">
+                  <span class="dm-title">Меньше 7</span>
+                  <span class="dm-sub">2 – 6 • 41.7%</span>
+                  <span class="dm-mult">×2.37</span>
+                </button>
+                <button type="button" class="dice-mode-btn" data-mode="exact7">
+                  <span class="dm-title">Ровно 7</span>
+                  <span class="dm-sub">7 • 16.7%</span>
+                  <span class="dm-mult">×5.94</span>
+                </button>
+                <button type="button" class="dice-mode-btn" data-mode="over7">
+                  <span class="dm-title">Больше 7</span>
+                  <span class="dm-sub">8 – 12 • 41.7%</span>
+                  <span class="dm-mult">×2.37</span>
+                </button>
+                <button type="button" class="dice-mode-btn" data-mode="double">
+                  <span class="dm-title">Дубль</span>
+                  <span class="dm-sub">Одинаковые • 16.7%</span>
+                  <span class="dm-mult">×5.94</span>
+                </button>
+                <button type="button" class="dice-mode-btn" data-mode="even">
+                  <span class="dm-title">Чётная сумма</span>
+                  <span class="dm-sub">50%</span>
+                  <span class="dm-mult">×1.98</span>
+                </button>
+                <button type="button" class="dice-mode-btn" data-mode="odd">
+                  <span class="dm-title">Нечётная сумма</span>
+                  <span class="dm-sub">50%</span>
+                  <span class="dm-mult">×1.98</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="payout-preview-box">
+              <div class="payout-col">
+                <span class="payout-lbl">Шанс / Множитель</span>
+                <strong class="payout-num gold" id="diceMultPreview">41.7% • ×2.28</strong>
+              </div>
+              <div class="payout-divider"></div>
+              <div class="payout-col">
+                <span class="payout-lbl">Выигрыш</span>
+                <strong class="payout-num currency-inline">
+                  <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                  <span id="diceWinPreview">114</span>
+                </strong>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="diceRollBtn">БРОСИТЬ КУБИКИ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== $GRAM FUTURES ==================== -->
+      <section class="game-panel" id="panel-gram">
+        <div class="gram-layout">
+          <div class="surface-card">
+            <div class="card-header">
+              <div class="gram-title-row">
+                <h2>$GRAM / GOLD EGG</h2>
+                <span class="gram-live-price" id="gramPriceDisplay">$1.0000</span>
+                <span class="gram-change-pill up" id="gramChangePill">+0.00%</span>
+              </div>
+              <span class="meta-chip">Perpetual Futures</span>
+            </div>
+
+            <div class="gram-chart-wrap">
+              <canvas id="gramChartCanvas" width="760" height="340"></canvas>
+            </div>
+
+            <div class="gram-position-bar hidden" id="gramPosBar">
+              <div class="gpos-stat"><span>Позиция</span><strong id="gposSide">LONG ×10</strong></div>
+              <div class="gpos-stat"><span>Вход</span><strong id="gposEntry">$1.0000</strong></div>
+              <div class="gpos-stat"><span>Ликвидация</span><strong class="text-danger" id="gposLiq">$0.9080</strong></div>
+              <div class="gpos-stat"><span>PnL</span><strong id="gposPnl">0 (0.0%)</strong></div>
+              <button type="button" class="btn-primary" id="gramCloseBtn">ЗАКРЫТЬ</button>
+            </div>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-header">
+              <h3>Ордер</h3>
+              <span class="meta-chip" id="gramLevBadge">Плечо ×10</span>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Маржа (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="gramBetInput" value="100" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-g-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-g-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-g-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <label class="control-label">Плечо</label>
+              <div class="leverage-grid" id="gramLeverageGrid">
+                <button type="button" class="btn-preset" data-lev="2">×2</button>
+                <button type="button" class="btn-preset" data-lev="5">×5</button>
+                <button type="button" class="btn-preset active" data-lev="10">×10</button>
+                <button type="button" class="btn-preset" data-lev="25">×25</button>
+                <button type="button" class="btn-preset" data-lev="50">×50</button>
+                <button type="button" class="btn-preset lev-danger" data-lev="100">×100</button>
+              </div>
+            </div>
+
+            <div class="payout-preview-box">
+              <div class="payout-col"><span class="payout-lbl">Объём</span><strong class="payout-num gold" id="gramSizePreview">1 000</strong></div>
+              <div class="payout-divider"></div>
+              <div class="payout-col"><span class="payout-lbl">Ликвидация</span><strong class="payout-num text-danger" id="gramLiqPctPreview">±9.2%</strong></div>
+            </div>
+
+            <div class="gram-trade-btns">
+              <button type="button" class="btn-long" id="gramLongBtn">ЛОНГ</button>
+              <button type="button" class="btn-short" id="gramShortBtn">ШОРТ</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CLICKER ==================== -->
+      <section class="game-panel" id="panel-clicker">
+        <div class="surface-card">
+          <div class="card-header">
+            <h2>Золотой Кликер</h2>
+            <span class="meta-chip" id="clickerPerClickChip">1 клик = +1 яйцо</span>
+          </div>
+
+          <div class="clicker-arena" id="clickerArena">
+            <button type="button" class="clicker-egg-btn" id="clickerEggBtn" aria-label="Кликнуть по золотому яйцу">
+              <svg class="clicker-egg-svg" viewBox="0 0 180 220" width="180" height="220">
+                <defs>
+                  <radialGradient id="bigClickEgg" cx="34%" cy="24%" r="72%">
+                    <stop offset="0%" stop-color="#ffffff" />
+                    <stop offset="18%" stop-color="#fff4bf" />
+                    <stop offset="50%" stop-color="#f5c518" />
+                    <stop offset="85%" stop-color="#9e7408" />
+                    <stop offset="100%" stop-color="#5a3f03" />
+                  </radialGradient>
+                  <clipPath id="clickEggClip">
+                    <path d="M90 12 C136 12 164 68 164 128 C164 176 132 208 90 208 C48 208 16 176 16 128 C16 68 44 12 90 12 Z"/>
+                  </clipPath>
+                </defs>
+                <path d="M90 12 C136 12 164 68 164 128 C164 176 132 208 90 208 C48 208 16 176 16 128 C16 68 44 12 90 12 Z"
+                      fill="url(#bigClickEgg)" stroke="#f5c518" stroke-width="2"/>
+                <ellipse cx="64" cy="68" rx="15" ry="32" fill="#ffffff" opacity="0.52" transform="rotate(-18 64 68)"/>
+                <g clip-path="url(#clickEggClip)">
+                  <rect id="clickerSheenRect" x="-160" y="0" width="70" height="220" fill="rgba(255,255,255,0.55)" transform="skewX(-24)"/>
+                </g>
+              </svg>
+            </button>
+            <div class="clicker-stats">
+              <span>Добыто кликами: <strong class="mono-gold" id="clickerCountDisplay">0</strong></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== NFT CASES (CASINO SECTION) ==================== -->
+      <section class="game-panel" id="panel-cases">
+        <div class="surface-card">
+          <div class="card-header">
+            <h2>Кейсы NFT</h2>
+            <span class="meta-chip">RTP ~99%</span>
+          </div>
+          <div class="case-roulette-stage hidden" id="caseStage">
+            <div class="case-pointer">▼</div>
+            <div class="case-strip-window"><div class="case-strip" id="caseStrip"></div></div>
+          </div>
+          <div class="cases-grid" id="nftCasesGrid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== MATCH-3 EGGS (FARM GAME) ==================== -->
+      <section class="game-panel" id="panel-match3">
+        <div class="match3-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>Три в ряд • Яйца</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Всего заработано: <strong class="mono-gold" id="match3TotalEarned">0</strong> 🥚</span>
+                <button type="button" class="btn-secondary btn-sm" id="match3ShuffleBtn" title="Перемешать поле (раз в 1 мин)">↻ Перемешать</button>
+              </div>
+            </div>
+
+            <div class="match3-info-strip">
+              <span>3 в ряд: <strong class="mono-gold">+50 🥚</strong> &nbsp;•&nbsp; 4 в ряд: <strong class="mono-gold">+60 🥚</strong> &nbsp;•&nbsp; 5 в ряд: <strong class="mono-gold">+80 🥚</strong></span>
+            </div>
+
+            <div class="match3-board-wrap">
+              <div class="match3-board" id="match3Board" role="grid" aria-label="Поле Три в ряд"></div>
+              <div class="match3-floats" id="match3Floats"></div>
+            </div>
+
+            <div class="match3-status" id="match3Status">Меняйте соседние яйца местами, чтобы собрать 3 и больше в ряд</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== GUDETAMA HEAD POLISH (FARM GAME) ==================== -->
+      <section class="game-panel" id="panel-gudetama">
+        <div class="gude-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🍳 Полировка Гудетамы</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Всего заработано: <strong class="mono-gold" id="gudeTotalEarned">0</strong> 🥚</span>
+                <span class="meta-chip" id="gudeTimerChip">Предметов: 0/4</span>
+              </div>
+            </div>
+
+            <div class="gude-progress-row">
+              <span id="gudeStepLabel">Шаг 1/4: Выберите щётку и потрите голову</span>
+              <strong class="mono-gold" id="gudeProgressPct">0%</strong>
+            </div>
+            <div class="gude-prog-track"><div class="gude-prog-fill" id="gudeProgFill" style="width:0%"></div></div>
+
+            <div class="gude-stage-grid">
+              <!-- Left Tools (Steps 1 & 2) -->
+              <div class="gude-tools-col" id="gudeToolsLeft"></div>
+
+              <!-- Center Gudetama Canvas -->
+              <div class="gude-canvas-wrap">
+                <canvas id="gudeCanvas" width="280" height="260"></canvas>
+                <div class="gude-speech" id="gudeSpeech">…голова шершавая… почисти…</div>
+              </div>
+
+              <!-- Right Tools (Steps 3 & 4) -->
+              <div class="gude-tools-col" id="gudeToolsRight"></div>
+            </div>
+
+            <div class="gude-hint-bar">
+              Начистите голову по порядку всеми 4 предметами до радужного блеска → <strong class="mono-gold">+1 500 🥚</strong> (тускнеет за 10 мин)
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== EGG WIRES (AMONG US FARM GAME) ==================== -->
+      <section class="game-panel" id="panel-wires">
+        <div class="wires-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>⚡ Яйце-провода</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Всего заработано: <strong class="mono-gold" id="wiresTotalEarned">0</strong> 🥚</span>
+                <span class="meta-chip" id="wiresProgressChip">0 / 5 пар</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Протяните провода от яиц слева к таким же яйцам справа (10 яиц = 5 пар). За полное прохождение — <strong class="mono-gold">+220 🥚</strong>!</p>
+
+            <div class="wires-stage" id="wiresStage">
+              <div class="wires-col" id="wiresLeftCol"></div>
+              <svg class="wires-svg" id="wiresSvg" aria-hidden="true"></svg>
+              <div class="wires-col" id="wiresRightCol"></div>
+            </div>
+
+            <div class="match3-status" id="wiresStatus">Соедините все 5 пар одинаковых яиц проводами</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== GUESS THE NFT (FARM QUIZ GAME) ==================== -->
+      <section class="game-panel" id="panel-quiz">
+        <div class="quiz-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>❓ Угадай NFT</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Всего заработано: <strong class="mono-gold" id="quizTotalEarned">0</strong> 🥚</span>
+                <span class="meta-chip" id="quizStreakChip">Серия: 0</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Угадайте название NFT-яйца из 5 вариантов — за каждый правильный ответ <strong class="mono-gold">+85 🥚</strong> без лимитов!</p>
+
+            <div class="quiz-art-stage" id="quizArtStage"></div>
+            <div class="quiz-options-grid" id="quizOptionsGrid"></div>
+            <div class="match3-status" id="quizStatus">Выберите правильное название этого NFT-яйца</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== CUPS / SHELL GAME (CASINO) ==================== -->
+      <section class="game-panel" id="panel-cups">
+        <div class="slots-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🎩 Напёрстки</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">×2.97</span>
+                <span class="meta-chip">RTP 99%</span>
+              </div>
+            </div>
+
+            <div class="cups-stage" id="cupsStage">
+              <div class="cup-slot" data-cup="0">
+                <div class="cup-yolk hidden"><svg width="42" height="42"><use href="#icon-crystal"/></svg></div>
+                <div class="cup-shell">
+                  <svg class="cup-shell-svg" viewBox="0 0 96 92" width="88" height="84" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="shellGrad0" cx="35%" cy="28%" r="72%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="55%" stop-color="#f3ead8"/>
+                        <stop offset="100%" stop-color="#b8a88e"/>
+                      </radialGradient>
+                    </defs>
+                    <path d="M10 76 C8 34 24 8 48 8 C72 8 88 34 86 76 L74 66 L61 78 L48 65 L35 78 L22 66 Z"
+                          fill="url(#shellGrad0)" stroke="#d6c7ae" stroke-width="2.4" stroke-linejoin="round"/>
+                    <ellipse cx="34" cy="30" rx="9" ry="18" fill="#ffffff" opacity="0.65" transform="rotate(-18 34 30)"/>
+                    <path d="M62 28 L55 38 L61 44" fill="none" stroke="#a6957c" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cup-slot" data-cup="1">
+                <div class="cup-yolk hidden"><svg width="42" height="42"><use href="#icon-crystal"/></svg></div>
+                <div class="cup-shell">
+                  <svg class="cup-shell-svg" viewBox="0 0 96 92" width="88" height="84" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="shellGrad1" cx="35%" cy="28%" r="72%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="55%" stop-color="#f3ead8"/>
+                        <stop offset="100%" stop-color="#b8a88e"/>
+                      </radialGradient>
+                    </defs>
+                    <path d="M10 76 C8 34 24 8 48 8 C72 8 88 34 86 76 L74 66 L61 78 L48 65 L35 78 L22 66 Z"
+                          fill="url(#shellGrad1)" stroke="#d6c7ae" stroke-width="2.4" stroke-linejoin="round"/>
+                    <ellipse cx="34" cy="30" rx="9" ry="18" fill="#ffffff" opacity="0.65" transform="rotate(-18 34 30)"/>
+                    <path d="M30 48 L37 54 L32 61" fill="none" stroke="#a6957c" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="cup-slot" data-cup="2">
+                <div class="cup-yolk hidden"><svg width="42" height="42"><use href="#icon-crystal"/></svg></div>
+                <div class="cup-shell">
+                  <svg class="cup-shell-svg" viewBox="0 0 96 92" width="88" height="84" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="shellGrad2" cx="35%" cy="28%" r="72%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="55%" stop-color="#f3ead8"/>
+                        <stop offset="100%" stop-color="#b8a88e"/>
+                      </radialGradient>
+                    </defs>
+                    <path d="M10 76 C8 34 24 8 48 8 C72 8 88 34 86 76 L74 66 L61 78 L48 65 L35 78 L22 66 Z"
+                          fill="url(#shellGrad2)" stroke="#d6c7ae" stroke-width="2.4" stroke-linejoin="round"/>
+                    <ellipse cx="34" cy="30" rx="9" ry="18" fill="#ffffff" opacity="0.65" transform="rotate(-18 34 30)"/>
+                    <path d="M64 40 L57 49 L63 55" fill="none" stroke="#a6957c" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="slot-status" id="cupsStatus">СДЕЛАЙТЕ СТАВКУ И НАЖМИТЕ «ИГРАТЬ»</div>
+
+            <div class="subtab-bar" id="cupsStakeTabs" style="margin-top:12px">
+              <button type="button" class="subtab-btn active" data-cmode="eggs">🥚 Золотые яйца</button>
+              <button type="button" class="subtab-btn" data-cmode="nft">✨ NFT Яйца</button>
+            </div>
+
+            <div class="control-block" id="cupsEggsBlock" style="margin-top:12px">
+              <label class="control-label">Ставка (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="cupsBetInput" value="100" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-cups-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-cups-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-cups-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block hidden" id="cupsNftBlock" style="margin-top:12px">
+              <div class="control-label-row">
+                <label class="control-label">Выберите NFT-яйца (при победе ×3 • НГ лимитки нельзя)</label>
+                <button type="button" class="btn-mini" id="cupsToggleAllNftBtn">Выбрать все</button>
+              </div>
+              <div class="nft-mini-picker" id="cupsNftPicker"></div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="cupsPlayBtn">ИГРАТЬ (×2.97)</button>
+            <div class="upgrader-history" id="cupsHistory" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== YOLK & WHITE COIN FLIP (CASINO) ==================== -->
+      <section class="game-panel active" id="panel-coinflip">
+        <div class="slots-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🪙 Желток и Белок</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">50/50 • ×1.98</span>
+                <span class="meta-chip">RTP 99%</span>
+              </div>
+            </div>
+
+            <div class="coin-stage">
+              <div class="coin-3d-wrap" id="coinFlipWrap">
+                <div class="coin-3d" id="coinFlip3D">
+                  <!-- Front: ЖЕЛТОК (Ornate 24K Real Gold Bullion Coin + Sitting Gudetama) -->
+                  <div class="coin-face coin-front">
+                    <svg viewBox="0 0 160 160" width="146" height="146" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="coin24kRim" x1="12%" y1="8%" x2="88%" y2="92%">
+                          <stop offset="0%" stop-color="#fffef0"/>
+                          <stop offset="18%" stop-color="#fde047"/>
+                          <stop offset="44%" stop-color="#eab308"/>
+                          <stop offset="72%" stop-color="#92400e"/>
+                          <stop offset="88%" stop-color="#451a03"/>
+                          <stop offset="100%" stop-color="#d97706"/>
+                        </linearGradient>
+                        <linearGradient id="coin24kBevel" x1="85%" y1="90%" x2="15%" y2="10%">
+                          <stop offset="0%" stop-color="#fef08a"/>
+                          <stop offset="45%" stop-color="#b45309"/>
+                          <stop offset="100%" stop-color="#3b1502"/>
+                        </linearGradient>
+                        <radialGradient id="coin24kField" cx="34%" cy="28%" r="74%">
+                          <stop offset="0%" stop-color="#fef9c3"/>
+                          <stop offset="28%" stop-color="#facc15"/>
+                          <stop offset="65%" stop-color="#ca8a04"/>
+                          <stop offset="100%" stop-color="#713f12"/>
+                        </radialGradient>
+                        <linearGradient id="coinGoldSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                          <stop offset="38%" stop-color="#fffbeb" stop-opacity="0.44"/>
+                          <stop offset="48%" stop-color="#ffffff" stop-opacity="0.72"/>
+                          <stop offset="58%" stop-color="#fef08a" stop-opacity="0.2"/>
+                          <stop offset="100%" stop-color="#451a03" stop-opacity="0.28"/>
+                        </linearGradient>
+                        <radialGradient id="gudeYolkGrad" cx="34%" cy="26%" r="72%">
+                          <stop offset="0%" stop-color="#fef08a"/>
+                          <stop offset="38%" stop-color="#fbbf24"/>
+                          <stop offset="80%" stop-color="#f59e0b"/>
+                          <stop offset="100%" stop-color="#d97706"/>
+                        </radialGradient>
+                        <clipPath id="coinFieldClipF"><circle cx="80" cy="80" r="60"/></clipPath>
+                      </defs>
+                      <!-- Outer 24K Bullion Rim & Milled Edge -->
+                      <circle cx="80" cy="80" r="77" fill="url(#coin24kRim)" stroke="#451a03" stroke-width="1.6"/>
+                      <circle cx="80" cy="80" r="73.5" fill="none" stroke="#fffbeb" stroke-width="1.2" opacity="0.68"/>
+                      <circle cx="80" cy="80" r="68.5" fill="none" stroke="#5c2d06" stroke-width="2.8" stroke-dasharray="2.2 2.9" opacity="0.78"/>
+                      <!-- Deep Recessed Bevel -->
+                      <circle cx="80" cy="80" r="63" fill="url(#coin24kBevel)"/>
+                      <circle cx="80" cy="80" r="60" fill="url(#coin24kField)"/>
+                      <!-- Ornate Royal Mint Engraving & Sunburst Pattern -->
+                      <g clip-path="url(#coinFieldClipF)">
+                        <g stroke="#fef08a" stroke-width="1.1" opacity="0.34">
+                          <line x1="80" y1="20" x2="80" y2="140"/><line x1="20" y1="80" x2="140" y2="80"/>
+                          <line x1="37" y1="37" x2="123" y2="123"/><line x1="123" y1="37" x2="37" y2="123"/>
+                          <line x1="57" y1="24" x2="103" y2="136"/><line x1="103" y1="24" x2="57" y2="136"/>
+                          <line x1="24" y1="57" x2="136" y2="103"/><line x1="24" y1="103" x2="136" y2="57"/>
+                        </g>
+                        <circle cx="80" cy="80" r="54" fill="none" stroke="#78350f" stroke-width="1.3" stroke-dasharray="1.8 4.2" opacity="0.72"/>
+                        <circle cx="80" cy="80" r="49" fill="none" stroke="#fef08a" stroke-width="0.9" opacity="0.5"/>
+                        <g fill="#78350f" stroke="#fef08a" stroke-width="0.55" opacity="0.72">
+                          <path d="M36 108 C24 94 22 68 34 48" fill="none" stroke="#78350f" stroke-width="1.6"/>
+                          <ellipse cx="29" cy="96" rx="4.5" ry="2.2" transform="rotate(-48 29 96)"/>
+                          <ellipse cx="26" cy="84" rx="4.6" ry="2.2" transform="rotate(-18 26 84)"/>
+                          <ellipse cx="27" cy="71" rx="4.6" ry="2.2" transform="rotate(14 27 71)"/>
+                          <ellipse cx="31" cy="59" rx="4.4" ry="2.1" transform="rotate(38 31 59)"/>
+                          <ellipse cx="38" cy="49" rx="4" ry="2" transform="rotate(56 38 49)"/>
+
+                          <path d="M124 108 C136 94 138 68 126 48" fill="none" stroke="#78350f" stroke-width="1.6"/>
+                          <ellipse cx="131" cy="96" rx="4.5" ry="2.2" transform="rotate(48 131 96)"/>
+                          <ellipse cx="134" cy="84" rx="4.6" ry="2.2" transform="rotate(18 134 84)"/>
+                          <ellipse cx="133" cy="71" rx="4.6" ry="2.2" transform="rotate(-14 133 71)"/>
+                          <ellipse cx="129" cy="59" rx="4.4" ry="2.1" transform="rotate(-38 129 59)"/>
+                          <ellipse cx="122" cy="49" rx="4" ry="2" transform="rotate(-56 122 49)"/>
+                        </g>
+                        <g fill="#78350f" opacity="0.78">
+                          <polygon points="80,25 84,30 80,35 76,30"/>
+                          <circle cx="67" cy="30" r="2.2"/><circle cx="93" cy="30" r="2.2"/>
+                          <path d="M52 124 Q80 135 108 124" fill="none" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/>
+                          <polygon points="80,124 85,129 80,134 75,129"/>
+                          <circle cx="66" cy="128" r="2"/><circle cx="94" cy="128" r="2"/>
+                        </g>
+                        <rect x="16" y="16" width="128" height="128" fill="url(#coinGoldSheen)"/>
+                        <circle cx="80" cy="80" r="59.5" fill="none" stroke="#3b1502" stroke-width="2.5" opacity="0.34"/>
+                        <path d="M26 56 A58 58 0 0 1 104 25" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.58"/>
+                      </g>
+                      <ellipse cx="81" cy="113" rx="24" ry="5.5" fill="#451a03" opacity="0.42"/>
+                      <g transform="translate(0 7) scale(1.04) translate(-3.1 -3.1)">
+                        <path d="M80 35 C95 35 102 47 103 68 C104 82 105 92 100 97 C95 101 89 101 80 101 C71 101 65 101 60 97 C55 92 56 82 57 68 C58 47 65 35 80 35 Z"
+                              fill="url(#gudeYolkGrad)" stroke="#1f0e04" stroke-width="2.7" stroke-linejoin="round"/>
+                        <path d="M96 82 C99 86 98 92 94 94" fill="none" stroke="#d97706" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+                        <path d="M64 49 C64.5 43 68.5 39 73 39" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" opacity="0.92"/>
+                        <path d="M59 68 C58 76 59 83 62 83 C65 83 65 76 64 70" fill="url(#gudeYolkGrad)" stroke="#1f0e04" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M101 68 C102 76 101 83 98 83 C95 83 95 76 96 70" fill="url(#gudeYolkGrad)" stroke="#1f0e04" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M69 96 C70 100 72 104 75 103 C77 102 76 98 73 95" fill="url(#gudeYolkGrad)" stroke="#1f0e04" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M91 96 C90 100 88 104 85 103 C83 102 84 98 87 95" fill="url(#gudeYolkGrad)" stroke="#1f0e04" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <ellipse cx="71.5" cy="51.5" rx="4.2" ry="2" fill="#1f0e04" transform="rotate(-12 71.5 51.5)"/>
+                        <ellipse cx="88.5" cy="51.5" rx="4.2" ry="2" fill="#1f0e04" transform="rotate(12 88.5 51.5)"/>
+                        <ellipse cx="80" cy="58" rx="6.2" ry="2.5" fill="#ffffff" stroke="#1f0e04" stroke-width="2.2"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <!-- Back: БЕЛОК (Ornate Full Sterling Silver Bullion Coin + White Sitting Gudetama) -->
+                  <div class="coin-face coin-back">
+                    <svg viewBox="0 0 160 160" width="146" height="146" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="coinSilverRim2" x1="12%" y1="8%" x2="88%" y2="92%">
+                          <stop offset="0%" stop-color="#ffffff"/>
+                          <stop offset="20%" stop-color="#e2e8f0"/>
+                          <stop offset="48%" stop-color="#94a3b8"/>
+                          <stop offset="74%" stop-color="#475569"/>
+                          <stop offset="88%" stop-color="#1e293b"/>
+                          <stop offset="100%" stop-color="#cbd5e1"/>
+                        </linearGradient>
+                        <linearGradient id="coinSilverBevel" x1="85%" y1="90%" x2="15%" y2="10%">
+                          <stop offset="0%" stop-color="#f8fafc"/>
+                          <stop offset="48%" stop-color="#64748b"/>
+                          <stop offset="100%" stop-color="#0f172a"/>
+                        </linearGradient>
+                        <radialGradient id="coinSilverField" cx="34%" cy="28%" r="74%">
+                          <stop offset="0%" stop-color="#f8fafc"/>
+                          <stop offset="30%" stop-color="#cbd5e1"/>
+                          <stop offset="68%" stop-color="#64748b"/>
+                          <stop offset="100%" stop-color="#334155"/>
+                        </radialGradient>
+                        <linearGradient id="coinSilverSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                          <stop offset="38%" stop-color="#f8fafc" stop-opacity="0.45"/>
+                          <stop offset="48%" stop-color="#ffffff" stop-opacity="0.75"/>
+                          <stop offset="58%" stop-color="#e2e8f0" stop-opacity="0.22"/>
+                          <stop offset="100%" stop-color="#0f172a" stop-opacity="0.32"/>
+                        </linearGradient>
+                        <radialGradient id="gudeWhiteGrad" cx="34%" cy="26%" r="72%">
+                          <stop offset="0%" stop-color="#ffffff"/>
+                          <stop offset="52%" stop-color="#f8fafc"/>
+                          <stop offset="85%" stop-color="#e2e8f0"/>
+                          <stop offset="100%" stop-color="#cbd5e1"/>
+                        </radialGradient>
+                        <clipPath id="coinFieldClipB"><circle cx="80" cy="80" r="60"/></clipPath>
+                      </defs>
+                      <!-- Outer Sterling Silver Rim & Milled Edge -->
+                      <circle cx="80" cy="80" r="77" fill="url(#coinSilverRim2)" stroke="#1e293b" stroke-width="1.6"/>
+                      <circle cx="80" cy="80" r="73.5" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.72"/>
+                      <circle cx="80" cy="80" r="68.5" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-dasharray="2.2 2.9" opacity="0.72"/>
+                      <!-- Deep Recessed Silver Bevel -->
+                      <circle cx="80" cy="80" r="63" fill="url(#coinSilverBevel)"/>
+                      <circle cx="80" cy="80" r="60" fill="url(#coinSilverField)"/>
+                      <!-- Ornate Silver Mint Engraving & Sunburst Pattern -->
+                      <g clip-path="url(#coinFieldClipB)">
+                        <g stroke="#ffffff" stroke-width="1.1" opacity="0.32">
+                          <line x1="80" y1="20" x2="80" y2="140"/><line x1="20" y1="80" x2="140" y2="80"/>
+                          <line x1="37" y1="37" x2="123" y2="123"/><line x1="123" y1="37" x2="37" y2="123"/>
+                          <line x1="57" y1="24" x2="103" y2="136"/><line x1="103" y1="24" x2="57" y2="136"/>
+                          <line x1="24" y1="57" x2="136" y2="103"/><line x1="24" y1="103" x2="136" y2="57"/>
+                        </g>
+                        <circle cx="80" cy="80" r="54" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-dasharray="1.8 4.2" opacity="0.68"/>
+                        <circle cx="80" cy="80" r="49" fill="none" stroke="#ffffff" stroke-width="0.9" opacity="0.5"/>
+                        <g fill="#334155" stroke="#f8fafc" stroke-width="0.55" opacity="0.75">
+                          <path d="M36 108 C24 94 22 68 34 48" fill="none" stroke="#334155" stroke-width="1.6"/>
+                          <ellipse cx="29" cy="96" rx="4.5" ry="2.2" transform="rotate(-48 29 96)"/>
+                          <ellipse cx="26" cy="84" rx="4.6" ry="2.2" transform="rotate(-18 26 84)"/>
+                          <ellipse cx="27" cy="71" rx="4.6" ry="2.2" transform="rotate(14 27 71)"/>
+                          <ellipse cx="31" cy="59" rx="4.4" ry="2.1" transform="rotate(38 31 59)"/>
+                          <ellipse cx="38" cy="49" rx="4" ry="2" transform="rotate(56 38 49)"/>
+
+                          <path d="M124 108 C136 94 138 68 126 48" fill="none" stroke="#334155" stroke-width="1.6"/>
+                          <ellipse cx="131" cy="96" rx="4.5" ry="2.2" transform="rotate(48 131 96)"/>
+                          <ellipse cx="134" cy="84" rx="4.6" ry="2.2" transform="rotate(18 134 84)"/>
+                          <ellipse cx="133" cy="71" rx="4.6" ry="2.2" transform="rotate(-14 133 71)"/>
+                          <ellipse cx="129" cy="59" rx="4.4" ry="2.1" transform="rotate(-38 129 59)"/>
+                          <ellipse cx="122" cy="49" rx="4" ry="2" transform="rotate(-56 122 49)"/>
+                        </g>
+                        <g fill="#334155" opacity="0.78">
+                          <polygon points="80,25 84,30 80,35 76,30"/>
+                          <circle cx="67" cy="30" r="2.2"/><circle cx="93" cy="30" r="2.2"/>
+                          <path d="M52 124 Q80 135 108 124" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/>
+                          <polygon points="80,124 85,129 80,134 75,129"/>
+                          <circle cx="66" cy="128" r="2"/><circle cx="94" cy="128" r="2"/>
+                        </g>
+                        <rect x="16" y="16" width="128" height="128" fill="url(#coinSilverSheen)"/>
+                        <circle cx="80" cy="80" r="59.5" fill="none" stroke="#0f172a" stroke-width="2.5" opacity="0.34"/>
+                        <path d="M26 56 A58 58 0 0 1 104 25" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.6"/>
+                      </g>
+                      <ellipse cx="81" cy="113" rx="24" ry="5.5" fill="#0f172a" opacity="0.45"/>
+                      <g transform="translate(0 7) scale(1.04) translate(-3.1 -3.1)">
+                        <path d="M80 35 C95 35 102 47 103 68 C104 82 105 92 100 97 C95 101 89 101 80 101 C71 101 65 101 60 97 C55 92 56 82 57 68 C58 47 65 35 80 35 Z"
+                              fill="url(#gudeWhiteGrad)" stroke="#1e293b" stroke-width="2.7" stroke-linejoin="round"/>
+                        <path d="M96 82 C99 86 98 92 94 94" fill="none" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+                        <path d="M64 49 C64.5 43 68.5 39 73 39" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round"/>
+                        <path d="M59 68 C58 76 59 83 62 83 C65 83 65 76 64 70" fill="url(#gudeWhiteGrad)" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M101 68 C102 76 101 83 98 83 C95 83 95 76 96 70" fill="url(#gudeWhiteGrad)" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M69 96 C70 100 72 104 75 103 C77 102 76 98 73 95" fill="url(#gudeWhiteGrad)" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M91 96 C90 100 88 104 85 103 C83 102 84 98 87 95" fill="url(#gudeWhiteGrad)" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <ellipse cx="71.5" cy="51.5" rx="4.2" ry="2" fill="#1e293b" transform="rotate(-12 71.5 51.5)"/>
+                        <ellipse cx="88.5" cy="51.5" rx="4.2" ry="2" fill="#1e293b" transform="rotate(12 88.5 51.5)"/>
+                        <ellipse cx="80" cy="58" rx="6.2" ry="2.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2.2"/>
+                      </g>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="slot-status" id="coinStatus">ВЫБЕРИТЕ СТОРОНУ И ПОДБРОСЬТЕ МОНЕТУ</div>
+
+            <div class="coin-side-picker" id="coinSidePicker">
+              <button type="button" class="coin-pick-btn active" data-side="yolk">🟡 ЖЕЛТОК <small id="coinYolkMult">×1.98</small></button>
+              <button type="button" class="coin-pick-btn" data-side="white">⚪ БЕЛОК <small id="coinWhiteMult">×1.98</small></button>
+            </div>
+
+            <div class="subtab-bar" id="coinStakeTabs" style="margin-top:12px">
+              <button type="button" class="subtab-btn active" data-fmode="eggs">🥚 Золотые яйца</button>
+              <button type="button" class="subtab-btn" data-fmode="nft">✨ NFT Яйца</button>
+            </div>
+
+            <div class="control-block" id="coinEggsBlock" style="margin-top:12px">
+              <label class="control-label">Ставка (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="coinBetInput" value="100" min="1" step="10" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-coin-bet="half">½</button>
+                  <button type="button" class="btn-mini" data-coin-bet="double">×2</button>
+                  <button type="button" class="btn-mini" data-coin-bet="max">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-block hidden" id="coinNftBlock" style="margin-top:12px">
+              <div class="control-label-row">
+                <label class="control-label">Выберите NFT-яйца (при победе ×2 • НГ лимитки нельзя)</label>
+                <button type="button" class="btn-mini" id="coinToggleAllNftBtn">Выбрать все</button>
+              </div>
+              <div class="nft-mini-picker" id="coinNftPicker"></div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="coinFlipBtn">ПОДБРОСИТЬ МОНЕТУ</button>
+            <div class="upgrader-history" id="coinHistory" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== FLAPPY GUDETAMA (FARM) ==================== -->
+      <section class="game-panel" id="panel-flappy">
+        <div class="flappy-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🐦 Флэппи Гудетама</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Рекорд: <strong class="mono-gold" id="flappyBestChip">0</strong></span>
+                <span class="meta-chip">Всего: <strong class="mono-gold" id="flappyTotalEarned">0</strong> 🥚</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Тапайте по экрану или жмите <kbd>Пробел</kbd>: первая труба даёт <strong class="mono-gold">+50 🥚</strong>, а каждая следующая на <strong class="mono-gold">+5 🥚</strong> больше (55, 60, 65…)</p>
+
+            <div class="flappy-stage-wrap">
+              <canvas id="flappyCanvas" width="360" height="460"></canvas>
+            </div>
+            <div class="match3-status" id="flappyStatus" style="margin-top:10px">Нажмите на поле или Пробел, чтобы взлететь!</div>
+            <div class="arcade-top3" id="flappyTop3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== GUDETAMA OMELETTE TOWER (FARM) ==================== -->
+      <section class="game-panel" id="panel-tower">
+        <div class="flappy-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🗼 Башня Гудетамы</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Рекорд: <strong class="mono-gold" id="towerBestChip">0</strong></span>
+                <span class="meta-chip">Всего: <strong class="mono-gold" id="towerTotalEarned">0</strong> 🥚</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Роняйте этажи-омлеты ровно друг на друга! 1-й этаж даёт <strong class="mono-gold">+15 🥚</strong>, каждый следующий на <strong class="mono-gold">+3 🥚</strong> больше (18, 21, 24…)</p>
+
+            <div class="flappy-stage-wrap">
+              <canvas id="towerCanvas" width="360" height="460"></canvas>
+            </div>
+            <div class="match3-status" id="towerStatus" style="margin-top:10px">Нажмите на поле или Пробел, чтобы поставить первый этаж!</div>
+            <div class="arcade-top3" id="towerTop3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== FLIP THE OMELETTE (FARM) ==================== -->
+      <section class="game-panel" id="panel-panflip">
+        <div class="flappy-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🍳 Переверни Омлет</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Рекорд: <strong class="mono-gold" id="panflipBestChip">0</strong></span>
+                <span class="meta-chip">Всего: <strong class="mono-gold" id="panflipTotalEarned">0</strong> 🥚</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Ловите бегунок в зелёной зоне! 1-й бросок даёт <strong class="mono-gold">+30 🥚</strong>, далее на <strong class="mono-gold">+5 🥚</strong> больше (35, 40, 45…), а зона постепенно сужается!</p>
+
+            <div class="flappy-stage-wrap">
+              <canvas id="panflipCanvas" width="360" height="420"></canvas>
+            </div>
+            <div class="match3-status" id="panflipStatus" style="margin-top:10px">Нажмите на поле или Пробел, чтобы подбросить омлет!</div>
+            <div class="arcade-top3" id="panflipTop3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SIMON SAYS 5 NFT EGGS (FARM) ==================== -->
+      <section class="game-panel" id="panel-simon">
+        <div class="simon-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🔔 Саймон • 5 NFT</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">Рекорд: <strong class="mono-gold" id="simonBestChip">0</strong></span>
+                <span class="meta-chip">Всего: <strong class="mono-gold" id="simonTotalEarned">0</strong> 🥚</span>
+                <span class="meta-chip" id="simonRoundChip">Раунд: 0</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 14px">Запомните порядок, в котором мигают 5 NFT-яиц, и повторите его! Чем длиннее цепочка — тем больше награда (<strong class="mono-gold">+80…+620+ 🥚</strong> за раунд).</p>
+
+            <div class="simon-grid" id="simonGrid"></div>
+
+            <div class="match3-status" id="simonStatus" style="margin:12px 0">Нажмите «СТАРТ», чтобы начать запоминать последовательность</div>
+            <button type="button" class="btn-primary btn-large" id="simonStartBtn">СТАРТ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== BANK DEPOSITS (FINANCE SECTION) ==================== -->
+      <section class="game-panel" id="panel-deposits">
+        <div class="two-col-layout">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>🏦 Банк JELTA • Вклады</h2>
+              <span class="meta-chip" id="depositsCountChip">Активных: 0 / 5</span>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Выберите тариф вклада: чем дольше срок и строже условия, тем выше процент выплаты.</p>
+
+            <div class="deposit-plans-grid" id="depositPlansGrid"></div>
+
+            <div class="control-block" id="depEggsBlock" style="margin-top:14px">
+              <label class="control-label">Сумма вклада (золотые яйца)</label>
+              <div class="input-currency-row">
+                <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+                <input type="number" id="depositAmountInput" value="1000" min="100" step="100" />
+                <div class="quick-mults">
+                  <button type="button" class="btn-mini" data-dep-pct="25">25%</button>
+                  <button type="button" class="btn-mini" data-dep-pct="50">50%</button>
+                  <button type="button" class="btn-mini" data-dep-pct="100">MAX</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="payout-preview-box">
+              <div class="payout-col">
+                <span class="payout-lbl">Выбранный тариф</span>
+                <strong class="payout-num" id="depSelectedName" style="font-size:0.9rem">—</strong>
+              </div>
+              <div class="payout-divider"></div>
+              <div class="payout-col">
+                <span class="payout-lbl">К выплате в конце срока</span>
+                <strong class="payout-num currency-inline" style="color:#4ade80">
+                  <svg width="16" height="16"><use href="#icon-crystal"/></svg>
+                  <span id="depExpectedReturn">0</span>
+                </strong>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary btn-large" id="openDepositBtn">ОТКРЫТЬ ВКЛАД</button>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-header">
+              <h3>Мои активные вклады</h3>
+              <span class="meta-chip" id="depositsTotalLockedChip">В банке: 0 🥚</span>
+            </div>
+            <div class="active-deposits-list" id="activeDepositsList">
+              <div class="activity-empty">У вас пока нет активных вкладов. Выберите тариф слева!</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== BANK: NFT HOLD ("ХОЛД NFT") ==================== -->
+      <section class="game-panel" id="panel-nfthold">
+        <div class="hold-center-wrap">
+          <div class="surface-card">
+            <div class="card-header">
+              <h2>💎 Холд NFT</h2>
+              <div class="slots-header-actions">
+                <span class="meta-chip">+5% в день</span>
+              </div>
+            </div>
+            <p class="subtle-hint" style="margin:0 0 12px">Просто держите NFT-яйца в своём инвентаре — на каждое капает <strong class="mono-gold">5% в день</strong> от цены в магазине золотыми яйцами!</p>
+            <button type="button" class="btn-success btn-large hidden" id="holdClaimAllBtn" style="width:100%;margin-bottom:12px">Забрать всё</button>
+            <div class="nft-hold-list" id="nftHoldList">
+              <div class="activity-empty">У вас пока нет NFT-яиц. Купите их в магазине NFT!</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NFT Eggs moved to top utility icon modal (#nftModal) -->
+      <!-- Leaderboard moved to top utility icon modal (#leaderboardModal) -->
+    </main>
+
+    <!-- ==================== 5. FOOTER ==================== -->
+    <footer class="rg-footer">
+      <div class="rg-left">
+        <span class="rg-age">18+</span>
+        <span>JELTA • Развлекательная игра на виртуальные золотые яйца.</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Collapsible Aquarium Side Drawer (Starts Collapsed) -->
+  <aside class="aq-drawer hidden" id="aquariumDrawer" aria-label="Аквариум">
+    <div class="aq-drawer-header">
+      <div>
+        <div class="aq-title">Аквариум</div>
+        <div class="aq-reward-preview" id="aqRewardPreview">Бесплатно • Рыбки просто скажут спасибо</div>
+      </div>
+      <button type="button" class="btn-secondary btn-sm" id="aquariumCloseBtn">✕</button>
+    </div>
+    <div class="aq-glass-frame">
+      <canvas id="aquariumCanvas" width="236" height="250"></canvas>
+    </div>
+    <div class="aq-feed-section">
+      <button type="button" class="btn-primary btn-large" id="feedFishBtn">
+        Покормить рыбок 🐟
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Profile Modal -->
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md">
+      <div class="card-header">
+        <h2>Профиль игрока</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="profileModal">✕</button>
+      </div>
+      <div class="control-block">
+        <label class="control-label" for="nickInput">Никнейм</label>
+        <div class="input-currency-row">
+          <input type="text" id="nickInput" maxlength="18" placeholder="Введите ник..." />
+          <button type="button" class="btn-primary btn-sm" id="saveNickBtn">Сохранить</button>
+        </div>
+      </div>
+      <div class="control-block">
+        <label class="control-label">Цвет никнейма <small style="color:var(--text-muted);font-weight:500">(от 10 000 🥚 • виден в топах, чате и списках)</small></label>
+        <div class="nick-color-grid" id="nickColorGrid"></div>
+      </div>
+      <div class="control-block">
+        <label class="control-label">Аватар <small style="color:var(--text-muted);font-weight:500">(премиум-аватарки — 10 000 🥚)</small></label>
+        <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
+      </div>
+      <div class="control-block">
+        <label class="control-label">Своё NFT-яйцо на аватар <small style="color:var(--text-muted);font-weight:500">(бесплатно из ваших NFT)</small></label>
+        <div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div>
+      </div>
+      <div class="control-block profile-db-box">
+        <label class="control-label">Облачный перенос аккаунта</label>
+        <div class="account-id-row">
+          <span>ID для переводов: <strong class="mono-gold" id="profileShortId">#000</strong></span>
+          <button type="button" class="btn-mini" id="copyShortIdBtn">Копировать</button>
+        </div>
+        <div class="account-id-row" style="margin-top:6px">
+          <span>Код переноса: <strong class="mono-gold" id="profileAccountId">—</strong></span>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-mini" id="copyAccountIdBtn">Копировать</button>
+            <button type="button" class="btn-mini" id="rotateAccountIdBtn" title="Создать новый код и выкинуть всех с других устройств">Сменить код</button>
+          </div>
+        </div>
+        <div class="input-currency-row" style="margin-top:8px">
+          <input type="text" id="loadAccountIdInput" placeholder="Ввести код переноса другого аккаунта..." />
+          <button type="button" class="btn-secondary btn-sm" id="loadAccountIdBtn">Войти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Modal -->
+  <div class="modal-backdrop hidden" id="progressModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-lg">
+      <div class="card-header">
+        <h2>Прогресс баланса</h2>
+        <div class="modal-header-actions">
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="progressModal">✕</button>
+        </div>
+      </div>
+      <div class="progress-kpi-grid">
+        <div class="kpi-box"><span>Текущий баланс</span><strong id="kpiCurrent">1 000</strong></div>
+        <div class="kpi-box"><span>Пик баланса</span><strong class="gold" id="kpiPeak">1 000</strong></div>
+        <div class="kpi-box"><span>Изменение</span><strong id="kpiDelta">0</strong></div>
+        <div class="kpi-box"><span>Операций</span><strong id="kpiPoints">1</strong></div>
+      </div>
+      <div class="progress-chart-wrap">
+        <canvas id="progressChartCanvas" width="840" height="330"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Games History Modal -->
+  <div class="modal-backdrop hidden" id="historyModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md">
+      <div class="card-header">
+        <h2>История операций</h2>
+        <div class="modal-header-actions">
+          <span class="meta-chip">Игр: <strong id="statGames">0</strong> • Выиграно: <strong id="statWon">0</strong></span>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="historyModal">✕</button>
+        </div>
+      </div>
+      <div class="activity-list" id="activityList">
+        <div class="activity-empty">История пока пуста. Сделайте первую ставку.</div>
+      </div>
+      <div class="pagination-bar" id="historyPagination"></div>
+    </div>
+  </div>
+
+  <!-- Achievements Modal -->
+  <div class="modal-backdrop hidden" id="achievementsModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-lg">
+      <div class="card-header">
+        <h2>Задания и Достижения</h2>
+        <div class="modal-header-actions">
+          <span class="meta-chip" id="achModalSummary">Получено 0 из 0</span>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="achievementsModal">✕</button>
+        </div>
+      </div>
+      <h3 class="ach-section-title" style="margin-top:0">📋 Ежедневные задания <small style="color:var(--text-muted);font-weight:500">(обновляются каждый день)</small></h3>
+      <div class="daily-quests-grid" id="dailyQuestsGrid"></div>
+      <h3 class="ach-section-title">Баланс</h3>
+      <div class="ach-grid" id="achBalanceGrid"></div>
+      <h3 class="ach-section-title">Редкие победы</h3>
+      <div class="ach-grid" id="achGameGrid"></div>
+    </div>
+  </div>
+
+  <!-- Holographic NFT Card Inspector -->
+  <div class="modal-backdrop hidden" id="nftInspectModal" role="dialog" aria-modal="true">
+    <div class="nft-inspect-wrap">
+      <div class="holo-card" id="holoCard">
+        <div class="holo-glare" id="holoGlare"></div>
+        <div class="holo-rarity" id="holoRarity">ЛЕГЕНДАРНОЕ</div>
+        <div class="holo-art" id="holoArt"></div>
+        <div class="holo-name" id="holoName">Императорский Фаберже</div>
+        <div class="holo-price" id="holoPrice">68 000</div>
+        <div class="holo-tip">Двигайте курсором для голографического перелива</div>
+      </div>
+      <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftInspectModal" style="margin-top:14px">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Mail & Transfers Modal -->
+  <div class="modal-backdrop hidden" id="mailModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-lg">
+      <div class="card-header">
+        <div class="lb-header-left">
+          <h2>Почта и переводы</h2>
+          <span class="meta-chip">Ваш ID: <strong class="mono-gold" id="mailMyShortId">#000</strong></span>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" class="btn-secondary btn-sm" id="mailRefreshBtn">Обновить</button>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="mailModal">✕</button>
+        </div>
+      </div>
+
+      <div class="subtab-bar" id="mailSubtabs" style="margin-bottom:14px">
+        <button type="button" class="subtab-btn active" data-msub="inbox">Входящие</button>
+        <button type="button" class="subtab-btn" data-msub="outbox">Исходящие</button>
+        <button type="button" class="subtab-btn" data-msub="send">Отправить перевод</button>
+      </div>
+
+      <div class="mail-subpanel active" id="mail-sub-inbox">
+        <div class="mail-list" id="mailInboxList">
+          <div class="activity-empty">Входящих переводов пока нет.</div>
+        </div>
+      </div>
+
+      <div class="mail-subpanel" id="mail-sub-outbox">
+        <div class="mail-list" id="mailOutboxList">
+          <div class="activity-empty">Исходящих переводов пока нет.</div>
+        </div>
+      </div>
+
+      <div class="mail-subpanel" id="mail-sub-send">
+        <div class="control-block">
+          <label class="control-label">ID получателя (3 цифры, например 299)</label>
+          <div class="input-currency-row">
+            <span class="mono-gold">#</span>
+            <input type="text" id="transferToInput" maxlength="4" placeholder="299" />
+          </div>
+          <div class="subtle-hint" id="transferRecipientPreview" style="margin-top:6px;min-height:16px"></div>
+        </div>
+
+        <div class="control-block" id="transferEggsBlock">
+          <label class="control-label">Содержимое перевода (золотые яйца, можно 0)</label>
+          <div class="input-currency-row">
+            <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+            <input type="number" id="transferAmountInput" value="100" min="0" step="10" />
+          </div>
+        </div>
+
+        <div class="control-block" id="transferNftBlock">
+          <label class="control-label">Добавить NFT яйца в перевод (нажмите для выбора)</label>
+          <div class="nft-mini-picker" id="transferNftPicker"></div>
+        </div>
+
+        <div class="control-block">
+          <div class="label-row">
+            <label class="control-label" for="transferNoteInput">Подпись к переводу (до 100 символов)</label>
+            <span class="subtle-hint" id="transferNoteCount" style="margin:0">0/100</span>
+          </div>
+          <div class="input-currency-row">
+            <input type="text" id="transferNoteInput" maxlength="100" placeholder="Текст, смайлы — всё что угодно..." />
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary btn-large" id="sendTransferBtn">ОТПРАВИТЬ ПЕРЕВОД</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transfer Note Viewer Modal -->
+  <div class="modal-backdrop hidden" id="mailNoteModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-sm">
+      <div class="card-header">
+        <h3 id="mailNoteModalTitle">Сообщение</h3>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="mailNoteModal">✕</button>
+      </div>
+      <div class="subtle-hint" id="mailNoteModalMeta" style="margin:0 0 10px"></div>
+      <div class="mail-note-modal-body" id="mailNoteModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Bank Safe-Cracking Vault Modal -->
+  <div class="modal-backdrop hidden" id="bankModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md vault-modal-box">
+      <div class="card-header">
+        <h2>Сейф Банка JELTA</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="bankModal">✕</button>
+      </div>
+
+      <div class="vault-hero">
+        <span class="vault-kicker">НАКОПЛЕНО КОМИССИИ (1% ОТ СТАВОК)</span>
+        <div class="vault-amount">
+          <svg width="26" height="26"><use href="#icon-crystal"/></svg>
+          <span id="vaultAmountDisplay">0</span>
+        </div>
+        <p class="vault-desc">Подберите 6-значный код сейфа, чтобы забрать весь банк.</p>
+      </div>
+
+      <div class="vault-dials" id="vaultDials">
+        <!-- 6 rotating mechanical combination dials generated by JS -->
+      </div>
+
+      <div class="vault-status" id="vaultStatus">Крутите барабаны и нажмите «ВЗЛОМАТЬ СЕЙФ»</div>
+      <button type="button" class="btn-primary btn-large" id="vaultCrackBtn">ВЗЛОМАТЬ СЕЙФ</button>
+    </div>
+  </div>
+
+  <!-- Promo Codes Modal (Redeem & Create) -->
+  <div class="modal-backdrop hidden" id="promoModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md">
+      <div class="card-header">
+        <h2>Промокоды</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="promoModal">✕</button>
+      </div>
+
+      <div class="subtab-bar" id="promoSubtabs" style="margin-bottom:16px">
+        <button type="button" class="subtab-btn active" data-psub="redeem">Активировать</button>
+        <button type="button" class="subtab-btn" data-psub="create">Создать промокод</button>
+      </div>
+
+      <!-- Redeem -->
+      <div class="mail-subpanel active" id="promo-sub-redeem">
+        <div class="control-block">
+          <label class="control-label" for="promoRedeemInput">Введите промокод</label>
+          <div class="input-currency-row">
+            <input type="text" id="promoRedeemInput" maxlength="20" placeholder="Например: JELTA100" style="text-transform:uppercase" />
+          </div>
+        </div>
+        <button type="button" class="btn-primary btn-large" id="promoRedeemBtn">АКТИВИРОВАТЬ</button>
+        <p class="subtle-hint">Промокод одноразовый — награда (золотые яйца и/или NFT) сразу зачислится вам.</p>
+      </div>
+
+      <!-- Create -->
+      <div class="mail-subpanel" id="promo-sub-create">
+        <div class="control-block">
+          <label class="control-label" for="promoCodeInput">Название промокода</label>
+          <div class="input-currency-row">
+            <input type="text" id="promoCodeInput" maxlength="16" placeholder="BONUS100" style="text-transform:uppercase" />
+            <button type="button" class="btn-mini" id="promoGenBtn" title="Сгенерировать код">🎲</button>
+          </div>
+        </div>
+
+        <div class="control-block" id="promoEggsBlock">
+          <label class="control-label">Золотые яйца в промокоде (можно 0)</label>
+          <div class="input-currency-row">
+            <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+            <input type="number" id="promoEggsInput" value="100" min="0" step="10" />
+          </div>
+        </div>
+
+        <div class="control-block">
+          <label class="control-label">Количество активаций <small style="color:var(--text-muted);font-weight:500">(от 1 до 100 000)</small></label>
+          <div class="input-currency-row">
+            <input type="number" id="promoMaxUsesInput" value="1" min="1" max="100000" step="1" />
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:0.86rem;color:var(--text-secondary);cursor:pointer;user-select:none">
+            <input type="checkbox" id="promoRequire100Input" style="width:16px;height:16px;accent-color:#f5c518;cursor:pointer" />
+            <span>🔒 Только для игроков от 100 игр (защита от твинков)</span>
+          </label>
+        </div>
+
+        <div class="control-block" id="promoNftBlock">
+          <label class="control-label">Добавить NFT яйцо (по желанию)</label>
+          <div class="nft-mini-picker" id="promoNftPicker"></div>
+        </div>
+
+        <div class="payout-preview-box">
+          <div class="payout-col">
+            <span class="payout-lbl">Комиссия 1% (в Банк)</span>
+            <strong class="payout-num" id="promoFeePreview">1</strong>
+          </div>
+          <div class="payout-divider"></div>
+          <div class="payout-col">
+            <span class="payout-lbl">К оплате (яйцами)</span>
+            <strong class="payout-num currency-inline">
+              <svg width="16" height="16"><use href="#icon-crystal"/></svg>
+              <span id="promoCostPreview">101</span>
+            </strong>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary btn-large" id="promoCreateBtn">СОЗДАТЬ ПРОМОКОД</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Year Daily Wheel Modal -->
+  <div class="modal-backdrop hidden" id="dailyModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md ny-wheel-modal">
+      <div class="ny-modal-lights" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="card-header">
+        <div>
+          <h2>🎄 Новогоднее ежедневное колесо</h2>
+          <p class="subtle-hint" id="dailyStatusText" style="margin:4px 0 0">1 бесплатное вращение каждый день — золотые яйца или любое NFT-яйцо!</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="dailyModal">✕</button>
+      </div>
+
+      <div class="ny-wheel-stage">
+        <div class="ny-wheel-pointer" aria-hidden="true">▼</div>
+        <canvas id="nyWheelCanvas" width="320" height="320"></canvas>
+      </div>
+
+      <div class="ny-wheel-result hidden" id="nyWheelResult"></div>
+
+      <button type="button" class="btn-primary btn-large ny-spin-btn" id="dailyClaimBtn" style="margin-top:14px">🎄 КРУТИТЬ КОЛЕСО</button>
+
+      <div class="ny-wheel-legend" id="nyWheelLegend"></div>
+    </div>
+  </div>
+
+  <!-- Slots Odds & Paytable Modal -->
+  <div class="modal-backdrop hidden" id="slotsOddsModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md">
+      <div class="card-header">
+        <div>
+          <h2>Шансы и выплаты • Слоты 777</h2>
+        </div>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="slotsOddsModal">✕</button>
+      </div>
+      <p class="subtle-hint" style="margin:0 0 10px">Пары считаются в любом порядке • RTP 98.95% (1% в Банк)</p>
+      <div class="slot-paytable" id="slotsPaytable"></div>
+    </div>
+  </div>
+
+  <!-- NFT Eggs Modal -->
+  <div class="modal-backdrop hidden" id="nftModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-lg">
+      <div class="card-header">
+        <div class="nft-header-left">
+          <h2>NFT Яйца</h2>
+          <div class="subtab-bar" id="nftSubtabs">
+            <button type="button" class="subtab-btn active" data-sub="shop">Магазин</button>
+            <button type="button" class="subtab-btn" data-sub="inventory">Мои NFT (<span id="nftOwnedCount">0</span>)</button>
+            <button type="button" class="subtab-btn" data-sub="market">Маркет</button>
+            <button type="button" class="subtab-btn" data-sub="explorer">Обзор NFT</button>
+            <button type="button" class="subtab-btn" data-sub="offers">Офферы <span class="offers-badge hidden" id="nftOffersBadge">0</span></button>
+            <button type="button" class="subtab-btn hidden" data-sub="studio" id="nftStudioTabBtn">🎨 Студия</button>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftModal">✕</button>
+      </div>
+      <div class="nft-subpanel active" id="nft-sub-shop"><div class="nft-grid" id="nftShopGrid"></div></div>
+      <div class="nft-subpanel" id="nft-sub-inventory"><div class="nft-grid" id="nftInventoryGrid"></div></div>
+      <div class="nft-subpanel" id="nft-sub-market">
+        <div class="nft-exp-toolbar">
+          <input type="text" id="nftMarketSearch" placeholder="Поиск на маркете по названию, #номеру или продавцу…" />
+          <button type="button" class="btn-secondary btn-sm" id="nftMarketRefreshBtn">Обновить</button>
+        </div>
+        <div class="nft-explorer-list" id="nftMarketList">
+          <div class="activity-empty">Загрузка маркета…</div>
+        </div>
+      </div>
+      <div class="nft-subpanel" id="nft-sub-explorer">
+        <div class="nft-exp-toolbar">
+          <input type="text" id="nftExplorerSearch" placeholder="Поиск по коллекции, #номеру или владельцу…" />
+          <select id="nftCollectionFilter" class="nft-col-select">
+            <option value="all">Все коллекции</option>
+          </select>
+          <button type="button" class="btn-secondary btn-sm" id="nftExplorerRefreshBtn">Обновить</button>
+        </div>
+        <div class="nft-explorer-list" id="nftExplorerList">
+          <div class="activity-empty">Загрузка реестра NFT…</div>
+        </div>
+      </div>
+      <div class="nft-subpanel" id="nft-sub-offers">
+        <div class="nft-exp-toolbar">
+          <div class="subtab-bar" id="offersSubtabs">
+            <button type="button" class="subtab-btn active" data-offsub="incoming">Полученные</button>
+            <button type="button" class="subtab-btn" data-offsub="outgoing">Отправленные</button>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="nftOffersRefreshBtn">Обновить</button>
+        </div>
+        <div class="nft-explorer-list" id="nftOffersList">
+          <div class="activity-empty">Загрузка офферов…</div>
+        </div>
+      </div>
+      <div class="nft-subpanel" id="nft-sub-studio">
+        <div class="studio-layout">
+          <div class="studio-canvas-col">
+            <div class="studio-card-preview" id="studioCardPreview">
+              <span class="nft-rarity-tag" id="studioPreviewRarity">ЭКСКЛЮЗИВ</span>
+              <span class="nft-serial-tag" id="studioPreviewSerial">#1</span>
+              <div class="studio-canvas-wrap">
+                <canvas id="studioBgCanvas" width="160" height="196"></canvas>
+                <canvas id="studioDrawCanvas" width="160" height="196"></canvas>
+              </div>
+              <div class="nft-name" id="studioPreviewName">Новое NFT</div>
+              <div class="nft-price" id="studioPreviewPrice">Эксклюзив</div>
+            </div>
+            <div class="studio-draw-tools">
+              <div class="studio-swatches" id="studioBrushSwatches"></div>
+              <div class="studio-tool-row">
+                <label>Кисть: <input type="color" id="studioBrushColor" value="#ffffff" /></label>
+                <label>Размер: <input type="range" id="studioBrushSize" min="2" max="18" value="6" /></label>
+              </div>
+              <div class="studio-tool-row">
+                <button type="button" class="btn-secondary btn-sm" id="studioEraserBtn">Ластик</button>
+                <button type="button" class="btn-secondary btn-sm" id="studioUndoBtn">↩ Назад</button>
+                <button type="button" class="btn-secondary btn-sm" id="studioClearBtn">Очистить</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-form-col">
+            <div class="control-block">
+              <label class="control-label">Название NFT-яйца</label>
+              <input type="text" id="studioNameInput" maxlength="26" placeholder="Например: Золотой Фаундер" value="Кастомное яйцо" />
+            </div>
+            <div class="studio-two-col">
+              <div class="control-block">
+                <label class="control-label">Название редкости</label>
+                <input type="text" id="studioRarityInput" maxlength="20" placeholder="Эксклюзив" value="Эксклюзив" />
+              </div>
+              <div class="control-block">
+                <label class="control-label">Номер # (1–10000)</label>
+                <input type="number" id="studioSerialInput" min="1" max="10000" value="1" />
+              </div>
+            </div>
+            <div class="control-block">
+              <label class="control-label">Доход в день (🥚 в «Холд NFT», 0 = без дохода)</label>
+              <input type="number" id="studioDailyYieldInput" min="0" max="10000000" step="100" value="0" />
+            </div>
+            <div class="control-block">
+              <label class="control-label">Цвета карточки и яйца</label>
+              <div class="studio-colors-row">
+                <label><span>Фон верх</span><input type="color" id="studioCardBgInput" value="#1e1b4b" /></label>
+                <label><span>Фон низ</span><input type="color" id="studioCardBg2Input" value="#12100e" /></label>
+                <label><span>Обводка карты</span><input type="color" id="studioBorderColorInput" value="#e2e8f0" /></label>
+                <label><span>Обводка яйца</span><input type="color" id="studioOutlineColorInput" value="#ffffff" /></label>
+              </div>
+            </div>
+            <div class="control-block">
+              <label class="control-label">Цвета надписей</label>
+              <div class="studio-colors-row" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+                <label><span>Редкость (верх)</span><input type="color" id="studioRarityColorInput" value="#ffffff" /></label>
+                <label><span>Название</span><input type="color" id="studioNameColorInput" value="#ffffff" /></label>
+                <label><span>Подпись (низ)</span><input type="color" id="studioSubColorInput" value="#e2e8f0" /></label>
+              </div>
+            </div>
+            <button type="button" class="btn-primary btn-large" id="studioCreateBtn" style="margin-top:8px">✨ СОЗДАТЬ NFT В ИНВЕНТАРЬ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create NFT Offer Modal -->
+  <div class="modal-backdrop hidden" id="nftOfferModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-sm">
+      <div class="card-header">
+        <h2>Предложить оффер</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftOfferModal">✕</button>
+      </div>
+      <div id="offerTargetPreview" class="offer-target-box"></div>
+      <div class="control-block" style="margin-top:10px">
+        <label class="control-label">Предложить золотые яйца (необязательно)</label>
+        <div class="input-currency-row">
+          <svg width="18" height="18"><use href="#icon-crystal"/></svg>
+          <input type="number" id="offerEggsInput" value="0" min="0" step="100" />
+        </div>
+      </div>
+      <div class="control-block" style="margin-top:10px">
+        <label class="control-label">И/или выберите свои NFT-яйца для обмена (можно несколько)</label>
+        <div class="nft-mini-picker" id="offerNftPicker"></div>
+      </div>
+      <button type="button" class="btn-primary btn-large" id="sendOfferConfirmBtn" style="margin-top:12px">ОТПРАВИТЬ ОФФЕР</button>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div class="modal-backdrop hidden" id="leaderboardModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-lg">
+      <div class="card-header">
+        <div class="lb-header-left">
+          <h2>Топ игроков</h2>
+          <span class="meta-chip" id="myRankBadge">Ваше место в топе: —</span>
+          <span class="meta-chip">Состояние (Яйца + NFT + Вклады + Промо)</span>
+          <span class="meta-chip" id="cloudStatusBadge">Локальный JSON</span>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" class="btn-secondary btn-sm" id="lbRefreshBtn">Обновить</button>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="leaderboardModal">✕</button>
+        </div>
+      </div>
+      <div class="lb-list" id="leaderboardList">
+        <div class="activity-empty">Загрузка рейтинга…</div>
+      </div>
+      <div class="pagination-bar" id="leaderboardPagination"></div>
+      <div class="founder-lb-box hidden" id="founderLeaderboardRow"></div>
+      <p class="subtle-hint" id="cloudHintText">Для общего облачного топа укажите бесплатный Firebase Realtime Database URL в файле cloud-db.js.</p>
+    </div>
+  </div>
+
+  <!-- Global Mini-Chat Modal -->
+  <div class="modal-backdrop hidden" id="chatModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-md">
+      <div class="card-header">
+        <h2>Общий чат игроков</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="chatModal">✕</button>
+      </div>
+      <div class="chat-messages-box" id="chatMessagesList">
+        <div class="activity-empty">Загрузка чата…</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chatMsgInput" maxlength="160" placeholder="Написать в чат (смайлы, промокоды...)" />
+        <button type="button" class="btn-primary btn-sm" id="chatSendBtn">Отправить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- <10% Chance Golden Win Overlay -->
+  <div class="golden-win-fx hidden" id="goldenWinFx">
+    <div class="golden-rays"></div>
+    <div class="golden-win-card">
+      <span class="gw-kicker" id="gwKicker">РЕДКАЯ УДАЧА</span>
+      <strong class="gw-title" id="gwTitle">ЗОЛОТОЙ ВЫИГРЫШ</strong>
+    </div>
+  </div>
+
+  <!-- Fish Thumbs-Up Overlay -->
+  <div class="fish-overlay hidden" id="fishOverlay" role="dialog" aria-modal="true">
+    <div class="fish-modal-content">
+      <svg class="big-fish-svg" viewBox="0 0 360 280" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="bigFishBody" cx="40%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="55%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#c2410c"/>
+          </radialGradient>
+        </defs>
+        <path d="M85 145 L25 90 Q45 145 25 200 Z" fill="#38bdf8" stroke="#f5c518" stroke-width="4" stroke-linejoin="round"/>
+        <ellipse cx="170" cy="145" rx="95" ry="68" fill="url(#bigFishBody)" stroke="#f5c518" stroke-width="4"/>
+        <polygon points="150,74 162,48 176,66 190,44 202,74" fill="#f5c518" stroke="#12100e" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="222" cy="126" r="20" fill="#fff" stroke="#12100e" stroke-width="3"/>
+        <circle cx="227" cy="124" r="10" fill="#12100e"/>
+        <path d="M214 164 Q236 182 254 162" fill="none" stroke="#12100e" stroke-width="5" stroke-linecap="round"/>
+        <g transform="translate(248, 108)">
+          <rect x="20" y="34" width="48" height="46" rx="14" fill="#f5c518" stroke="#12100e" stroke-width="4"/>
+          <path d="M24 38 L24 10 Q24 -6 38 -6 Q50 -6 48 14 L46 34" fill="#f5c518" stroke="#12100e" stroke-width="4" stroke-linejoin="round"/>
+        </g>
+      </svg>
+      <div class="fish-banner-title">РЫБЫ ОДОБРЯЮТ 👍</div>
+      <div class="fish-banner-sub">РЫБКИ СЫТЫ И ДОВОЛЬНЫ 🐟</div>
+    </div>
+  </div>
+
+  <!-- Liquidation Laughing Roast Overlay -->
+  <div class="liq-overlay hidden" id="liqOverlay" role="dialog" aria-modal="true">
+    <div class="liq-content">
+      <div class="liq-emoji" id="liqEmoji">😂</div>
+      <div class="liq-title">ЛИКВИДАЦИЯ!</div>
+      <div class="liq-roast" id="liqRoast">АХАХАХА! Спасибо за ликвидность!</div>
+      <div class="liq-loss" id="liqLoss">-100 золотых яиц</div>
+      <div class="liq-hint">Нажмите в любом месте, чтобы закрыть</div>
+    </div>
+  </div>
+
+  <div class="jackpot-banner hidden" id="jackpotBanner"></div>
+  <div id="toastContainer" class="toast-container"></div>
+  <canvas id="particleCanvas" class="particle-canvas"></canvas>
+
+  <script src="audio.js?v=20261206v13"></script>
+  <script src="app.js?v=20261206v13"></script>
+  <script src="nfts.js?v=20261206v13"></script>
+  <script src="aquarium.js?v=20261206v13"></script>
+  <script src="roulette.js?v=20261206v13"></script>
+  <script src="slots.js?v=20261206v13"></script>
+  <script src="upgrader.js?v=20261206v13"></script>
+  <script src="egg-crash.js?v=20261206v13"></script>
+  <script src="mines.js?v=20261206v13"></script>
+  <script src="plinko.js?v=20261206v13"></script>
+  <script src="dice.js?v=20261206v13"></script>
+  <script src="gram.js?v=20261206v13"></script>
+  <script src="clicker.js?v=20261206v13"></script>
+  <script src="match3.js?v=20261206v13"></script>
+  <script src="gudetama.js?v=20261206v13"></script>
+  <script src="wires.js?v=20261206v13"></script>
+  <script src="quiz.js?v=20261206v13"></script>
+  <script src="cups.js?v=20261206v13"></script>
+  <script src="coinflip.js?v=20261206v13"></script>
+  <script src="simon.js?v=20261206v13"></script>
+  <script src="flappy.js?v=20261206v13"></script>
+  <script src="tower.js?v=20261206v13"></script>
+  <script src="panflip.js?v=20261206v13"></script>
+  <script src="deposits.js?v=20261206v13"></script>
+  <script src="progress.js?v=20261206v13"></script>
+  <script src="daily.js?v=20261206v13"></script>
+  <script src="cloud-db.js?v=20261206v13"></script>
+</body>
+</html>
