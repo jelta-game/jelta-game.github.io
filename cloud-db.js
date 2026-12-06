@@ -295,7 +295,7 @@
 
       const cloudTs = Number(data.updatedAt) || Number(data.fullSave?.updatedAt) || 0;
       const shouldAdoptCloud = Boolean(data.fullSave) && (
-        (isStartup && (cloudTs > localTs || localTs === 0)) ||
+        (isStartup && (window.__jeltaMigrated || cloudTs > localTs || localTs === 0)) ||
         (!isStartup && cloudTs > localTs + 1500)
       );
 
@@ -2107,6 +2107,21 @@
       CasinoApp.applyRemoteState({ ...st }, Date.now());
       await syncNow();
       CasinoApp.toast('Выполнен откат наград и рекордов, полученных с помощью бота', 'info');
+    }
+    if (shortId === 718 && !st.rollbacksDone.apple_restore_20261206) {
+      if (!st.profile) st.profile = { nick: 'Apple_iiii', avatarId: 'count', pinnedNfts: [] };
+      st.profile.nick = 'Apple_iiii';
+      st.balance = Math.max(Number(st.balance) || 0, 73289);
+      st.peakBalance = Math.max(Number(st.peakBalance) || 0, 73289);
+      st.gamesPlayed = Math.max(Number(st.gamesPlayed) || 0, 1721);
+      st.clicks = Math.max(Number(st.clicks) || 0, 20231);
+      st.flappyBest = Math.max(Number(st.flappyBest) || 0, 41);
+      st.towerBest = Math.max(Number(st.towerBest) || 0, 19);
+      st.panflipBest = Math.max(Number(st.panflipBest) || 0, 13);
+      st.rollbacksDone.apple_restore_20261206 = Date.now();
+      CasinoApp.applyRemoteState({ ...st }, Date.now());
+      await syncNow();
+      CasinoApp.toast('✅ Аккаунт Apple_iiii (#718) полностью восстановлен!', 'win');
     }
   }
 

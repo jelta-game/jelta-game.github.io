@@ -1797,6 +1797,11 @@
     return true;
   }
 
+  const marketListTargetPreview = document.getElementById('marketListTargetPreview');
+  const marketListPriceInput = document.getElementById('marketListPriceInput');
+  const marketListConfirmBtn = document.getElementById('marketListConfirmBtn');
+  let pendingMarketList = null;
+
   async function listNftOnMarket(item, nft) {
     if (!checkTradeUnlock('Выставление NFT на маркет')) return;
     if (!nft || nft.custom) {
@@ -1804,16 +1809,55 @@
       return;
     }
     if (busyTxIds.has(item.uid)) return;
+
+    if (marketListConfirmBtn && marketListPriceInput) {
+      pendingMarketList = { item, nft };
+      if (marketListTargetPreview) {
+        marketListTargetPreview.innerHTML = `
+          ${renderNftSVG(nft, 44)}
+          <div>
+            <strong>${nft.name} <span class="nft-exp-serial">#${item.serial}</span></strong>
+            <div class="subtle-hint" style="margin:2px 0 0">Цена в магазине: ${CasinoApp.formatNum(nft.price)} 🥚</div>
+          </div>
+        `;
+      }
+      marketListPriceInput.value = String(nft.price || 1000);
+      CasinoApp.openModal('nftMarketListModal');
+      return;
+    }
+
     const raw = prompt(`Выставить «${nft.name}» #${item.serial} на маркет.\nУкажите цену продажи в золотых яйцах:`, String(nft.price));
     if (raw === null) return;
-    const price = Math.floor(Number(String(raw).replace(/\s+/g, '')) || 0);
+    await confirmListNftOnMarket(item, nft, raw);
+  }
+
+  marketListConfirmBtn?.addEventListener('click', async () => {
+    if (!pendingMarketList || marketListConfirmBtn.disabled) return;
+    const { item, nft } = pendingMarketList;
+    const raw = marketListPriceInput ? marketListPriceInput.value : '';
+    marketListConfirmBtn.disabled = true;
+    try {
+      const ok = await confirmListNftOnMarket(item, nft, raw);
+      if (ok) {
+        pendingMarketList = null;
+        CasinoApp.closeModal('nftMarketListModal');
+      }
+    } finally {
+      marketListConfirmBtn.disabled = false;
+    }
+  });
+
+  async function confirmListNftOnMarket(item, nft, rawPrice) {
+    if (!checkTradeUnlock('Выставление NFT на маркет')) return false;
+    if (busyTxIds.has(item.uid)) return false;
+    const price = Math.floor(Number(String(rawPrice).replace(/\s+/g, '')) || 0);
     if (price < 10) {
       CasinoApp.toast('Минимальная цена на маркете — 10 золотых яиц', 'error');
-      return;
+      return false;
     }
     const st = CasinoApp.getState();
     const idx = st.nfts.findIndex(x => x.uid === item.uid);
-    if (idx === -1) return;
+    if (idx === -1) return false;
 
     busyTxIds.add(item.uid);
     // Deduct NFT synchronously BEFORE network PUT so it can NEVER be duped concurrently
@@ -1849,7 +1893,7 @@
         renderProfileHeader();
         renderInventory();
         CasinoApp.toast('Ошибка маркета (проверьте Firebase Rules для ветки market)', 'error');
-        return;
+        return false;
       }
       CasinoApp.logOperation('Маркет NFT', `Выставлено ${nft.name} #${item.serial} за ${CasinoApp.formatNum(price)} 🥚`, 0);
       CasinoApp.saveState();
@@ -1857,6 +1901,7 @@
       CasinoAudio.chip();
       CasinoApp.toast(`Выставлено на маркет: ${nft.name} #${item.serial} за ${CasinoApp.formatNum(price)} 🥚`, 'win');
       await fetchMarket();
+      return true;
     } catch (_) {
       st.nfts.push(removedItem);
       if (wasPinned) st.profile.pinnedNfts = [removedItem.uid];
@@ -1864,6 +1909,7 @@
       renderProfileHeader();
       renderInventory();
       CasinoApp.toast('Ошибка сети при выставлении на маркет', 'error');
+      return false;
     } finally {
       busyTxIds.delete(item.uid);
     }
