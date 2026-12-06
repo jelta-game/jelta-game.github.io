@@ -5,7 +5,8 @@
   const isCloudConfigured = () => Boolean(CLOUD_JSON_DB_URL && CLOUD_JSON_DB_URL.startsWith('http'));
 
   const ID_KEY = 'jelta_player_id_v1';
-  const BANNED_SHORT_IDS = new Set([546]);
+  const BANNED_SHORT_IDS = new Set([546, 195]);
+  const FARM_BANNED_MAP = { 494: Date.UTC(2093, 11, 6, 0, 0, 0) }; // 67-year Farm ban for #494 (kw1kx)
   const SHORT_ID_KEY = 'jelta_short_id_v1';
   const CREATED_AT_KEY = 'jelta_created_at_v1';
   const CLAIMED_MAIL_KEY = 'jelta_claimed_mail_v1';
@@ -2018,6 +2019,7 @@
   window.CasinoCloud = {
     now: serverNow,
     isTimeSynced: () => serverAnchorMs !== null,
+    getFarmBanUntil: () => FARM_BANNED_MAP[shortId] || 0,
     getBaseUrl: () => cleanBaseUrl(),
     getPlayerId: () => playerId,
     getShortId: () => shortId,
