@@ -16,6 +16,12 @@
           var p = new URLSearchParams(h.slice(1));
           var pid = (p.get('migrate') || '').trim().toUpperCase();
           if (/^JLT-[A-Z0-9]{4,16}$/.test(pid)) {
+            var prevPid = (localStorage.getItem('jelta_player_id_v1') || '').trim().toUpperCase();
+            if (prevPid && prevPid !== pid) {
+              localStorage.removeItem('jelta_casino_v3');
+              localStorage.removeItem('jelta_claimed_mail_v1');
+              localStorage.removeItem('jelta_seen_mail_v1');
+            }
             localStorage.setItem('jelta_player_id_v1', pid);
             var sid = parseInt(p.get('sid') || '', 10);
             if (sid >= 100 && sid <= 999) localStorage.setItem('jelta_short_id_v1', String(sid));
