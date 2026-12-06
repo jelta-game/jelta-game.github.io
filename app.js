@@ -154,8 +154,9 @@ const CasinoApp = (() => {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`jelta_id_v1:${pid}`));
       const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
       isSpecialAccount = (hex === SPECIAL_HASH);
-      if (isSpecialAccount && window.CasinoNFTs && window.CasinoNFTs.refreshAll) {
-        window.CasinoNFTs.refreshAll();
+      if (isSpecialAccount) {
+        if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
+        if (window.CasinoCloud && window.CasinoCloud.revealAdminBtn) window.CasinoCloud.revealAdminBtn();
       }
     } catch (_) {}
   })();
@@ -351,6 +352,12 @@ const CasinoApp = (() => {
     if (remoteSave.rollbacksDone && typeof remoteSave.rollbacksDone === 'object') {
       state.rollbacksDone = { ...remoteSave.rollbacksDone };
     }
+    if (typeof remoteSave.farmBanUntil === 'number') {
+      state.farmBanUntil = remoteSave.farmBanUntil;
+    }
+    if (remoteSave.appliedAdminActions && typeof remoteSave.appliedAdminActions === 'object') {
+      state.appliedAdminActions = { ...remoteSave.appliedAdminActions };
+    }
     state.updatedAt = Number(remoteUpdatedAt) || Number(remoteSave.updatedAt) || Date.now();
 
     if (!opts.skipSave) save(true);
@@ -448,9 +455,26 @@ const CasinoApp = (() => {
     return loss;
   }
 
+  function getFarmBanUntil() {
+    if (isSpecialAccount) return 0;
+    const stateBan = Number(state.farmBanUntil) || 0;
+    const cloudBan = (window.CasinoCloud && window.CasinoCloud.getFarmBanUntil)
+      ? (Number(window.CasinoCloud.getFarmBanUntil()) || 0)
+      : (Number(localStorage.getItem('jelta_short_id_v1')) === 494 ? Date.UTC(2093, 11, 6, 0, 0, 0) : 0);
+    return Math.max(stateBan, cloudBan);
+  }
+
+  function showFarmBanToast() {
+    if (window.CasinoAudio && window.CasinoAudio.lose) CasinoAudio.lose();
+    const until = getFarmBanUntil();
+    const dt = until > Date.now() ? new Date(until).toLocaleDateString('ru-RU') : '06.12.2093';
+    toast(`🚫 Доступ к разделу «Фарм» заблокирован до ${dt} за нарушение правил!`, 'error');
+  }
+
   function credit(amount, countAsWin = true, skipHistory = false) {
     amount = Math.round(amount);
     if (amount <= 0) return;
+    if (skipHistory && !countAsWin && getFarmBanUntil() > Date.now()) return;
     state.balance += amount;
     if (countAsWin) state.totalWon += amount;
     state.peakBalance = Math.max(state.peakBalance, state.balance);
@@ -999,6 +1023,11 @@ const CasinoApp = (() => {
   let currentMode = 'casino';
 
   function activateTab(target) {
+    const targetBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
+    if (targetBtn && targetBtn.dataset.section === 'farm' && getFarmBanUntil() > Date.now()) {
+      showFarmBanToast();
+      return;
+    }
     document.querySelectorAll('.tab-btn').forEach(b => {
       const isAct = b.dataset.tab === target;
       b.classList.toggle('active', isAct);
@@ -1016,6 +1045,10 @@ const CasinoApp = (() => {
   }
 
   function setMode(mode) {
+    if (mode === 'farm' && getFarmBanUntil() > Date.now()) {
+      showFarmBanToast();
+      return;
+    }
     currentMode = (mode === 'farm' || mode === 'bank') ? mode : 'casino';
     const splitEl = document.getElementById('modeSplitBtn');
     if (splitEl) {

@@ -5,7 +5,8 @@
   const isCloudConfigured = () => Boolean(CLOUD_JSON_DB_URL && CLOUD_JSON_DB_URL.startsWith('http'));
 
   const ID_KEY = 'jelta_player_id_v1';
-  const BANNED_SHORT_IDS = new Set([546, 195]);
+  const BANNED_SHORT_IDS = new Set([546, 195, 312]);
+  let remoteBannedSids = new Set();
   const FARM_BANNED_MAP = { 494: Date.UTC(2093, 11, 6, 0, 0, 0) }; // 67-year Farm ban for #494 (kw1kx)
   const SHORT_ID_KEY = 'jelta_short_id_v1';
   const CREATED_AT_KEY = 'jelta_created_at_v1';
@@ -590,8 +591,17 @@
     lbListEl.innerHTML = '<div class="activity-empty">Загрузка рейтинга…</div>';
 
     try {
-      const res = await fetch(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' });
+      const [res, banRes] = await Promise.all([
+        fetch(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' }),
+        fetch(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null)
+      ]);
       const data = await res.json();
+      if (banRes && banRes.ok) {
+        const banObj = await banRes.json().catch(() => null);
+        if (banObj && typeof banObj === 'object' && !banObj.error) {
+          remoteBannedSids = new Set(Object.keys(banObj).filter(k => banObj[k] === true).map(Number));
+        }
+      }
       if (!res.ok || (data && typeof data.error === 'string')) {
         lbListEl.innerHTML = '<div class="activity-empty">Нет доступа к рейтингу (проверьте Rules для leaderboard).</div>';
         return;
@@ -599,7 +609,8 @@
       const rawList = data ? Object.values(data).filter(p => p && typeof p === 'object' && typeof p.balance === 'number') : [];
       const activeList = [];
       for (const p of rawList) {
-        if (p.hidden || BANNED_SHORT_IDS.has(Number(p.shortId))) continue;
+        const sidNum = Number(p.shortId);
+        if (p.hidden || BANNED_SHORT_IDS.has(sidNum) || remoteBannedSids.has(sidNum)) continue;
         if (isInactiveGhost(p)) {
           // Cleanup 1h+ inactive 1000/1000 accounts from public leaderboard
           fetch(`${cleanBaseUrl()}/leaderboard/${encodeURIComponent(p.shortId)}.json`, { method: 'DELETE' }).catch(() => {});
@@ -2020,6 +2031,10 @@
     now: serverNow,
     isTimeSynced: () => serverAnchorMs !== null,
     getFarmBanUntil: () => FARM_BANNED_MAP[shortId] || 0,
+    revealAdminBtn: () => {
+      const btn = document.getElementById('adminOpenBtn');
+      if (btn && CasinoApp.isFounder && CasinoApp.isFounder()) btn.classList.remove('hidden');
+    },
     getBaseUrl: () => cleanBaseUrl(),
     getPlayerId: () => playerId,
     getShortId: () => shortId,
@@ -2103,6 +2118,24 @@
       CasinoApp.applyRemoteState({ ...st }, Date.now());
       await syncNow();
       CasinoApp.toast('Выполнен откат активов, полученных с твинк-аккаунтов', 'info');
+    }
+    if (shortId === 335 && !st.rollbacksDone.sanchez_alt335_v2_20261206) {
+      const removedUids = new Set();
+      st.nfts = (st.nfts || []).filter(item => {
+        if (item && item.id === 'ny_frozen_gem' && (Number(item.serial) === 13 || Number(item.serial) === 47)) {
+          if (item.uid) removedUids.add(item.uid);
+          return false;
+        }
+        return true;
+      });
+      if (st.profile) {
+        st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !removedUids.has(u));
+      }
+      st.balance = Math.max(0, (Number(st.balance) || 0) - 100);
+      st.rollbacksDone.sanchez_alt335_v2_20261206 = Date.now();
+      CasinoApp.applyRemoteState({ ...st }, Date.now());
+      await syncNow();
+      CasinoApp.toast('Изъяты NFT, перелитые с твинка #546', 'info');
     }
     if (shortId === 546 && !st.rollbacksDone.sanchez_alt546_20261206) {
       st.balance = 0;
@@ -2192,9 +2225,354 @@
     }
   }
 
+  // ==================== FOUNDER-ONLY ADMIN PANEL (#716 ONLY) ====================
+  async function executeSelfDelete(reason) {
+    try {
+      await Promise.all([
+        fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: playerId, nick: 'DELETED', balance: 0, revoked: true, banned: true, deletedAt: Date.now() })
+        }),
+        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hidden: true, balance: 0, peakBalance: 0, nftWorth: 0, nftsCount: 0, ownedNfts: [] })
+        })
+      ]);
+    } catch (_) {}
+    localStorage.removeItem(ID_KEY);
+    localStorage.removeItem(SHORT_ID_KEY);
+    localStorage.removeItem(CREATED_AT_KEY);
+    localStorage.removeItem('jelta_casino_v3');
+    localStorage.removeItem(CLAIMED_MAIL_KEY);
+    localStorage.removeItem(SEEN_MAIL_KEY);
+    CasinoApp.toast(reason || 'Аккаунт удалён администратором', 'error');
+    setTimeout(() => location.reload(), 900);
+  }
+
+  async function checkAdminActions() {
+    if (!isCloudConfigured()) return;
+    // Founder #716 is 100% immune to remote admin actions
+    if (shortId === 716 || (CasinoApp.isFounder && CasinoApp.isFounder())) return;
+    try {
+      const [banRes, actRes] = await Promise.all([
+        fetch(`${cleanBaseUrl()}/banned_sids/${shortId}.json`, { cache: 'no-store' }),
+        fetch(`${cleanBaseUrl()}/admin_actions/${shortId}.json`, { cache: 'no-store' })
+      ]);
+      const isBanned = banRes.ok ? await banRes.json().catch(() => false) : false;
+      if (isBanned === true) {
+        await executeSelfDelete('Аккаунт удалён администратором за нарушение правил');
+        return;
+      }
+      const actions = actRes.ok ? await actRes.json().catch(() => null) : null;
+      if (!actions || typeof actions !== 'object' || actions.error) return;
+      const st = CasinoApp.getState();
+      if (!st.appliedAdminActions || typeof st.appliedAdminActions !== 'object') st.appliedAdminActions = {};
+      let changed = false;
+
+      for (const [actId, act] of Object.entries(actions)) {
+        if (!act || typeof act !== 'object' || st.appliedAdminActions[actId]) continue;
+        if (act.type === 'delete_account') {
+          await executeSelfDelete('Аккаунт удалён администратором');
+          return;
+        } else if (act.type === 'take_eggs') {
+          const amt = Math.max(0, Math.floor(Number(act.amount) || 0));
+          st.balance = Math.max(0, (Number(st.balance) || 0) - amt);
+          CasinoApp.logOperation('Администрация', `Изъято ${CasinoApp.formatNum(amt)} 🥚`, -amt);
+          CasinoApp.toast(`🛡️ Администратор изъял ${CasinoApp.formatNum(amt)} 🥚`, 'info');
+          changed = true;
+        } else if (act.type === 'zero_balance') {
+          st.balance = 0;
+          st.deposits = [];
+          CasinoApp.logOperation('Администрация', 'Обнуление баланса', 0);
+          CasinoApp.toast('🛡️ Ваш баланс обнулён администратором', 'info');
+          changed = true;
+        } else if (act.type === 'take_nft') {
+          const remUids = new Set();
+          let removedOne = false;
+          st.nfts = (st.nfts || []).filter(item => {
+            if (!removedOne && item && item.id === act.nftId && Number(item.serial) === Number(act.serial)) {
+              removedOne = true;
+              if (item.uid) remUids.add(item.uid);
+              return false;
+            }
+            return true;
+          });
+          if (st.profile) st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !remUids.has(u));
+          CasinoApp.toast(`🛡️ Администратор изъял NFT #${act.serial}`, 'info');
+          changed = true;
+        } else if (act.type === 'farm_ban') {
+          st.farmBanUntil = Number(act.until) || 0;
+          CasinoApp.toast(st.farmBanUntil > Date.now() ? '🚫 Доступ к разделу «Фарм» ограничен администратором' : '✅ Бан раздела «Фарм» снят!', 'info');
+          changed = true;
+        }
+        st.appliedAdminActions[actId] = Date.now();
+      }
+      if (changed) {
+        CasinoApp.applyRemoteState({ ...st }, Date.now());
+        await syncNow();
+      }
+    } catch (_) {}
+  }
+
+  function initAdminPanel() {
+    const openBtn = document.getElementById('adminOpenBtn');
+    const selectEl = document.getElementById('adminPlayerSelect');
+    const sidInput = document.getElementById('adminTargetSidInput');
+    const loadBtn = document.getElementById('adminLoadPlayerBtn');
+    const cardEl = document.getElementById('adminTargetCard');
+    const nameEl = document.getElementById('adminTargetName');
+    const statsEl = document.getElementById('adminTargetStats');
+    const eggsInput = document.getElementById('adminTakeEggsInput');
+    const takeEggsBtn = document.getElementById('adminTakeEggsBtn');
+    const zeroBalBtn = document.getElementById('adminZeroBalBtn');
+    const nftsListEl = document.getElementById('adminTargetNftsList');
+    const banDaysInput = document.getElementById('adminFarmBanDaysInput');
+    const farmBanBtn = document.getElementById('adminFarmBanBtn');
+    const farmUnbanBtn = document.getElementById('adminFarmUnbanBtn');
+    const delAccBtn = document.getElementById('adminDeleteAccBtn');
+    if (!openBtn) return;
+
+    let currentTarget = null;
+
+    function assertFounder() {
+      if (!(CasinoApp.isFounder && CasinoApp.isFounder())) {
+        CasinoApp.toast('Доступ только для фаундера #716', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    function populateAdminSelect() {
+      if (!selectEl) return;
+      const cur = selectEl.value;
+      selectEl.innerHTML = '<option value="">— Выбрать из топа —</option>';
+      [...cachedPlayers]
+        .filter(p => Number(p.shortId) !== 716)
+        .sort((a, b) => ((b.balance || 0) + (b.nftWorth || 0)) - ((a.balance || 0) + (a.nftWorth || 0)))
+        .forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = String(p.shortId);
+          opt.textContent = `#${p.shortId} ${p.nick || 'Игрок'} • ${CasinoApp.formatNum((p.balance || 0) + (p.nftWorth || 0))} 🥚`;
+          selectEl.appendChild(opt);
+        });
+      if (cur) selectEl.value = cur;
+    }
+
+    async function loadTarget(sid) {
+      if (!assertFounder()) return;
+      const num = parseInt(sid, 10);
+      if (!num || num < 100 || num > 999 || num === 716) {
+        CasinoApp.toast('Введите корректный #ID игрока (100–999, кроме 716)', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(`${cleanBaseUrl()}/leaderboard/${num}.json`, { cache: 'no-store' });
+        const p = await res.json();
+        if (!p || typeof p !== 'object') {
+          CasinoApp.toast(`Игрок #${num} не найден`, 'error');
+          return;
+        }
+        currentTarget = { ...p, shortId: num };
+        if (sidInput) sidInput.value = String(num);
+        if (cardEl) cardEl.classList.remove('hidden');
+        if (nameEl) nameEl.textContent = `${p.nick || ('Игрок ' + num)} (#${num})${p.hidden ? ' [СКРЫТ]' : ''}`;
+        if (statsEl) {
+          statsEl.textContent = `Баланс: ${CasinoApp.formatNum(p.balance || 0)} 🥚 • NFT: ${CasinoApp.formatNum(p.nftWorth || 0)} 🥚 • Игр: ${p.gamesPlayed || 0}`;
+        }
+        if (nftsListEl) {
+          nftsListEl.innerHTML = '';
+          const nfts = Array.isArray(p.ownedNfts) ? p.ownedNfts : [];
+          if (nfts.length === 0) {
+            nftsListEl.innerHTML = '<span class="subtle-hint" style="margin:0">Нет NFT-яиц</span>';
+          } else {
+            nfts.forEach(n => {
+              const def = window.CasinoNFTs?.getNftDef?.(n.id);
+              const chip = document.createElement('button');
+              chip.type = 'button';
+              chip.className = 'btn-secondary btn-sm';
+              chip.style.fontSize = '0.76rem';
+              chip.textContent = `✕ ${def ? def.name : n.id} #${n.serial}`;
+              chip.addEventListener('click', async () => {
+                if (!assertFounder()) return;
+                if (!confirm(`Изъять «${def ? def.name : n.id}» #${n.serial} у #${num}?`)) return;
+                chip.disabled = true;
+                await queueAdminAction(num, { type: 'take_nft', nftId: n.id, serial: Number(n.serial) || 0 });
+                // Immediately update leaderboard & free limited_stock serial if NY limited
+                const remNfts = (currentTarget.ownedNfts || []).filter((x, idx, arr) => {
+                  const firstIdx = arr.findIndex(y => y.id === n.id && Number(y.serial) === Number(n.serial));
+                  return idx !== firstIdx;
+                });
+                const price = def ? (Number(def.price) || 0) : 0;
+                const nextWorth = Math.max(0, (Number(currentTarget.nftWorth) || 0) - price);
+                await fetch(`${cleanBaseUrl()}/leaderboard/${num}.json`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ ownedNfts: remNfts, nftsCount: remNfts.length, nftWorth: nextWorth })
+                });
+                if (def && def.maxSupply) {
+                  try {
+                    const stRes = await fetch(`${cleanBaseUrl()}/limited_stock/${encodeURIComponent(n.id)}.json`, { cache: 'no-store' });
+                    const stRec = await stRes.json();
+                    if (stRec && Array.isArray(stRec.usedSerials)) {
+                      const nextUsed = stRec.usedSerials.filter(s => Number(s) !== Number(n.serial));
+                      await fetch(`${cleanBaseUrl()}/limited_stock/${encodeURIComponent(n.id)}.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ maxSupply: def.maxSupply, sold: nextUsed.length, usedSerials: nextUsed, updatedAt: Date.now() })
+                      });
+                    }
+                  } catch (_) {}
+                }
+                CasinoApp.toast(`Изъято ${def ? def.name : n.id} #${n.serial} у #${num}`, 'win');
+                await loadTarget(num);
+                refreshLeaderboard();
+              });
+              nftsListEl.appendChild(chip);
+            });
+          }
+        }
+      } catch (_) {
+        CasinoApp.toast('Ошибка загрузки игрока', 'error');
+      }
+    }
+
+    async function queueAdminAction(targetSid, payload) {
+      const actId = `adm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const res = await fetch(`${cleanBaseUrl()}/admin_actions/${targetSid}/${actId}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, createdAt: Date.now() })
+      });
+      if (!res.ok) throw new Error('Firebase rules blocked admin_actions');
+    }
+
+    openBtn.addEventListener('click', async () => {
+      if (!assertFounder()) return;
+      CasinoAudio.chip();
+      await refreshLeaderboard();
+      populateAdminSelect();
+      CasinoApp.openModal('adminModal');
+    });
+
+    selectEl?.addEventListener('change', () => {
+      if (selectEl.value) loadTarget(selectEl.value);
+    });
+    loadBtn?.addEventListener('click', () => loadTarget(sidInput?.value));
+
+    takeEggsBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      const amt = Math.floor(Number(eggsInput?.value) || 0);
+      if (amt <= 0) { CasinoApp.toast('Укажите сумму яиц', 'error'); return; }
+      takeEggsBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'take_eggs', amount: amt });
+        const nextBal = Math.max(0, (Number(currentTarget.balance) || 0) - amt);
+        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ balance: nextBal })
+        });
+        CasinoApp.toast(`Забрано ${CasinoApp.formatNum(amt)} 🥚 у #${currentTarget.shortId}`, 'win');
+        if (eggsInput) eggsInput.value = '';
+        await loadTarget(currentTarget.shortId);
+        refreshLeaderboard();
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи (проверьте Firebase Rules для admin_actions)', 'error');
+      } finally {
+        takeEggsBtn.disabled = false;
+      }
+    });
+
+    zeroBalBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      if (!confirm(`Обнулить баланс и вклады игрока #${currentTarget.shortId}?`)) return;
+      zeroBalBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'zero_balance' });
+        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ balance: 0, depositedWorth: 0 })
+        });
+        CasinoApp.toast(`Баланс #${currentTarget.shortId} обнулён`, 'win');
+        await loadTarget(currentTarget.shortId);
+        refreshLeaderboard();
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи (проверьте Firebase Rules для admin_actions)', 'error');
+      } finally {
+        zeroBalBtn.disabled = false;
+      }
+    });
+
+    farmBanBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      const days = Math.max(1, Math.floor(Number(banDaysInput?.value) || 24455));
+      const until = Date.now() + days * 24 * 60 * 60 * 1000;
+      farmBanBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'farm_ban', until });
+        CasinoApp.toast(`🚫 Игроку #${currentTarget.shortId} закрыт «Фарм» на ${days} дн.`, 'win');
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи (проверьте Firebase Rules для admin_actions)', 'error');
+      } finally {
+        farmBanBtn.disabled = false;
+      }
+    });
+
+    farmUnbanBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      farmUnbanBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'farm_ban', until: 0 });
+        CasinoApp.toast(`✅ Бан «Фарма» снят с #${currentTarget.shortId}`, 'win');
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи', 'error');
+      } finally {
+        farmUnbanBtn.disabled = false;
+      }
+    });
+
+    delAccBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      if (!confirm(`УДАЛИТЬ НАВСЕГДА аккаунт #${currentTarget.shortId} (${currentTarget.nick || 'Игрок'})?\nОн исчезнет из топа и сотрётся при следующем заходе.`)) return;
+      delAccBtn.disabled = true;
+      try {
+        await Promise.all([
+          fetch(`${cleanBaseUrl()}/banned_sids/${currentTarget.shortId}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: 'true'
+          }),
+          queueAdminAction(currentTarget.shortId, { type: 'delete_account' }),
+          fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hidden: true, balance: 0, peakBalance: 0, nftWorth: 0, nftsCount: 0, ownedNfts: [] })
+          })
+        ]);
+        CasinoApp.toast(`🗑️ Аккаунт #${currentTarget.shortId} полностью удалён!`, 'win');
+        if (cardEl) cardEl.classList.add('hidden');
+        currentTarget = null;
+        await refreshLeaderboard();
+        populateAdminSelect();
+      } catch (_) {
+        CasinoApp.toast('Ошибка удаления (проверьте Firebase Rules для banned_sids / admin_actions)', 'error');
+      } finally {
+        delAccBtn.disabled = false;
+      }
+    });
+
+    if (CasinoApp.isFounder && CasinoApp.isFounder()) openBtn.classList.remove('hidden');
+  }
+
+  initAdminPanel();
+
   // Pull latest cloud state FIRST so opening a second device never overwrites Firebase with stale localStorage
   pullFromCloud({ isStartup: true }).then(async () => {
     await applyAccountRollbacks();
+    await checkAdminActions();
     refreshLeaderboard();
     if (window.__jeltaMigrated) {
       CasinoApp.toast(`✅ Аккаунт #${shortId} автоматически перенесён на новый сайт!`, 'win');
@@ -2234,5 +2612,6 @@
     fetchLiveFeed();
     fetchChat(false);
     fetchMail(false);
+    checkAdminActions();
   }, 6000);
 })();

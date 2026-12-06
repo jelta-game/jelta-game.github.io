@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261206v23" />
+  <link rel="stylesheet" href="styles.css?v=20261206v25" />
   <script>
     (function () {
       try {
@@ -214,6 +214,7 @@
           <button type="button" class="icon-btn" id="historyOpenBtn" title="Последние игры" aria-label="Последние игры">
             <svg width="17" height="17"><use href="#icon-history"/></svg>
           </button>
+          <button type="button" class="icon-btn hidden" id="adminOpenBtn" title="Админ-панель фаундера" aria-label="Админ-панель" style="border-color:rgba(245,197,24,0.55);color:#f5c518">🛡️</button>
           <button type="button" class="icon-btn" id="soundToggle" title="Звук вкл/выкл" aria-label="Звук">🔊</button>
         </div>
       </div>
@@ -2176,6 +2177,52 @@
     </div>
   </div>
 
+  <!-- Founder-Only Admin Panel Modal (#716 ONLY) -->
+  <div class="modal-backdrop hidden" id="adminModal" role="dialog" aria-modal="true">
+    <div class="surface-card modal-box modal-lg">
+      <div class="card-header">
+        <h2>🛡️ Админ-панель фаундера</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="adminModal">✕</button>
+      </div>
+
+      <div class="control-block">
+        <label class="control-label">Выберите игрока или введите его #ID (100–999)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select id="adminPlayerSelect" style="flex:1;min-width:180px;height:40px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px;font-size:0.88rem">
+            <option value="">— Выбрать из топа —</option>
+          </select>
+          <input type="number" id="adminTargetSidInput" placeholder="#ID" min="100" max="999" style="width:92px;height:40px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px;font-family:'JetBrains Mono',monospace" />
+          <button type="button" class="btn-secondary btn-sm" id="adminLoadPlayerBtn">Загрузить</button>
+        </div>
+      </div>
+
+      <div id="adminTargetCard" class="payout-preview-box hidden" style="margin-top:10px;flex-direction:column;align-items:stretch;gap:8px;padding:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <strong id="adminTargetName" style="font-size:1rem;color:#f5c518">—</strong>
+          <span id="adminTargetStats" class="subtle-hint" style="margin:0">—</span>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px">
+          <input type="number" id="adminTakeEggsInput" placeholder="Сколько яиц забрать" min="1" step="1000" style="flex:1;min-width:140px;height:38px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px" />
+          <button type="button" class="btn-primary btn-sm" id="adminTakeEggsBtn">💰 Забрать яйца</button>
+          <button type="button" class="btn-secondary btn-sm" id="adminZeroBalBtn">Обнулить баланс</button>
+        </div>
+
+        <div style="margin-top:6px">
+          <div class="control-label" style="margin-bottom:6px">NFT-яйца игрока (нажмите «Изъять», чтобы забрать; лимитки вернутся в магазин):</div>
+          <div id="adminTargetNftsList" style="display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow-y:auto"></div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+          <input type="number" id="adminFarmBanDaysInput" value="24455" min="1" max="36500" style="width:110px;height:36px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px" />
+          <button type="button" class="btn-secondary btn-sm" id="adminFarmBanBtn">🚫 Бан Фарма (дней)</button>
+          <button type="button" class="btn-secondary btn-sm" id="adminFarmUnbanBtn">✅ Снять бан Фарма</button>
+          <button type="button" class="btn-secondary btn-sm" id="adminDeleteAccBtn" style="margin-left:auto;border-color:rgba(239,68,68,0.6);color:#f87171;font-weight:700">🗑️ УДАЛИТЬ АККАУНТ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Leaderboard Modal -->
   <div class="modal-backdrop hidden" id="leaderboardModal" role="dialog" aria-modal="true">
     <div class="surface-card modal-box modal-lg">
@@ -2268,32 +2315,32 @@
   <div id="toastContainer" class="toast-container"></div>
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
-  <script src="audio.js?v=20261206v23"></script>
-  <script src="app.js?v=20261206v23"></script>
-  <script src="nfts.js?v=20261206v23"></script>
-  <script src="aquarium.js?v=20261206v23"></script>
-  <script src="roulette.js?v=20261206v23"></script>
-  <script src="slots.js?v=20261206v23"></script>
-  <script src="upgrader.js?v=20261206v23"></script>
-  <script src="egg-crash.js?v=20261206v23"></script>
-  <script src="mines.js?v=20261206v23"></script>
-  <script src="plinko.js?v=20261206v23"></script>
-  <script src="dice.js?v=20261206v23"></script>
-  <script src="gram.js?v=20261206v23"></script>
-  <script src="clicker.js?v=20261206v23"></script>
-  <script src="match3.js?v=20261206v23"></script>
-  <script src="gudetama.js?v=20261206v23"></script>
-  <script src="wires.js?v=20261206v23"></script>
-  <script src="quiz.js?v=20261206v23"></script>
-  <script src="cups.js?v=20261206v23"></script>
-  <script src="coinflip.js?v=20261206v23"></script>
-  <script src="simon.js?v=20261206v23"></script>
-  <script src="flappy.js?v=20261206v23"></script>
-  <script src="tower.js?v=20261206v23"></script>
-  <script src="panflip.js?v=20261206v23"></script>
-  <script src="deposits.js?v=20261206v23"></script>
-  <script src="progress.js?v=20261206v23"></script>
-  <script src="daily.js?v=20261206v23"></script>
-  <script src="cloud-db.js?v=20261206v23"></script>
+  <script src="audio.js?v=20261206v25"></script>
+  <script src="app.js?v=20261206v25"></script>
+  <script src="nfts.js?v=20261206v25"></script>
+  <script src="aquarium.js?v=20261206v25"></script>
+  <script src="roulette.js?v=20261206v25"></script>
+  <script src="slots.js?v=20261206v25"></script>
+  <script src="upgrader.js?v=20261206v25"></script>
+  <script src="egg-crash.js?v=20261206v25"></script>
+  <script src="mines.js?v=20261206v25"></script>
+  <script src="plinko.js?v=20261206v25"></script>
+  <script src="dice.js?v=20261206v25"></script>
+  <script src="gram.js?v=20261206v25"></script>
+  <script src="clicker.js?v=20261206v25"></script>
+  <script src="match3.js?v=20261206v25"></script>
+  <script src="gudetama.js?v=20261206v25"></script>
+  <script src="wires.js?v=20261206v25"></script>
+  <script src="quiz.js?v=20261206v25"></script>
+  <script src="cups.js?v=20261206v25"></script>
+  <script src="coinflip.js?v=20261206v25"></script>
+  <script src="simon.js?v=20261206v25"></script>
+  <script src="flappy.js?v=20261206v25"></script>
+  <script src="tower.js?v=20261206v25"></script>
+  <script src="panflip.js?v=20261206v25"></script>
+  <script src="deposits.js?v=20261206v25"></script>
+  <script src="progress.js?v=20261206v25"></script>
+  <script src="daily.js?v=20261206v25"></script>
+  <script src="cloud-db.js?v=20261206v25"></script>
 </body>
 </html>
