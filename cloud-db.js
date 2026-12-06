@@ -2123,6 +2123,36 @@
       await syncNow();
       CasinoApp.toast('✅ Аккаунт Apple_iiii (#718) полностью восстановлен!', 'win');
     }
+    if (shortId === 716 && !st.rollbacksDone.founder_restore_20261206) {
+      if (!st.profile) st.profile = { nick: 'желток фаундер', avatarId: 'count', pinnedNfts: [] };
+      st.profile.nick = 'желток фаундер';
+      st.balance = Math.max(Number(st.balance) || 0, 5000000);
+      st.peakBalance = Math.max(Number(st.peakBalance) || 0, 5200000);
+      st.gamesPlayed = Math.max(Number(st.gamesPlayed) || 0, 4307);
+      st.clicks = Math.max(Number(st.clicks) || 0, 307567);
+      st.flappyBest = Math.max(Number(st.flappyBest) || 0, 92);
+      st.towerBest = Math.max(Number(st.towerBest) || 0, 25);
+      st.panflipBest = Math.max(Number(st.panflipBest) || 0, 13);
+      if (!Array.isArray(st.nfts)) st.nfts = [];
+      const needNfts = [
+        { id: 'ny_blizzard', serial: 33 },
+        { id: 'ny_blizzard', serial: 44 },
+        { id: 'ny_frozen_gem', serial: 43 }
+      ];
+      needNfts.forEach(req => {
+        const has = st.nfts.some(x => x && x.id === req.id && Number(x.serial) === req.serial);
+        if (!has) {
+          const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
+            ? window.CasinoNFTs.createNftInstance(req.id, req.serial)
+            : { uid: `${req.id}_${Date.now()}_${req.serial}`, id: req.id, serial: req.serial, holdAt: Date.now() };
+          st.nfts.push(inst);
+        }
+      });
+      st.rollbacksDone.founder_restore_20261206 = Date.now();
+      CasinoApp.applyRemoteState({ ...st }, Date.now());
+      await syncNow();
+      CasinoApp.toast('✅ Аккаунт фаундера #716 полностью восстановлен!', 'win');
+    }
   }
 
   // Pull latest cloud state FIRST so opening a second device never overwrites Firebase with stale localStorage
