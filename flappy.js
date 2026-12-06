@@ -4,7 +4,6 @@
   const BASE_REWARD = 50;
   const REWARD_STEP = 5;
   const MAX_REWARD = 125;
-  const MAX_PAID_PIPES = 35;
 
   const canvas = document.getElementById('flappyCanvas');
   const statusEl = document.getElementById('flappyStatus');
@@ -53,17 +52,7 @@
     const minTop = 54;
     const maxTop = PLAY_H - PIPE_GAP - 54;
     const gapTop = minTop + Math.random() * (maxTop - minTop);
-    const driftAmp = score >= 7 ? (10 + Math.random() * 18) : 0;
-    const driftSpeed = 1.6 + Math.random() * 1.4;
-    pipes.push({
-      x: startX,
-      gapTop,
-      baseGapTop: gapTop,
-      driftAmp,
-      driftSpeed,
-      driftPhase: Math.random() * Math.PI * 2,
-      passed: false
-    });
+    pipes.push({ x: startX, gapTop, passed: false });
   }
 
   function resetRun() {
@@ -167,11 +156,6 @@
     for (let i = pipes.length - 1; i >= 0; i--) {
       const p = pipes[i];
       p.x -= speed * dt;
-      if (p.driftAmp > 0) {
-        p.gapTop = Math.max(46, Math.min(PLAY_H - PIPE_GAP - 46,
-          p.baseGapTop + Math.sin(performance.now() * 0.001 * p.driftSpeed + p.driftPhase) * p.driftAmp
-        ));
-      }
 
       // Forgiving inner hitbox (radius - 3px)
       const hitR = bird.r - 3;
@@ -186,22 +170,20 @@
       if (!p.passed && p.x + PIPE_W < bird.x) {
         p.passed = true;
         score++;
-        const gain = score <= MAX_PAID_PIPES
-          ? Math.min(MAX_REWARD, BASE_REWARD + (score - 1) * REWARD_STEP)
-          : 0;
+        const gain = Math.min(MAX_REWARD, BASE_REWARD + (score - 1) * REWARD_STEP);
 
         runEarned += gain;
         const st = CasinoApp.getState();
-        if (gain > 0) st.flappyTotalEarned = (Number(st.flappyTotalEarned) || 0) + gain;
+        st.flappyTotalEarned = (Number(st.flappyTotalEarned) || 0) + gain;
         if (score > (Number(st.flappyBest) || 0)) st.flappyBest = score;
-        if (gain > 0) CasinoApp.credit(gain, false, true);
+        CasinoApp.credit(gain, false, true);
         updateStatsUI();
 
         const isBig = score % 10 === 0;
         floats.push({
           x: bird.x + 8,
           y: bird.y - 18,
-          text: gain > 0 ? `+${gain} 🥚` : `🏆 ${score}`,
+          text: `+${gain} 🥚`,
           col: isBig ? '#4ade80' : '#fde047',
           life: 1.0
         });
@@ -524,13 +506,12 @@
   canvas.addEventListener('touchend', e => { e.preventDefault(); }, { passive: false });
   canvas.addEventListener('dblclick', e => { e.preventDefault(); });
   canvas.addEventListener('pointerdown', e => {
-    if (e.isTrusted === false) return;
     e.preventDefault();
     flap();
   });
 
   window.addEventListener('keydown', e => {
-    if (e.isTrusted === false || e.repeat) return;
+    if (e.repeat) return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
     const panel = document.getElementById('panel-flappy');
     if (!panel || !panel.classList.contains('active')) return;

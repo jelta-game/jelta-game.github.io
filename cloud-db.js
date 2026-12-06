@@ -5,6 +5,7 @@
   const isCloudConfigured = () => Boolean(CLOUD_JSON_DB_URL && CLOUD_JSON_DB_URL.startsWith('http'));
 
   const ID_KEY = 'jelta_player_id_v1';
+  const BANNED_SHORT_IDS = new Set([546]);
   const SHORT_ID_KEY = 'jelta_short_id_v1';
   const CREATED_AT_KEY = 'jelta_created_at_v1';
   const CLAIMED_MAIL_KEY = 'jelta_claimed_mail_v1';
@@ -597,7 +598,7 @@
       const rawList = data ? Object.values(data).filter(p => p && typeof p === 'object' && typeof p.balance === 'number') : [];
       const activeList = [];
       for (const p of rawList) {
-        if (p.hidden) continue;
+        if (p.hidden || BANNED_SHORT_IDS.has(Number(p.shortId))) continue;
         if (isInactiveGhost(p)) {
           // Cleanup 1h+ inactive 1000/1000 accounts from public leaderboard
           fetch(`${cleanBaseUrl()}/leaderboard/${encodeURIComponent(p.shortId)}.json`, { method: 'DELETE' }).catch(() => {});
@@ -2048,6 +2049,31 @@
   });
 
   async function applyAccountRollbacks() {
+    if (BANNED_SHORT_IDS.has(shortId)) {
+      try {
+        await Promise.all([
+          fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: playerId, nick: 'DELETED', balance: 0, revoked: true, banned: true, deletedAt: Date.now() })
+          }),
+          fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hidden: true, balance: 0, peakBalance: 0, nftWorth: 0, nftsCount: 0, ownedNfts: [] })
+          })
+        ]);
+      } catch (_) {}
+      localStorage.removeItem(ID_KEY);
+      localStorage.removeItem(SHORT_ID_KEY);
+      localStorage.removeItem(CREATED_AT_KEY);
+      localStorage.removeItem('jelta_casino_v3');
+      localStorage.removeItem(CLAIMED_MAIL_KEY);
+      localStorage.removeItem(SEEN_MAIL_KEY);
+      CasinoApp.toast('Твинк-аккаунт удалён за нарушение правил', 'error');
+      setTimeout(() => location.reload(), 900);
+      return;
+    }
     const st = CasinoApp.getState();
     if (!st.rollbacksDone || typeof st.rollbacksDone !== 'object') st.rollbacksDone = {};
     if (shortId === 335 && !st.rollbacksDone.sanchez_alt_20261206) {
@@ -2076,17 +2102,23 @@
       await syncNow();
       CasinoApp.toast('Выполнен откат активов, полученных с твинк-аккаунтов', 'info');
     }
-    if (shortId === 494 && !st.rollbacksDone.kw1kx_bot_20261206) {
-      const botItems = [
-        { id: 'ny_frozen_gem', serial: 14 },
-        { id: 'ny_frozen_gem', serial: 25 },
-        { id: 'ny_blizzard', serial: 15 }
-      ];
+    if (shortId === 546 && !st.rollbacksDone.sanchez_alt546_20261206) {
+      st.balance = 0;
+      st.peakBalance = 0;
+      st.nfts = [];
+      st.deposits = [];
+      st.flappyBest = 0;
+      st.rollbacksDone.sanchez_alt546_20261206 = Date.now();
+      CasinoApp.applyRemoteState({ ...st }, Date.now());
+      await syncNow();
+      CasinoApp.toast('Твинк-аккаунт #546 обнулён', 'info');
+    }
+    if (shortId === 494 && !st.rollbacksDone.kw1kx_bot_v3_20261206) {
       const removedUids = new Set();
       st.nfts = (st.nfts || []).filter(item => {
         if (!item) return false;
-        const hit = botItems.some(b => b.id === item.id && Number(item.serial) === b.serial);
-        if (hit) {
+        const keepPreBot = (item.id === 'phoenix_heart' && Number(item.serial) === 4592);
+        if (!keepPreBot) {
           if (item.uid) removedUids.add(item.uid);
           return false;
         }
@@ -2096,17 +2128,20 @@
         st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !removedUids.has(u));
       }
       if (st.limitedBought && typeof st.limitedBought === 'object') {
-        st.limitedBought.ny_frozen_gem = Math.max(0, (Number(st.limitedBought.ny_frozen_gem) || 0) - 2);
-        st.limitedBought.ny_blizzard = Math.max(0, (Number(st.limitedBought.ny_blizzard) || 0) - 1);
+        st.limitedBought.ny_frozen_gem = 0;
+        st.limitedBought.ny_blizzard = 0;
       }
       st.towerBest = 0;
       st.flappyBest = 0;
       st.towerTotalEarned = 0;
       st.balance = 0;
+      st.deposits = [];
       st.rollbacksDone.kw1kx_bot_20261206 = Date.now();
+      st.rollbacksDone.kw1kx_bot_v2_20261206 = Date.now();
+      st.rollbacksDone.kw1kx_bot_v3_20261206 = Date.now();
       CasinoApp.applyRemoteState({ ...st }, Date.now());
       await syncNow();
-      CasinoApp.toast('Выполнен откат наград и рекордов, полученных с помощью бота', 'info');
+      CasinoApp.toast('Выполнен откат яиц, NFT и рекордов, полученных с помощью бота', 'info');
     }
     if (shortId === 718 && !st.rollbacksDone.apple_restore_20261206) {
       if (!st.profile) st.profile = { nick: 'Apple_iiii', avatarId: 'count', pinnedNfts: [] };

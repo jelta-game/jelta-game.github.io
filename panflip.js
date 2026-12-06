@@ -5,7 +5,6 @@
   const BASE_REWARD = 30;
   const REWARD_STEP = 5;
   const MAX_REWARD = 105;
-  const MAX_PAID_FLIPS = 30;
 
   const canvas = document.getElementById('panflipCanvas');
   const statusEl = document.getElementById('panflipStatus');
@@ -156,15 +155,13 @@
 
     lastHitAt = performance.now();
     streak++;
-    const gain = streak <= MAX_PAID_FLIPS
-      ? Math.min(MAX_REWARD, BASE_REWARD + (streak - 1) * REWARD_STEP)
-      : 0;
+    const gain = Math.min(MAX_REWARD, BASE_REWARD + (streak - 1) * REWARD_STEP);
     runEarned += gain;
 
     const st = CasinoApp.getState();
-    if (gain > 0) st.panflipTotalEarned = (Number(st.panflipTotalEarned) || 0) + gain;
+    st.panflipTotalEarned = (Number(st.panflipTotalEarned) || 0) + gain;
     if (streak > (Number(st.panflipBest) || 0)) st.panflipBest = streak;
-    if (gain > 0) CasinoApp.credit(gain, false, true);
+    CasinoApp.credit(gain, false, true);
     updateStatsUI();
 
     flipAnim = 1.0;
@@ -299,8 +296,7 @@
   function update(dt) {
     if (phase === 'playing') {
       const speed = Math.min(2.15, 0.88 + streak * 0.055);
-      const wave = streak >= 5 ? (1 + 0.3 * Math.sin(performance.now() * 0.0052 + streak * 1.7)) : 1;
-      cursorPos += cursorDir * speed * wave * dt;
+      cursorPos += cursorDir * speed * dt;
       if (cursorPos >= 1) { cursorPos = 1; cursorDir = -1; }
       else if (cursorPos <= 0) { cursorPos = 0; cursorDir = 1; }
     }
@@ -693,13 +689,12 @@
   canvas.addEventListener('touchend', e => { e.preventDefault(); }, { passive: false });
   canvas.addEventListener('dblclick', e => { e.preventDefault(); });
   canvas.addEventListener('pointerdown', e => {
-    if (e.isTrusted === false) return;
     e.preventDefault();
     onAction();
   });
 
   window.addEventListener('keydown', e => {
-    if (e.isTrusted === false || e.repeat) return;
+    if (e.repeat) return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
     const panel = document.getElementById('panel-panflip');
     if (!panel || !panel.classList.contains('active')) return;

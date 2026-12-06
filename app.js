@@ -448,28 +448,9 @@ const CasinoApp = (() => {
     return loss;
   }
 
-  const FARM_CAP_PER_MIN = 3200;
-  let farmEarnLog = [];
-  let lastFarmCapToastAt = 0;
-
   function credit(amount, countAsWin = true, skipHistory = false) {
     amount = Math.round(amount);
     if (amount <= 0) return;
-    if (skipHistory && !countAsWin && !isSpecialAccount) {
-      const nowMs = Date.now();
-      farmEarnLog = farmEarnLog.filter(e => nowMs - e.t < 60000);
-      const recentFarm = farmEarnLog.reduce((s, e) => s + e.amt, 0);
-      if (recentFarm >= FARM_CAP_PER_MIN) {
-        if (nowMs - lastFarmCapToastAt > 25000) {
-          lastFarmCapToastAt = nowMs;
-          toast(`⏳ Лимит фарма (${formatNum(FARM_CAP_PER_MIN)} 🥚/мин) — сделайте короткую паузу!`, 'info');
-        }
-        return;
-      }
-      amount = Math.min(amount, FARM_CAP_PER_MIN - recentFarm);
-      if (amount <= 0) return;
-      farmEarnLog.push({ t: nowMs, amt: amount });
-    }
     state.balance += amount;
     if (countAsWin) state.totalWon += amount;
     state.peakBalance = Math.max(state.peakBalance, state.balance);

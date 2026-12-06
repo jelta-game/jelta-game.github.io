@@ -181,7 +181,6 @@
   eggBtn.addEventListener('dblclick', e => e.preventDefault());
 
   eggBtn.addEventListener('click', e => {
-    if (e.isTrusted === false) return;
     if (updateLimitUI()) {
       CasinoApp.toast('Достигнут лимит 1 000 кликов за час', 'error');
       return;

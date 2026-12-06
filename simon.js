@@ -58,7 +58,7 @@
         <div class="simon-pad-art">${def ? window.CasinoNFTs.renderNftSVG(def, 56) : '🥚'}</div>
         <span class="simon-pad-num">${idx + 1}</span>
       `;
-      btn.addEventListener('click', ev => handlePadClick(idx, ev));
+      btn.addEventListener('click', () => handlePadClick(idx));
       gridEl.appendChild(btn);
     });
   }
@@ -107,15 +107,8 @@
     await playSequence();
   }
 
-  let lastPadTapAt = 0;
-  const MAX_SIMON_ROUNDS = 10;
-
-  async function handlePadClick(idx, ev) {
-    if (ev && ev.isTrusted === false) return;
+  async function handlePadClick(idx) {
     if (phase !== 'input') return;
-    const nowTap = performance.now();
-    if (nowTap - lastPadTapAt < 100) return;
-    lastPadTapAt = nowTap;
     const expected = sequence[userStep];
     const el = gridEl.querySelector(`.simon-pad[data-idx="${idx}"]`);
 
@@ -159,16 +152,6 @@
       if (statusEl) {
         statusEl.textContent = `✅ Раунд ${round} пройден! +${reward} 🥚`;
         statusEl.className = 'match3-status win';
-      }
-      if (round >= MAX_SIMON_ROUNDS) {
-        phase = 'idle';
-        startBtn.disabled = false;
-        startBtn.textContent = 'ИГРАТЬ СНОВА';
-        if (statusEl) {
-          statusEl.textContent = `🏆 Все ${MAX_SIMON_ROUNDS} раундов пройдены! +${reward} 🥚 • Нажмите «ИГРАТЬ СНОВА»`;
-          statusEl.className = 'match3-status win';
-        }
-        return;
       }
       round++;
       sequence.push(Math.floor(Math.random() * NFT_PADS.length));

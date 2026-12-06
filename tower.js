@@ -5,7 +5,6 @@
   const BASE_REWARD = 15;
   const REWARD_STEP = 3;
   const MAX_REWARD = 60;
-  const MAX_PAID_FLOORS = 35;
 
   const canvas = document.getElementById('towerCanvas');
   const statusEl = document.getElementById('towerStatus');
@@ -64,20 +63,16 @@
 
   function spawnNextBlock() {
     const top = stack[stack.length - 1];
-    const dir = (floors >= 4 && Math.random() < 0.5) ? 1 : ((stack.length % 2 === 1) ? 1 : -1);
-    const baseSpeed = Math.min(460, 195 + floors * 13);
-    const speedJitter = floors >= 3 ? (0.84 + Math.random() * 0.34) : 1;
-    const speed = Math.round(baseSpeed * speedJitter);
-    const startPad = floors >= 3 ? (6 + Math.floor(Math.random() * 28)) : 10;
+    const dir = (stack.length % 2 === 1) ? 1 : -1;
+    const speed = Math.min(460, 195 + floors * 13);
     const palIdx = (top.palIdx + 1 + Math.floor(Math.random() * 2)) % OMELETTE_PALETTE.length;
     activeBlock = {
-      x: dir === 1 ? startPad : Math.max(6, W - top.w - startPad),
+      x: dir === 1 ? 10 : W - top.w - 10,
       y: top.y - BLOCK_H,
       w: top.w,
       h: BLOCK_H,
       dir,
       speed,
-      phase: Math.random() * Math.PI * 2,
       palIdx,
       face: pickFaceVariant(top.face)
     };
@@ -204,21 +199,19 @@
     });
 
     floors++;
-    const gain = floors <= MAX_PAID_FLOORS
-      ? Math.min(MAX_REWARD, BASE_REWARD + (floors - 1) * REWARD_STEP)
-      : 0;
+    const gain = Math.min(MAX_REWARD, BASE_REWARD + (floors - 1) * REWARD_STEP);
     runEarned += gain;
 
     const st = CasinoApp.getState();
-    if (gain > 0) st.towerTotalEarned = (Number(st.towerTotalEarned) || 0) + gain;
+    st.towerTotalEarned = (Number(st.towerTotalEarned) || 0) + gain;
     if (floors > (Number(st.towerBest) || 0)) st.towerBest = floors;
-    if (gain > 0) CasinoApp.credit(gain, false, true);
+    CasinoApp.credit(gain, false, true);
     updateStatsUI();
 
     floats.push({
       x: newX + newW / 2,
       y: cur.y - 8,
-      text: gain > 0 ? (isPerfect ? `✨ ИДЕАЛЬНО! +${gain} 🥚` : `+${gain} 🥚`) : `🏆 Этаж ${floors}`,
+      text: isPerfect ? `✨ ИДЕАЛЬНО! +${gain} 🥚` : `+${gain} 🥚`,
       col: isPerfect ? '#4ade80' : '#fde047',
       life: 1.0
     });
@@ -358,8 +351,7 @@
     camY += (targetCamY - camY) * Math.min(1, dt * 8);
 
     if (phase === 'playing' && activeBlock) {
-      const wave = floors >= 10 ? (1 + 0.28 * Math.sin(performance.now() * 0.0042 + (activeBlock.phase || 0))) : 1;
-      activeBlock.x += activeBlock.dir * activeBlock.speed * wave * dt;
+      activeBlock.x += activeBlock.dir * activeBlock.speed * dt;
       if (activeBlock.x <= 8) {
         activeBlock.x = 8;
         activeBlock.dir = 1;
@@ -551,13 +543,12 @@
   canvas.addEventListener('touchend', e => { e.preventDefault(); }, { passive: false });
   canvas.addEventListener('dblclick', e => { e.preventDefault(); });
   canvas.addEventListener('pointerdown', e => {
-    if (e.isTrusted === false) return;
     e.preventDefault();
     dropBlock();
   });
 
   window.addEventListener('keydown', e => {
-    if (e.isTrusted === false || e.repeat) return;
+    if (e.repeat) return;
     if (e.code !== 'Space' && e.code !== 'ArrowDown') return;
     const panel = document.getElementById('panel-tower');
     if (!panel || !panel.classList.contains('active')) return;
