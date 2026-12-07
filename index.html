@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261207v11" />
+  <link rel="stylesheet" href="styles.css?v=20261207v15" />
   <script>
     (function () {
       try {
@@ -1503,7 +1503,7 @@
                 <span class="meta-chip">Всего: <strong class="mono-gold" id="towerTotalEarned">0</strong> 🥚</span>
               </div>
             </div>
-            <p class="subtle-hint" style="margin:0 0 12px">Роняйте этажи-омлеты ровно друг на друга! 1-й этаж даёт <strong class="mono-gold">+15 🥚</strong>, каждый следующий на <strong class="mono-gold">+3 🥚</strong> больше (18, 21, 24…)</p>
+            <p class="subtle-hint" style="margin:0 0 12px">Роняйте этажи-омлеты ровно друг на друга! 1-й этаж даёт <strong class="mono-gold">+25 🥚</strong>, каждый следующий на <strong class="mono-gold">+5 🥚</strong> больше (30, 35, 40…)</p>
 
             <div class="flappy-stage-wrap">
               <canvas id="towerCanvas" width="360" height="460"></canvas>
@@ -1803,6 +1803,7 @@
         <button type="button" class="subtab-btn active" data-msub="inbox">Входящие</button>
         <button type="button" class="subtab-btn" data-msub="outbox">Исходящие</button>
         <button type="button" class="subtab-btn" data-msub="send">Отправить перевод</button>
+        <button type="button" class="subtab-btn" data-msub="promos">🎁 Промокоды</button>
       </div>
 
       <div class="mail-subpanel active" id="mail-sub-inbox">
@@ -1814,6 +1815,12 @@
       <div class="mail-subpanel" id="mail-sub-outbox">
         <div class="mail-list" id="mailOutboxList">
           <div class="activity-empty">Исходящих переводов пока нет.</div>
+        </div>
+      </div>
+
+      <div class="mail-subpanel" id="mail-sub-promos">
+        <div class="mail-list" id="mailMyPromosList">
+          <div class="activity-empty">Вы ещё не создавали промокоды.</div>
         </div>
       </div>
 
@@ -1904,6 +1911,7 @@
       <div class="subtab-bar" id="promoSubtabs" style="margin-bottom:16px">
         <button type="button" class="subtab-btn active" data-psub="redeem">Активировать</button>
         <button type="button" class="subtab-btn" data-psub="create">Создать промокод</button>
+        <button type="button" class="subtab-btn" data-psub="mine">Мои промокоды</button>
       </div>
 
       <!-- Redeem -->
@@ -1916,6 +1924,13 @@
         </div>
         <button type="button" class="btn-primary btn-large" id="promoRedeemBtn">АКТИВИРОВАТЬ</button>
         <p class="subtle-hint">Промокод одноразовый — награда (золотые яйца и/или NFT) сразу зачислится вам.</p>
+      </div>
+
+      <!-- My Created Promos -->
+      <div class="mail-subpanel" id="promo-sub-mine">
+        <div class="mail-list" id="promoMyList">
+          <div class="activity-empty">Вы ещё не создавали промокоды.</div>
+        </div>
       </div>
 
       <!-- Create -->
@@ -2373,32 +2388,32 @@
   <div id="toastContainer" class="toast-container"></div>
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
-  <script src="audio.js?v=20261207v11"></script>
-  <script src="app.js?v=20261207v11"></script>
-  <script src="nfts.js?v=20261207v11"></script>
-  <script src="aquarium.js?v=20261207v11"></script>
-  <script src="roulette.js?v=20261207v11"></script>
-  <script src="slots.js?v=20261207v11"></script>
-  <script src="upgrader.js?v=20261207v11"></script>
-  <script src="egg-crash.js?v=20261207v11"></script>
-  <script src="mines.js?v=20261207v11"></script>
-  <script src="plinko.js?v=20261207v11"></script>
-  <script src="dice.js?v=20261207v11"></script>
-  <script src="gram.js?v=20261207v11"></script>
-  <script src="clicker.js?v=20261207v11"></script>
-  <script src="match3.js?v=20261207v11"></script>
-  <script src="gudetama.js?v=20261207v11"></script>
-  <script src="wires.js?v=20261207v11"></script>
-  <script src="quiz.js?v=20261207v11"></script>
-  <script src="cups.js?v=20261207v11"></script>
-  <script src="coinflip.js?v=20261207v11"></script>
-  <script src="simon.js?v=20261207v11"></script>
-  <script src="flappy.js?v=20261207v11"></script>
-  <script src="tower.js?v=20261207v11"></script>
-  <script src="panflip.js?v=20261207v11"></script>
-  <script src="deposits.js?v=20261207v11"></script>
-  <script src="progress.js?v=20261207v11"></script>
-  <script src="daily.js?v=20261207v11"></script>
-  <script src="cloud-db.js?v=20261207v11"></script>
+  <script src="audio.js?v=20261207v15"></script>
+  <script src="app.js?v=20261207v15"></script>
+  <script src="nfts.js?v=20261207v15"></script>
+  <script src="aquarium.js?v=20261207v15"></script>
+  <script src="roulette.js?v=20261207v15"></script>
+  <script src="slots.js?v=20261207v15"></script>
+  <script src="upgrader.js?v=20261207v15"></script>
+  <script src="egg-crash.js?v=20261207v15"></script>
+  <script src="mines.js?v=20261207v15"></script>
+  <script src="plinko.js?v=20261207v15"></script>
+  <script src="dice.js?v=20261207v15"></script>
+  <script src="gram.js?v=20261207v15"></script>
+  <script src="clicker.js?v=20261207v15"></script>
+  <script src="match3.js?v=20261207v15"></script>
+  <script src="gudetama.js?v=20261207v15"></script>
+  <script src="wires.js?v=20261207v15"></script>
+  <script src="quiz.js?v=20261207v15"></script>
+  <script src="cups.js?v=20261207v15"></script>
+  <script src="coinflip.js?v=20261207v15"></script>
+  <script src="simon.js?v=20261207v15"></script>
+  <script src="flappy.js?v=20261207v15"></script>
+  <script src="tower.js?v=20261207v15"></script>
+  <script src="panflip.js?v=20261207v15"></script>
+  <script src="deposits.js?v=20261207v15"></script>
+  <script src="progress.js?v=20261207v15"></script>
+  <script src="daily.js?v=20261207v15"></script>
+  <script src="cloud-db.js?v=20261207v15"></script>
 </body>
 </html>

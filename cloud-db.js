@@ -755,12 +755,36 @@
           const item = document.createElement('div');
           item.className = 'mail-item';
           if (msg.kind === 'promo') {
+            const liveP = livePromosByCode[msg.code] || null;
+            const maxUses = (liveP && typeof liveP.maxUses === 'number')
+              ? liveP.maxUses
+              : ((typeof msg.maxUses === 'number' && msg.maxUses >= 0) ? msg.maxUses : 1);
+            const rMap = (liveP && liveP.redeemedMap && typeof liveP.redeemedMap === 'object') ? liveP.redeemedMap : {};
+            const rCnt = Object.keys(rMap).length;
+            const used = Math.max(
+              Number(liveP && liveP.usedCount) || 0,
+              rCnt,
+              (liveP && liveP.redeemedBy) ? 1 : 0,
+              Number(msg.usedCount) || 0,
+              msg.redeemedBy ? 1 : 0
+            );
+            const isUnlimited = maxUses === 0;
+            const isDone = !isUnlimited && used >= maxUses;
+            const countLabel = isUnlimited ? `${used} / ∞` : `${used} / ${maxUses}`;
+
             const parts = [];
             if (msg.eggs > 0) parts.push(`${CasinoApp.formatNum(msg.eggs)} яиц`);
             if (msg.nftName) parts.push(`NFT «${escapeHtml(msg.nftName)}»`);
-            const usedHtml = msg.redeemedBy
-              ? `<span class="meta-chip" style="border-color:rgba(74,222,128,0.45);color:#4ADE80">Использовал: ${escapeHtml(msg.redeemedNick || 'Игрок')} (#${msg.redeemedBy})</span>`
-              : `<span class="meta-chip" style="border-color:rgba(245,197,24,0.45);color:#F5C518">Активен • не использован</span>`;
+            const whoName = (liveP && liveP.redeemedNick) || msg.redeemedNick || '';
+            const whoSid = (liveP && liveP.redeemedBy) || msg.redeemedBy || '';
+            let usedHtml;
+            if (maxUses === 1 && whoSid) {
+              usedHtml = `<span class="meta-chip" style="border-color:rgba(74,222,128,0.45);color:#4ADE80">Активаций: 1 / 1 • ${escapeHtml(whoName || 'Игрок')} (#${whoSid})</span>`;
+            } else if (isDone) {
+              usedHtml = `<span class="meta-chip" style="border-color:rgba(74,222,128,0.45);color:#4ADE80">Активаций: ${countLabel} • Исчерпан</span>`;
+            } else {
+              usedHtml = `<span class="meta-chip" style="border-color:rgba(245,197,24,0.45);color:#F5C518">Активаций: ${countLabel} • Активен</span>`;
+            }
             item.innerHTML = `
               <div class="mail-item-info">
                 <strong>Промокод <span class="mono-gold">${escapeHtml(msg.code)}</span></strong>
@@ -801,16 +825,22 @@
   }
 
   let isFetchingMail = false;
+  let livePromosByCode = {};
   async function fetchMail(markSeen = false) {
     if (!isCloudConfigured() || isFetchingMail) return;
     isFetchingMail = true;
     try {
-      const [inRes, outRes] = await Promise.all([
+      const [inRes, outRes, prRes] = await Promise.all([
         fetch(`${cleanBaseUrl()}/mail/${shortId}/inbox.json`, { cache: 'no-store' }),
-        fetch(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' })
+        fetch(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' }),
+        fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).catch(() => null)
       ]);
       const inData = await inRes.json();
       const outData = await outRes.json();
+      const prData = (prRes && prRes.ok) ? await prRes.json().catch(() => null) : null;
+      if (prData && typeof prData === 'object' && !prData.error) {
+        livePromosByCode = prData;
+      }
       cachedInbox = inData ? Object.values(inData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
       cachedOutbox = outData ? Object.values(outData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
 
@@ -1018,8 +1048,12 @@
         return;
       }
       if (nftList.length > 0 && window.CasinoNFTs && window.CasinoNFTs.checkLimitedCapAsync) {
+        const getGid = window.CasinoNFTs.getLimitedGroupId || (id => id);
         const limCounts = {};
-        nftList.forEach(n => { limCounts[n.id] = (limCounts[n.id] || 0) + 1; });
+        nftList.forEach(n => {
+          const gid = getGid(n.id);
+          if (gid) limCounts[gid] = (limCounts[gid] || 0) + 1;
+        });
         for (const [lid, cnt] of Object.entries(limCounts)) {
           const capRes = await window.CasinoNFTs.checkLimitedCapAsync(lid, cnt, 0, targetShort);
           if (!capRes.ok) return;
@@ -1094,12 +1128,17 @@
       CasinoAudio.chip();
       const sub = btn.dataset.msub;
       document.querySelectorAll('#mailSubtabs .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.mail-subpanel').forEach(p => p.classList.toggle('active', p.id === `mail-sub-${sub}`));
+      document.querySelectorAll('#mailModal .mail-subpanel').forEach(p => p.classList.toggle('active', p.id === `mail-sub-${sub}`));
       if (sub === 'send') renderTransferNftPicker();
+      if (sub === 'promos') fetchAndRenderMyPromos();
     });
   });
 
-  if (mailRefreshBtn) mailRefreshBtn.addEventListener('click', () => { CasinoAudio.chip(); fetchMail(true); });
+  if (mailRefreshBtn) mailRefreshBtn.addEventListener('click', () => {
+    CasinoAudio.chip();
+    fetchMail(true);
+    fetchAndRenderMyPromos();
+  });
 
   // ==================== BANK VAULT (1% RTP COMMISSION + 6-DIGIT SAFE, 67,000 SEED) ====================
   async function hashVaultCode(codeStr) {
@@ -1536,6 +1575,105 @@
     updatePromoCostUI();
   }
 
+  async function fetchAndRenderMyPromos() {
+    const targets = [
+      document.getElementById('mailMyPromosList'),
+      document.getElementById('promoMyList')
+    ].filter(Boolean);
+    if (!targets.length || !isCloudConfigured()) return;
+    targets.forEach(el => {
+      if (!el.dataset.loaded) el.innerHTML = '<div class="activity-empty">Загрузка промокодов…</div>';
+    });
+    try {
+      const res = await fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' });
+      const data = await res.json();
+      const mine = [];
+      if (res.ok && data && typeof data === 'object' && !data.error) {
+        Object.entries(data).forEach(([code, p]) => {
+          if (!p || typeof p !== 'object') return;
+          if (Number(p.creatorShortId) !== shortId) return;
+          mine.push({ code, ...p });
+        });
+      }
+      mine.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
+      const html = mine.length === 0
+        ? '<div class="activity-empty">Вы ещё не создавали промокоды.</div>'
+        : mine.map(p => {
+            const maxUses = (typeof p.maxUses === 'number' && p.maxUses >= 0) ? p.maxUses : 1;
+            const rMap = (p.redeemedMap && typeof p.redeemedMap === 'object') ? p.redeemedMap : {};
+            const rEntries = Object.entries(rMap);
+            const used = Math.max(Number(p.usedCount) || 0, rEntries.length, p.redeemedBy ? 1 : 0);
+            const isUnlimited = maxUses === 0;
+            const isExhausted = !isUnlimited && used >= maxUses;
+            const pct = isUnlimited ? 100 : Math.min(100, Math.round((used / Math.max(1, maxUses)) * 100));
+            const countText = isUnlimited ? `${used} / ∞` : `${used} / ${maxUses}`;
+            const statusCol = isExhausted ? '#a69f95' : '#4ade80';
+            const statusLbl = isExhausted ? 'Исчерпан' : 'Активен';
+
+            const parts = [];
+            if (Number(p.eggs) > 0) parts.push(`+${CasinoApp.formatNum(p.eggs)} 🥚`);
+            if (p.nftId) {
+              const def = window.CasinoNFTs?.getNftDef(p.nftId);
+              const ser = p.nftSerial ? ` #${p.nftSerial}` : '';
+              parts.push(`NFT «${escapeHtml(def ? def.name : (p.nftName || p.nftId))}${ser}»`);
+            }
+            if (p.require100Games) parts.push('🔒 от 100 игр');
+
+            const whoList = [];
+            if (rEntries.length > 0) {
+              rEntries.forEach(([sid, info]) => {
+                const nk = (info && info.nick) ? info.nick : `Игрок ${sid}`;
+                whoList.push(`${escapeHtml(nk)} #${escapeHtml(sid)}`);
+              });
+            } else if (p.redeemedBy) {
+              whoList.push(`${escapeHtml(p.redeemedNick || `Игрок ${p.redeemedBy}`)} #${escapeHtml(String(p.redeemedBy))}`);
+            }
+            const whoHtml = whoList.length > 0
+              ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px;line-height:1.35">Активировали: ${whoList.slice(0, 10).join(', ')}${whoList.length > 10 ? ` и ещё ${whoList.length - 10}` : ''}</div>`
+              : '<div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">Пока никто не активировал</div>';
+
+            return `
+              <div class="mail-item" style="flex-direction:column;align-items:stretch;gap:6px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <strong class="mono-gold" style="font-size:0.98rem;letter-spacing:0.04em">${escapeHtml(p.code)}</strong>
+                    <button type="button" class="btn-mini copy-promo-btn" data-code="${escapeHtml(p.code)}" title="Скопировать код">📋</button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span class="meta-chip" style="color:${statusCol};border-color:${statusCol}55">Активаций: <strong>${countText}</strong> • ${statusLbl}</span>
+                  </div>
+                </div>
+                <div style="font-size:0.82rem;color:var(--text-secondary)">Награда: <strong>${parts.join(' • ') || '—'}</strong></div>
+                <div style="height:5px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden">
+                  <div style="height:100%;width:${pct}%;background:${isExhausted ? '#71717a' : 'linear-gradient(90deg,#f5c518,#4ade80)'};border-radius:999px"></div>
+                </div>
+                ${whoHtml}
+              </div>
+            `;
+          }).join('');
+
+      targets.forEach(el => {
+        el.dataset.loaded = '1';
+        el.innerHTML = html;
+        el.querySelectorAll('.copy-promo-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const c = btn.dataset.code || '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(c).catch(() => {});
+            }
+            CasinoAudio.chip();
+            CasinoApp.toast(`Промокод ${c} скопирован!`, 'info');
+          });
+        });
+      });
+    } catch (_) {
+      targets.forEach(el => {
+        el.innerHTML = '<div class="activity-empty">Не удалось загрузить список промокодов.</div>';
+      });
+    }
+  }
+
   document.querySelectorAll('#promoSubtabs .subtab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       CasinoAudio.chip();
@@ -1543,6 +1681,7 @@
       document.querySelectorAll('#promoSubtabs .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
       document.querySelectorAll('#promoModal .mail-subpanel').forEach(p => p.classList.toggle('active', p.id === `promo-sub-${sub}`));
       if (sub === 'create') { renderPromoNftPicker(); updatePromoCostUI(); }
+      if (sub === 'mine') fetchAndRenderMyPromos();
     });
   });
 

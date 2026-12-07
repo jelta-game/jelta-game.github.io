@@ -4,7 +4,6 @@
 (() => {
   const BASE_REWARD = 30;
   const REWARD_STEP = 5;
-  const MAX_REWARD = 105;
 
   const canvas = document.getElementById('panflipCanvas');
   const statusEl = document.getElementById('panflipStatus');
@@ -155,7 +154,7 @@
 
     lastHitAt = performance.now();
     streak++;
-    const gain = Math.min(MAX_REWARD, BASE_REWARD + (streak - 1) * REWARD_STEP);
+    const gain = BASE_REWARD + (streak - 1) * REWARD_STEP;
     runEarned += gain;
 
     const st = CasinoApp.getState();
@@ -598,7 +597,7 @@
 
     // Next reward hint below timing bar
     if (phase === 'playing') {
-      const nextReward = Math.min(MAX_REWARD, BASE_REWARD + streak * REWARD_STEP);
+      const nextReward = BASE_REWARD + streak * REWARD_STEP;
       ctx.save();
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';

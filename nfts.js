@@ -1456,7 +1456,11 @@
     holoArt.innerHTML = renderNftSVG(nft, 134);
     holoName.textContent = nft.name;
     holoName.style.color = nft.custom ? (nft.nameColor || nft.textColor || '') : '';
-    holoPrice.textContent = nft.custom ? 'Эксклюзив (коллекционное)' : `${CasinoApp.formatNum(nft.price)} золотых яиц`;
+    holoPrice.textContent = nft.custom
+      ? 'Эксклюзив (коллекционное)'
+      : (nft.crafted
+        ? `Холд: +${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день (5%)`
+        : `${CasinoApp.formatNum(nft.price)} золотых яиц`);
     holoPrice.style.color = nft.custom ? (nft.subColor || nft.textColor || '') : '';
     holoCard.style.transform = 'perspective(700px) rotateX(0deg) rotateY(0deg)';
 
@@ -1594,21 +1598,35 @@
     return Math.max(0, nft.maxSupply - sold);
   }
 
+  function getLimitedGroupId(nftOrId) {
+    const def = typeof nftOrId === 'string' ? getNftDef(nftOrId) : nftOrId;
+    if (!def) return null;
+    if (def.crafted) return 'ny_blizzard'; // All crafted mandarins share the 10-per-account Mandarin limit!
+    if (def.maxSupply) return def.id;
+    return null;
+  }
+
   function getLimitedPerAccountCap(nft) {
-    if (!nft || !nft.maxSupply) return null;
-    return Math.max(1, Math.floor(nft.maxSupply * 0.1));
+    const gid = getLimitedGroupId(nft);
+    if (!gid) return null;
+    const baseDef = getNftDef(gid);
+    if (!baseDef || !baseDef.maxSupply) return null;
+    return Math.max(1, Math.floor(baseDef.maxSupply * 0.1));
   }
 
   function getLimitedAccountCount(nft) {
-    if (!nft || !nft.maxSupply) return 0;
+    const gid = getLimitedGroupId(nft);
+    if (!gid) return 0;
     const st = CasinoApp.getState();
-    const owned = (st.nfts || []).filter(x => x && x.id === nft.id).length;
-    const depOwned = (st.deposits || []).filter(d => d && d.isNft && d.nftId === nft.id).length;
-    const mktOwned = (cachedMarket || []).filter(m => m && m.status === 'active' && Number(m.sellerShortId) === getMyShortId() && m.nftId === nft.id).length;
+    const mySid = getMyShortId();
+    const owned = (st.nfts || []).filter(x => x && getLimitedGroupId(x.id) === gid).length;
+    const depOwned = (st.deposits || []).filter(d => d && d.isNft && getLimitedGroupId(d.nftId) === gid).length;
+    const mktOwned = (cachedMarket || []).filter(m => m && m.status === 'active' && Number(m.sellerShortId) === mySid && getLimitedGroupId(m.nftId) === gid).length;
     return owned + depOwned + mktOwned;
   }
 
   async function countLimitedHoldingsAsync(nftId, targetSid = null) {
+    const gid = getLimitedGroupId(nftId) || nftId;
     const mySid = getMyShortId();
     const sid = Number(targetSid) || mySid;
     let inv = 0;
@@ -1618,14 +1636,14 @@
 
     if (sid === mySid) {
       const st = CasinoApp.getState();
-      inv = (st.nfts || []).filter(x => x && x.id === nftId).length
-        + (st.deposits || []).filter(d => d && d.isNft && d.nftId === nftId).length;
+      inv = (st.nfts || []).filter(x => x && getLimitedGroupId(x.id) === gid).length
+        + (st.deposits || []).filter(d => d && d.isNft && getLimitedGroupId(d.nftId) === gid).length;
     } else {
       try {
         const lbRes = await fetch(`${getDbBase()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
         const lbData = await lbRes.json();
         if (lbData && Array.isArray(lbData.ownedNfts)) {
-          inv = lbData.ownedNfts.filter(x => x && x.id === nftId).length;
+          inv = lbData.ownedNfts.filter(x => x && getLimitedGroupId(x.id) === gid).length;
         }
       } catch (_) {}
     }
@@ -1639,7 +1657,7 @@
       if (mRes && mRes.ok) {
         const mData = await mRes.json().catch(() => null);
         if (mData && typeof mData === 'object' && !mData.error) {
-          market = Object.values(mData).filter(m => m && m.status === 'active' && Number(m.sellerShortId) === sid && m.nftId === nftId).length;
+          market = Object.values(mData).filter(m => m && m.status === 'active' && Number(m.sellerShortId) === sid && getLimitedGroupId(m.nftId) === gid).length;
         }
       }
       if (oRes && oRes.ok) {
@@ -1647,7 +1665,7 @@
         if (oData && typeof oData === 'object' && !oData.error) {
           Object.values(oData).forEach(o => {
             if (!o || o.status !== 'pending' || Number(o.fromShortId) !== sid) return;
-            getOfferNftsList(o).forEach(n => { if (n && n.id === nftId) offers++; });
+            getOfferNftsList(o).forEach(n => { if (n && getLimitedGroupId(n.id) === gid) offers++; });
           });
         }
       }
@@ -1655,7 +1673,7 @@
         const pData = await pRes.json().catch(() => null);
         if (pData && typeof pData === 'object' && !pData.error) {
           Object.values(pData).forEach(p => {
-            if (!p || Number(p.creatorShortId) !== sid || p.nftId !== nftId) return;
+            if (!p || Number(p.creatorShortId) !== sid || getLimitedGroupId(p.nftId) !== gid) return;
             const maxU = (typeof p.maxUses === 'number' && p.maxUses >= 1) ? p.maxUses : 1;
             const rMap = (p.redeemedMap && typeof p.redeemedMap === 'object') ? p.redeemedMap : {};
             const used = Math.max(Number(p.usedCount) || 0, Object.keys(rMap).length, p.redeemedBy ? 1 : 0);
@@ -1669,16 +1687,19 @@
   }
 
   async function checkLimitedCapAsync(nftId, incomingCount = 1, outgoingCount = 0, targetSid = null) {
-    const def = getNftDef(nftId);
-    if (!def || !def.maxSupply) return { ok: true };
+    const gid = getLimitedGroupId(nftId);
+    if (!gid) return { ok: true };
+    const baseDef = getNftDef(gid);
+    if (!baseDef || !baseDef.maxSupply) return { ok: true };
     const sid = Number(targetSid) || getMyShortId();
-    const cap = getLimitedPerAccountCap(def);
-    const h = await countLimitedHoldingsAsync(nftId, sid);
+    const cap = getLimitedPerAccountCap(baseDef);
+    const h = await countLimitedHoldingsAsync(gid, sid);
     const projected = Math.max(0, h.total - outgoingCount) + incomingCount;
     if (projected > cap) {
       const who = sid === getMyShortId() ? 'на вашем аккаунте' : `у игрока #${sid}`;
+      const extra = gid === 'ny_blizzard' ? ' (включая крафтовые)' : '';
       CasinoApp.toast(
-        `🔒 Лимит «${def.name}»: макс. ${cap} шт. на аккаунт (${who} уже учтено ${h.total}/${cap}: инвентарь, маркет, офферы и промокоды)!`,
+        `🔒 Лимит «${baseDef.name}»${extra}: макс. ${cap} шт. на аккаунт (${who} уже учтено ${h.total}/${cap}: инвентарь, маркет, офферы и промокоды)!`,
         'error'
       );
       return { ok: false, cap, holdings: h };
@@ -1845,7 +1866,7 @@
         <span class="nft-serial-tag">#${item.serial}</span>
         ${renderNftSVG(nft, 72)}
         <div class="nft-name" ${nameCol ? `style="color:${nameCol}"` : ''}>${nft.name}</div>
-        <div class="nft-price" ${subCol ? `style="color:${subCol}"` : ''}>${isCustom ? 'Эксклюзив' : CasinoApp.formatNum(nft.price)}</div>
+        <div class="nft-price" ${subCol ? `style="color:${subCol}"` : ''}>${isCustom ? 'Эксклюзив' : (nft.crafted ? `+${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день` : CasinoApp.formatNum(nft.price))}</div>
         <div class="nft-card-actions">
           <button type="button" class="btn-secondary btn-sm pin-btn" ${isCustom && !isFounder ? 'style="grid-column:1/-1"' : ''}>${isPinned ? 'Снять' : 'Закрепить'}</button>
           ${isCustom
@@ -2226,7 +2247,7 @@
   // Populate collection filter dropdown once
   if (collectionFilterEl) {
     collectionFilterEl.innerHTML = '<option value="all">Все коллекции</option>' +
-      NFT_CATALOG.map(n => `<option value="${n.id}">${n.name}</option>`).join('');
+      NFT_CATALOG.filter(n => !n.crafted).map(n => `<option value="${n.id}">${n.name}</option>`).join('');
     collectionFilterEl.addEventListener('change', renderExplorer);
   }
 
@@ -2556,7 +2577,7 @@
       renderMarket();
       return;
     }
-    if (def && def.maxSupply) {
+    if (def && getLimitedGroupId(def)) {
       const capCheck = await checkLimitedCapAsync(m.nftId, 1, 0);
       if (!capCheck.ok) {
         renderMarket();
@@ -2670,7 +2691,13 @@
     const q = (explorerSearchEl ? explorerSearchEl.value : '').trim().toLowerCase();
     const colId = collectionFilterEl ? collectionFilterEl.value : 'all';
     const filtered = rows.filter(r => {
-      if (colId !== 'all' && r.def.id !== colId) return false;
+      if (colId !== 'all') {
+        if (colId === 'ny_blizzard') {
+          if (r.def.id !== 'ny_blizzard' && !r.def.crafted) return false;
+        } else if (r.def.id !== colId) {
+          return false;
+        }
+      }
       if (!q) return true;
       return r.def.name.toLowerCase().includes(q) ||
         `#${r.serial}`.includes(q) ||
@@ -2685,10 +2712,12 @@
       return;
     }
 
-    // Group regular NFTs by collection in catalog order, and combine ALL Studio custom NFTs into one Founder Rewards section!
+    // Group regular NFTs by collection (putting ALL crafted mandarins inside "Новогодний мандарин"), and combine Studio custom NFTs into Founder Rewards!
     const grouped = [];
-    NFT_CATALOG.filter(def => !def.custom).forEach(def => {
-      const items = filtered.filter(r => r.def.id === def.id).sort((a, b) => a.serial - b.serial);
+    NFT_CATALOG.filter(def => !def.custom && !def.crafted).forEach(def => {
+      const items = filtered
+        .filter(r => def.id === 'ny_blizzard' ? (r.def.id === 'ny_blizzard' || r.def.crafted) : r.def.id === def.id)
+        .sort((a, b) => a.serial - b.serial);
       if (items.length > 0) grouped.push({ isCustomGroup: false, def, items });
     });
     const customItems = filtered.filter(r => r.def && r.def.custom).sort((a, b) => a.serial - b.serial);
@@ -2860,8 +2889,9 @@
 
     sendOfferConfirmBtn.disabled = true;
     try {
-      if (offerTarget.def && offerTarget.def.maxSupply) {
-        const givingSame = offerNftItems.filter(x => x.id === offerTarget.def.id).length;
+      const tgtGid = getLimitedGroupId(offerTarget.def);
+      if (tgtGid) {
+        const givingSame = offerNftItems.filter(x => getLimitedGroupId(x.id) === tgtGid).length;
         const capCheck = await checkLimitedCapAsync(offerTarget.def.id, 1, givingSame);
         if (!capCheck.ok) return;
       }
@@ -3037,19 +3067,24 @@
     }
     // Enforce 10% limited cap for BOTH acceptor (receiving offeredNfts) and sender (receiving targetNftId)
     const incomingOfferNfts = getOfferNftsList(o);
-    const incomingCounts = {};
-    incomingOfferNfts.forEach(n => { if (n && n.id) incomingCounts[n.id] = (incomingCounts[n.id] || 0) + 1; });
-    for (const [incId, incCnt] of Object.entries(incomingCounts)) {
-      const givingSame = (o.targetNftId === incId) ? 1 : 0;
-      const capCheck = await checkLimitedCapAsync(incId, incCnt, givingSame);
+    const incomingGroupCounts = {};
+    incomingOfferNfts.forEach(n => {
+      if (!n || !n.id) return;
+      const g = getLimitedGroupId(n.id);
+      if (g) incomingGroupCounts[g] = (incomingGroupCounts[g] || 0) + 1;
+    });
+    const targetGroupId = getLimitedGroupId(o.targetNftId);
+    for (const [incGid, incCnt] of Object.entries(incomingGroupCounts)) {
+      const givingSame = (targetGroupId === incGid) ? 1 : 0;
+      const capCheck = await checkLimitedCapAsync(incGid, incCnt, givingSame);
       if (!capCheck.ok) {
         renderOffers();
         return;
       }
     }
-    if (targetDef && targetDef.maxSupply) {
-      const senderGivingSame = incomingCounts[targetDef.id] || 0;
-      const senderCap = await checkLimitedCapAsync(targetDef.id, 1, senderGivingSame, o.fromShortId);
+    if (targetGroupId) {
+      const senderGivingSame = incomingGroupCounts[targetGroupId] || 0;
+      const senderCap = await checkLimitedCapAsync(targetGroupId, 1, senderGivingSame, o.fromShortId);
       if (!senderCap.ok) {
         renderOffers();
         return;
@@ -3815,6 +3850,7 @@
     renderAvatarSVG,
     refreshAll,
     openHoloInspector,
+    getLimitedGroupId,
     countLimitedHoldingsAsync,
     checkLimitedCapAsync
   };

@@ -42,7 +42,7 @@
     if (r === 4) return 300;
     if (r === 5) return 440;
     if (r === 6) return 620;
-    return 800; // cap at 800 🥚/round
+    return 800 + (r - 7) * 200; // progressive without cap
   }
 
   function renderPads() {
