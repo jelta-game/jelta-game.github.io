@@ -306,6 +306,51 @@ const CasinoAudio = (() => {
       const f = 520 + Math.min(10, level) * 55;
       playTone(f, 0.05, 'triangle', 0.075, 0);
       playTone(f * 1.5, 0.045, 'sine', 0.045, 0.015);
+    },
+    // NFT Crafting Altar: crystalline slot chime, 2.5s accelerating spin build-up, golden fanfare, shatter fail
+    craftSlot(count = 1) {
+      const notes = [523.25, 659.25, 783.99];
+      const base = notes[Math.max(0, Math.min(2, count - 1))];
+      playTone(base, 0.14, 'triangle', 0.095, 0);
+      playTone(base * 1.5, 0.22, 'sine', 0.07, 0.045);
+      playNoise(0.04, 4200, 0.025, 0.02, 2.4);
+    },
+    craftSpin() {
+      // Deep rising energy hum
+      playSweep(110, 330, 2.35, 'sawtooth', 0.04, 0);
+      playSweep(165, 495, 2.35, 'triangle', 0.045, 0);
+      // Accelerating crystalline arpeggio ticks over 2.35s
+      const scale = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98];
+      let t = 0.04;
+      let gap = 0.22;
+      let idx = 0;
+      while (t < 2.28) {
+        const f = scale[idx % scale.length] * (1 + (t / 2.35) * 0.45);
+        playTone(f, Math.max(0.05, gap * 0.85), 'triangle', 0.065, t);
+        playTone(f * 2, 0.05, 'sine', 0.03, t + 0.015);
+        t += gap;
+        gap = Math.max(0.055, gap * 0.88);
+        idx++;
+      }
+      playNoise(0.45, 3200, 0.04, 1.9, 1.2);
+    },
+    craftSuccess() {
+      // Triumphant golden chord + sparkling bell cascade
+      const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+      chord.forEach((f, i) => {
+        playTone(f, 0.55, 'triangle', 0.09, i * 0.045);
+        playTone(f * 2, 0.35, 'sine', 0.045, i * 0.045 + 0.03);
+      });
+      playSweep(261.63, 523.25, 0.28, 'sine', 0.08, 0);
+      playNoise(0.22, 5200, 0.045, 0.02, 1.8);
+    },
+    craftFail() {
+      // Dramatic crack/shatter + descending power-down
+      playNoise(0.11, 2400, 0.13, 0, 0.9);
+      playNoise(0.24, 1100, 0.09, 0.06, 0.7);
+      playSweep(320, 72, 0.55, 'sawtooth', 0.085, 0.03);
+      playTone(196, 0.35, 'triangle', 0.08, 0.14);
+      playTone(146.83, 0.48, 'triangle', 0.09, 0.30);
     }
   };
 })();

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261206v25" />
+  <link rel="stylesheet" href="styles.css?v=20261207v11" />
   <script>
     (function () {
       try {
@@ -2025,6 +2025,7 @@
             <button type="button" class="subtab-btn" data-sub="market">Маркет</button>
             <button type="button" class="subtab-btn" data-sub="explorer">Обзор NFT</button>
             <button type="button" class="subtab-btn" data-sub="offers">Офферы <span class="offers-badge hidden" id="nftOffersBadge">0</span></button>
+            <button type="button" class="subtab-btn" data-sub="craft" id="nftCraftTabBtn" style="color:#fb923c">🍊 Крафт</button>
             <button type="button" class="subtab-btn hidden" data-sub="studio" id="nftStudioTabBtn">🎨 Студия</button>
           </div>
         </div>
@@ -2065,6 +2066,63 @@
           <div class="activity-empty">Загрузка офферов…</div>
         </div>
       </div>
+      <div class="nft-subpanel" id="nft-sub-craft">
+        <div class="craft-stage">
+          <!-- Giant Golden Crafting Egg Altar -->
+          <div class="craft-altar-egg" id="craftAltarEgg">
+            <div class="craft-altar-inner"></div>
+            <svg class="craft-beams-svg" viewBox="0 0 260 320" aria-hidden="true">
+              <line id="craftBeam0" class="craft-beam" x1="130" y1="56"  x2="130" y2="156" />
+              <line id="craftBeam1" class="craft-beam" x1="58"  y1="232" x2="130" y2="156" />
+              <line id="craftBeam2" class="craft-beam" x1="202" y1="232" x2="130" y2="156" />
+            </svg>
+            <div class="craft-shockwave" id="craftShockwave"></div>
+            <div class="craft-crack-overlay" id="craftCrackOverlay"></div>
+
+            <!-- 3 Circular Egg Sockets inside the Giant Egg -->
+            <button type="button" class="craft-socket craft-socket-top" id="craftSlot0" data-slot="0" title="Слот 1 (+33%)">
+              <span class="craft-socket-plus">+</span>
+            </button>
+            <button type="button" class="craft-socket craft-socket-bl" id="craftSlot1" data-slot="1" title="Слот 2 (+33%)">
+              <span class="craft-socket-plus">+</span>
+            </button>
+            <button type="button" class="craft-socket craft-socket-br" id="craftSlot2" data-slot="2" title="Слот 3 (+33%)">
+              <span class="craft-socket-plus">+</span>
+            </button>
+
+            <!-- Central Spinning Core Egg -->
+            <div class="craft-core-ring" id="craftCoreRing">
+              <div class="craft-core-egg" id="craftCoreEgg">🍊</div>
+            </div>
+
+            <!-- Bottom Chance Pill inside Egg -->
+            <div class="craft-chance-pill" id="craftChancePct">0%</div>
+          </div>
+
+          <!-- Horizontal Pedestal Bar + Craft Button -->
+          <div class="craft-pedestal-bar">
+            <div class="craft-pedestal-line"></div>
+            <div class="craft-pedestal-actions">
+              <span class="meta-chip" id="craftSelectedCount">Выбрано: 0 / 3</span>
+              <button type="button" class="btn-primary btn-large craft-go-btn" id="craftConfirmBtn">🍊 СКРАФТИТЬ</button>
+            </div>
+            <div id="craftPoolNotice" class="subtle-hint" style="margin:6px 0 0;color:#fde047;text-align:center"></div>
+          </div>
+
+          <!-- Below Pedestal: Your Craftable Eggs -->
+          <div class="craft-picker-section">
+            <div class="control-label" style="margin-bottom:8px">Ваши яйца для крафта (нажмите, чтобы вставить в слот):</div>
+            <div class="craft-egg-grid" id="craftMandarinPicker"></div>
+          </div>
+
+          <!-- Possible Ultra Craft Drops Showcase -->
+          <div class="craft-picker-section" style="margin-top:14px">
+            <div class="control-label" style="margin-bottom:8px">✨ Возможный дроп крафта (нажмите для 3D-осмотра):</div>
+            <div class="craft-pool-preview" id="craftPoolPreview"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="nft-subpanel" id="nft-sub-studio">
         <div class="studio-layout">
           <div class="studio-canvas-col">
@@ -2315,32 +2373,32 @@
   <div id="toastContainer" class="toast-container"></div>
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
-  <script src="audio.js?v=20261206v25"></script>
-  <script src="app.js?v=20261206v25"></script>
-  <script src="nfts.js?v=20261206v25"></script>
-  <script src="aquarium.js?v=20261206v25"></script>
-  <script src="roulette.js?v=20261206v25"></script>
-  <script src="slots.js?v=20261206v25"></script>
-  <script src="upgrader.js?v=20261206v25"></script>
-  <script src="egg-crash.js?v=20261206v25"></script>
-  <script src="mines.js?v=20261206v25"></script>
-  <script src="plinko.js?v=20261206v25"></script>
-  <script src="dice.js?v=20261206v25"></script>
-  <script src="gram.js?v=20261206v25"></script>
-  <script src="clicker.js?v=20261206v25"></script>
-  <script src="match3.js?v=20261206v25"></script>
-  <script src="gudetama.js?v=20261206v25"></script>
-  <script src="wires.js?v=20261206v25"></script>
-  <script src="quiz.js?v=20261206v25"></script>
-  <script src="cups.js?v=20261206v25"></script>
-  <script src="coinflip.js?v=20261206v25"></script>
-  <script src="simon.js?v=20261206v25"></script>
-  <script src="flappy.js?v=20261206v25"></script>
-  <script src="tower.js?v=20261206v25"></script>
-  <script src="panflip.js?v=20261206v25"></script>
-  <script src="deposits.js?v=20261206v25"></script>
-  <script src="progress.js?v=20261206v25"></script>
-  <script src="daily.js?v=20261206v25"></script>
-  <script src="cloud-db.js?v=20261206v25"></script>
+  <script src="audio.js?v=20261207v11"></script>
+  <script src="app.js?v=20261207v11"></script>
+  <script src="nfts.js?v=20261207v11"></script>
+  <script src="aquarium.js?v=20261207v11"></script>
+  <script src="roulette.js?v=20261207v11"></script>
+  <script src="slots.js?v=20261207v11"></script>
+  <script src="upgrader.js?v=20261207v11"></script>
+  <script src="egg-crash.js?v=20261207v11"></script>
+  <script src="mines.js?v=20261207v11"></script>
+  <script src="plinko.js?v=20261207v11"></script>
+  <script src="dice.js?v=20261207v11"></script>
+  <script src="gram.js?v=20261207v11"></script>
+  <script src="clicker.js?v=20261207v11"></script>
+  <script src="match3.js?v=20261207v11"></script>
+  <script src="gudetama.js?v=20261207v11"></script>
+  <script src="wires.js?v=20261207v11"></script>
+  <script src="quiz.js?v=20261207v11"></script>
+  <script src="cups.js?v=20261207v11"></script>
+  <script src="coinflip.js?v=20261207v11"></script>
+  <script src="simon.js?v=20261207v11"></script>
+  <script src="flappy.js?v=20261207v11"></script>
+  <script src="tower.js?v=20261207v11"></script>
+  <script src="panflip.js?v=20261207v11"></script>
+  <script src="deposits.js?v=20261207v11"></script>
+  <script src="progress.js?v=20261207v11"></script>
+  <script src="daily.js?v=20261207v11"></script>
+  <script src="cloud-db.js?v=20261207v11"></script>
 </body>
 </html>

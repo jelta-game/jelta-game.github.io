@@ -4559,3 +4559,547 @@ body.modal-open {
     animation: none !important;
   }
 }
+
+/* ==================== NFT CRAFTING ALTAR (GIANT EGG + 3 SOCKETS + 3D SPIN/FAIL/WIN FX) ==================== */
+.craft-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 0 8px;
+}
+
+.craft-altar-egg {
+  position: relative;
+  width: 260px;
+  height: 320px;
+  border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(251, 146, 60, 0.18), rgba(26, 23, 20, 0.96) 66%),
+    linear-gradient(180deg, #272018 0%, #14110e 100%);
+  border: 3px solid rgba(245, 197, 24, 0.62);
+  box-shadow:
+    0 0 28px rgba(245, 197, 24, 0.16),
+    inset 0 0 28px rgba(251, 146, 60, 0.14);
+  overflow: visible;
+  transition: box-shadow 0.35s, border-color 0.35s;
+}
+
+.craft-altar-inner {
+  position: absolute;
+  inset: 9px;
+  border-radius: inherit;
+  border: 1.5px solid rgba(254, 240, 138, 0.25);
+  pointer-events: none;
+}
+
+.craft-beams-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.craft-beam {
+  stroke: rgba(245, 197, 24, 0.16);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 6;
+  transition: stroke 0.25s, stroke-width 0.25s;
+}
+
+.craft-beam.active {
+  stroke: #fb923c;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.85));
+}
+
+.craft-socket {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2b241d, #15120f);
+  border: 2px dashed rgba(245, 197, 24, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  z-index: 4;
+  padding: 0;
+}
+
+.craft-socket:hover {
+  transform: scale(1.07);
+  border-color: #fde047;
+}
+
+.craft-socket.filled {
+  border-style: solid;
+  border-color: #fb923c;
+  background: radial-gradient(circle at 35% 30%, rgba(251, 146, 60, 0.28), #1c1612);
+  box-shadow: 0 0 16px rgba(251, 146, 60, 0.45);
+}
+
+.craft-socket-top { top: 24px; left: 50%; transform: translateX(-50%); }
+.craft-socket-top:hover { transform: translateX(-50%) scale(1.07); }
+.craft-socket-bl  { bottom: 54px; left: 26px; }
+.craft-socket-br  { bottom: 54px; right: 26px; }
+
+.craft-socket-plus {
+  font-size: 1.45rem;
+  font-weight: 700;
+  opacity: 0.45;
+  line-height: 1;
+}
+
+.craft-socket-serial {
+  position: absolute;
+  bottom: -6px;
+  background: #12100e;
+  border: 1px solid rgba(251, 146, 60, 0.7);
+  color: #fed7aa;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+
+.craft-core-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -52%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 197, 24, 0.22), rgba(18, 16, 14, 0.92) 70%);
+  border: 2.5px solid rgba(245, 197, 24, 0.7);
+  box-shadow: 0 0 22px rgba(245, 197, 24, 0.28), inset 0 0 18px rgba(251, 146, 60, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 420px;
+  z-index: 5;
+}
+
+.craft-core-egg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.35rem;
+  transform-style: preserve-3d;
+  transition: transform 0.3s;
+}
+
+.craft-chance-pill {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 68px;
+  text-align: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #12100e;
+  border: 1.5px solid rgba(245, 197, 24, 0.65);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #fde047;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  z-index: 6;
+}
+
+.craft-shockwave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 4px solid #fde047;
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.craft-crack-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.45), rgba(127, 29, 29, 0.25) 60%, transparent 80%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+/* Spinning State (2.4s accelerating 3D egg spin + surging beams) */
+.craft-altar-egg.is-spinning {
+  border-color: #fde047;
+  box-shadow: 0 0 42px rgba(245, 197, 24, 0.55), inset 0 0 42px rgba(251, 146, 60, 0.4);
+  animation: craftAltarPulse 0.45s ease-in-out infinite alternate;
+}
+
+.craft-altar-egg.is-spinning .craft-beam.active {
+  stroke: #fde047;
+  stroke-width: 4.5;
+  animation: craftBeamFlow 0.35s linear infinite;
+}
+
+.craft-altar-egg.is-spinning .craft-core-egg {
+  animation: craftCoreSpin 2.4s cubic-bezier(0.35, 0.05, 0.85, 0.55) forwards;
+}
+
+.craft-altar-egg.is-spinning .craft-socket.filled {
+  animation: craftSocketPulse 0.38s ease-in-out infinite alternate;
+}
+
+/* Success State (Golden Supernova + Shockwave + Float Reveal) */
+.craft-altar-egg.is-success {
+  border-color: #4ade80;
+  box-shadow: 0 0 58px rgba(74, 222, 128, 0.72), 0 0 90px rgba(245, 197, 24, 0.5), inset 0 0 48px rgba(254, 240, 138, 0.45);
+}
+
+.craft-altar-egg.is-success .craft-shockwave {
+  animation: craftShockwaveAnim 0.85s ease-out forwards;
+}
+
+.craft-altar-egg.is-success .craft-core-egg {
+  animation: craftWinPop 0.75s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+/* Fail State (Crimson Flash + Violent Shake) */
+.craft-altar-egg.is-fail {
+  border-color: #ef4444;
+  box-shadow: 0 0 45px rgba(239, 68, 68, 0.65), inset 0 0 36px rgba(239, 68, 68, 0.4);
+  animation: craftFailShake 0.58s ease-in-out;
+}
+
+.craft-altar-egg.is-fail .craft-crack-overlay {
+  animation: craftCrackFlash 0.85s ease-out forwards;
+}
+
+@keyframes craftAltarPulse {
+  from { transform: scale(1); }
+  to   { transform: scale(1.022); }
+}
+@keyframes craftBeamFlow {
+  from { stroke-dashoffset: 24; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes craftCoreSpin {
+  0%   { transform: rotateY(0deg) scale(1); filter: drop-shadow(0 0 6px #f5c518); }
+  45%  { transform: rotateY(720deg) scale(1.12); filter: drop-shadow(0 0 18px #fb923c); }
+  85%  { transform: rotateY(2160deg) scale(1.24); filter: drop-shadow(0 0 28px #fef08a); }
+  100% { transform: rotateY(2880deg) scale(1.3); filter: drop-shadow(0 0 36px #ffffff); }
+}
+@keyframes craftSocketPulse {
+  from { box-shadow: 0 0 12px rgba(251, 146, 60, 0.5); }
+  to   { box-shadow: 0 0 26px rgba(254, 240, 138, 0.95); }
+}
+@keyframes craftShockwaveAnim {
+  0%   { transform: translate(-50%, -50%) scale(0.3); opacity: 1; border-color: #fef08a; }
+  100% { transform: translate(-50%, -50%) scale(7.5); opacity: 0; border-color: #4ade80; }
+}
+@keyframes craftWinPop {
+  0%   { transform: scale(0.4) rotate(-14deg); opacity: 0.3; }
+  65%  { transform: scale(1.28) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1.12) rotate(0deg); opacity: 1; }
+}
+@keyframes craftFailShake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-11px) rotate(-2deg); }
+  30% { transform: translateX(10px) rotate(2deg); }
+  45% { transform: translateX(-8px) rotate(-1.5deg); }
+  65% { transform: translateX(6px) rotate(1deg); }
+  82% { transform: translateX(-3px); }
+}
+@keyframes craftCrackFlash {
+  0%   { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+.craft-pedestal-bar {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.craft-pedestal-line {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(245, 197, 24, 0.75), rgba(251, 146, 60, 0.9), rgba(245, 197, 24, 0.75), transparent);
+  box-shadow: 0 0 12px rgba(245, 197, 24, 0.35);
+}
+
+.craft-pedestal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.craft-go-btn {
+  min-width: 220px;
+}
+
+.craft-picker-section {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.craft-egg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.craft-egg-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.14s, background 0.14s;
+}
+
+.craft-egg-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(251, 146, 60, 0.75);
+}
+
+.craft-egg-card.selected {
+  border-color: #f5c518;
+  background: rgba(245, 197, 24, 0.14);
+  box-shadow: 0 0 14px rgba(245, 197, 24, 0.28);
+}
+
+.craft-egg-card span {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+
+/* ==================== ULTRA CRAFTED MANDARIN EFFECTS & DROP SHOWCASE ==================== */
+.is-crafted-ultra {
+  position: relative;
+  overflow: hidden;
+  border-width: 1.8px !important;
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+.is-crafted-ultra::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(120deg, transparent 36%, rgba(255, 255, 255, 0.22) 50%, transparent 64%);
+  transform: translateX(-120%) rotate(12deg);
+  animation: craftUltraSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+.is-crafted-ultra > :not(.holo-glare):not(.holo-sparkles):not(.craft-card-glare):not(.craft-card-sparkles) {
+  position: relative;
+  z-index: 4;
+}
+.holo-card.is-crafted-ultra .holo-glare {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  opacity: 0.44;
+  mix-blend-mode: screen;
+}
+.holo-card.is-crafted-ultra .holo-sparkles {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 3 !important;
+  pointer-events: none;
+}
+.holo-card.is-crafted-ultra .holo-spark {
+  text-shadow: 0 0 6px currentColor, 0 0 10px rgba(255, 255, 255, 0.7);
+  opacity: 0.85;
+}
+@keyframes craftUltraSweep {
+  0%, 55% { transform: translateX(-120%) rotate(12deg); }
+  100% { transform: translateX(120%) rotate(12deg); }
+}
+
+.craft-theme-craft_vampire {
+  background: radial-gradient(circle at 50% 25%, #1c050a 0%, #050507 58%, #000000 100%) !important;
+  animation: craftVampirePulse 2.8s ease-in-out infinite;
+}
+@keyframes craftVampirePulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(239, 68, 68, 0.55), inset 0 0 18px rgba(153, 27, 27, 0.45); }
+  50% { box-shadow: 0 0 34px rgba(239, 68, 68, 0.88), inset 0 0 26px rgba(220, 38, 38, 0.6); }
+}
+.craft-theme-craft_angel {
+  background: radial-gradient(circle at 50% 24%, #ffffff 0%, #f8fafc 58%, #e2e8f0 100%) !important;
+  color: #1e293b !important;
+  animation: craftAngelPulse 3.2s ease-in-out infinite;
+}
+.craft-theme-craft_angel .nft-name,
+.craft-theme-craft_angel .craft-drop-name,
+.craft-theme-craft_angel .holo-name {
+  color: #1e293b !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.craft-theme-craft_angel .nft-price,
+.craft-theme-craft_angel .holo-price,
+.craft-theme-craft_angel .holo-rarity {
+  color: #b45309 !important;
+}
+.craft-theme-craft_angel .holo-hint {
+  color: #475569 !important;
+}
+.holo-card.craft-theme-craft_angel .holo-glare {
+  mix-blend-mode: overlay;
+  opacity: 0.55;
+}
+@keyframes craftAngelPulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(253, 224, 71, 0.48), inset 0 0 20px rgba(255, 255, 255, 0.9); }
+  50% { box-shadow: 0 0 34px rgba(254, 240, 138, 0.82), inset 0 0 28px rgba(253, 224, 71, 0.35); }
+}
+.craft-theme-craft_cat {
+  background: radial-gradient(circle at 50% 28%, #fb923c 0%, #ea580c 55%, #7c2d12 100%) !important;
+  animation: craftCatPulse 3s ease-in-out infinite;
+}
+@keyframes craftCatPulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(251, 146, 60, 0.55), inset 0 0 18px rgba(254, 215, 170, 0.28); }
+  50% { box-shadow: 0 0 34px rgba(253, 186, 116, 0.86), inset 0 0 26px rgba(254, 240, 138, 0.42); }
+}
+.craft-theme-craft_champagne {
+  background: radial-gradient(circle at 50% 25%, #fde047 0%, #ca8a04 56%, #713f12 100%) !important;
+  animation: craftChampPulse 3.1s ease-in-out infinite;
+}
+@keyframes craftChampPulse {
+  0%, 100% { box-shadow: 0 0 22px rgba(250, 204, 21, 0.55), inset 0 0 18px rgba(254, 252, 232, 0.3); }
+  50% { box-shadow: 0 0 34px rgba(254, 240, 138, 0.88), inset 0 0 26px rgba(255, 255, 255, 0.45); }
+}
+.craft-theme-craft_synthwave {
+  animation: craftSynthPulse 3s ease-in-out infinite;
+}
+@keyframes craftSynthPulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(236, 72, 153, 0.52), inset 0 0 16px rgba(34, 211, 238, 0.28); }
+  50% { box-shadow: 0 0 30px rgba(34, 211, 238, 0.72), inset 0 0 22px rgba(236, 72, 153, 0.42); }
+}
+
+/* Interactive cursor-tracking holographic iridescence + twinkling sparkles on cards */
+.craft-card-glare {
+  position: absolute !important;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3 !important;
+  opacity: 0.16;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 35%), rgba(255, 255, 255, 0.55), rgba(253, 224, 71, 0.28) 30%, rgba(236, 72, 153, 0.2) 56%, transparent 88%),
+    linear-gradient(var(--mangle, 125deg), transparent 26%, rgba(255, 255, 255, 0.4) 48%, rgba(253, 224, 71, 0.32) 54%, transparent 78%);
+  transition: opacity 0.2s ease;
+}
+.is-crafted-ultra:hover .craft-card-glare {
+  opacity: 0.65;
+}
+.craft-card-sparkles {
+  position: absolute !important;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4 !important;
+  overflow: hidden;
+}
+.craft-spark {
+  position: absolute;
+  line-height: 1;
+  text-shadow: 0 0 6px currentColor;
+  animation: craftSparkTwinkle 2.6s ease-in-out infinite;
+  opacity: 0.42;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.is-crafted-ultra:hover .craft-spark {
+  opacity: 0.88;
+}
+@keyframes craftSparkTwinkle {
+  0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.2; }
+  50% { transform: scale(1.1) rotate(18deg); opacity: 0.85; }
+}
+
+/* Calmer, cleaner effects on the small drop showcase tiles */
+.craft-drop-tile.is-crafted-ultra {
+  animation: none !important;
+}
+.craft-drop-tile.is-crafted-ultra::after {
+  opacity: 0.35;
+}
+.craft-drop-tile .craft-card-glare {
+  opacity: 0.06;
+}
+.craft-drop-tile:hover .craft-card-glare {
+  opacity: 0.34;
+}
+.craft-drop-tile .craft-spark {
+  opacity: 0.26;
+  text-shadow: 0 0 4px currentColor;
+}
+.craft-drop-tile:hover .craft-spark {
+  opacity: 0.58;
+}
+
+.craft-pool-preview {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .craft-pool-preview {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  }
+}
+.craft-drop-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 6px 8px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  color: #f5f3ef;
+  cursor: pointer;
+  text-align: center;
+}
+.craft-drop-tile:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+.craft-drop-pct {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.craft-drop-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f5f3ef;
+}

@@ -662,9 +662,13 @@
     return false;
   }
 
+  function isMarketSaleMail(m) {
+    return Boolean(m && (m.kind === 'market_sale' || String(m.note || '').startsWith('Продажа на маркете:')));
+  }
+
   function updateMailBadge() {
     if (!mailUnreadBadge) return;
-    const unread = cachedInbox.filter(m => !isMailSeen(m)).length;
+    const unread = cachedInbox.filter(m => !isMarketSaleMail(m) && !isMailSeen(m)).length;
     mailUnreadBadge.textContent = String(unread);
     mailUnreadBadge.classList.toggle('hidden', unread <= 0);
   }
@@ -703,11 +707,12 @@
 
   function renderMailLists() {
     if (mailInboxList) {
-      if (cachedInbox.length === 0) {
+      const visibleInbox = cachedInbox.filter(m => !isMarketSaleMail(m));
+      if (visibleInbox.length === 0) {
         mailInboxList.innerHTML = '<div class="activity-empty">Входящих переводов пока нет.</div>';
       } else {
         mailInboxList.innerHTML = '';
-        cachedInbox.forEach(msg => {
+        visibleInbox.forEach(msg => {
           const item = document.createElement('div');
           item.className = 'mail-item';
           const payloadText = escapeHtml(formatTransferPayloadText(msg));
@@ -863,8 +868,14 @@
           autoCreditedAny = true;
         }
         if (recvParts.length > 0) {
-          CasinoApp.logOperation('Входящий перевод', `От ${msg.fromNick || ('#' + msg.fromShortId)}: ${recvParts.join(' и ')}`, msg.amount || 0);
-          CasinoApp.toast(`Вам перевели ${recvParts.join(' и ')} от ${msg.fromNick || ('#' + msg.fromShortId)}!`, 'win');
+          if (isMarketSaleMail(msg)) {
+            const cleanItem = String(msg.note || 'NFT').replace(/^Продажа на маркете:\s*/i, '');
+            CasinoApp.logOperation('Продажа на маркете', `${cleanItem} (покупатель ${msg.fromNick || ('#' + msg.fromShortId)})`, msg.amount || 0);
+            CasinoApp.toast(`🏷️ Продано на маркете: ${cleanItem} (+${CasinoApp.formatNum(msg.amount || 0)} 🥚)!`, 'win');
+          } else {
+            CasinoApp.logOperation('Входящий перевод', `От ${msg.fromNick || ('#' + msg.fromShortId)}: ${recvParts.join(' и ')}`, msg.amount || 0);
+            CasinoApp.toast(`Вам перевели ${recvParts.join(' и ')} от ${msg.fromNick || ('#' + msg.fromShortId)}!`, 'win');
+          }
         }
       }
 
@@ -1005,6 +1016,14 @@
       if (amt <= 0 && nftList.length === 0) {
         CasinoApp.toast('Укажите сумму золотых яиц и/или выберите NFT яйца', 'error');
         return;
+      }
+      if (nftList.length > 0 && window.CasinoNFTs && window.CasinoNFTs.checkLimitedCapAsync) {
+        const limCounts = {};
+        nftList.forEach(n => { limCounts[n.id] = (limCounts[n.id] || 0) + 1; });
+        for (const [lid, cnt] of Object.entries(limCounts)) {
+          const capRes = await window.CasinoNFTs.checkLimitedCapAsync(lid, cnt, 0, targetShort);
+          if (!capRes.ok) return;
+        }
       }
       if (amt > 0 && !CasinoApp.spend(amt)) {
         CasinoApp.toast('Недостаточно золотых яиц', 'error');
@@ -1654,6 +1673,11 @@
         }
         if (promo.require100Games && !checkTradeUnlock('Активация этого промокода')) {
           return;
+        }
+        if (promo.nftId && window.CasinoNFTs && window.CasinoNFTs.checkLimitedCapAsync) {
+          const ownPromo = Number(promo.creatorShortId) === shortId ? 1 : 0;
+          const capRes = await window.CasinoNFTs.checkLimitedCapAsync(promo.nftId, 1, ownPromo);
+          if (!capRes.ok) return;
         }
         const maxUses = (typeof promo.maxUses === 'number' && promo.maxUses >= 1) ? promo.maxUses : 1;
         const redeemedMap = (promo.redeemedMap && typeof promo.redeemedMap === 'object') ? promo.redeemedMap : {};
