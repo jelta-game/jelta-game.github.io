@@ -3,6 +3,7 @@
    WCAG AA High-Contrast • 1440×900 Desktop Hierarchy
    ========================================================================== */
 :root {
+  color-scheme: dark;
   --bg: #12100E;
   --surface: #1A1714;
   --surface-2: #221E1A;
@@ -5096,6 +5097,10 @@ body.modal-open {
   padding: 18px 20px 16px !important;
 }
 .rules-book-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   border-bottom: 1px solid rgba(245, 197, 24, 0.18);
   padding-bottom: 12px;
   margin-bottom: 12px;
@@ -5306,12 +5311,27 @@ body.modal-open {
 }
 .craft-theme-craft_gude_angel {
   background: radial-gradient(circle at 50% 24%, #ffffff 0%, #f8fafc 58%, #e2e8f0 100%) !important;
+  color: #1e293b !important;
+  animation: craftAngelPulse 3.2s ease-in-out infinite;
 }
 .craft-theme-craft_gude_angel .nft-name,
-.craft-theme-craft_gude_angel .nft-price,
-.craft-theme-craft_gude_angel .craft-drop-name {
+.craft-theme-craft_gude_angel .craft-drop-name,
+.craft-theme-craft_gude_angel .holo-name {
   color: #1e293b !important;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.craft-theme-craft_gude_angel .nft-price,
+.craft-theme-craft_gude_angel .holo-price,
+.craft-theme-craft_gude_angel .holo-rarity,
+.craft-theme-craft_gude_angel .holo-serial {
+  color: #b45309 !important;
+}
+.craft-theme-craft_gude_angel .holo-hint {
+  color: #475569 !important;
+}
+.holo-card.craft-theme-craft_gude_angel .holo-glare {
+  mix-blend-mode: overlay;
+  opacity: 0.55;
 }
 .craft-theme-craft_gude_angel .nft-rarity-tag,
 .craft-theme-craft_gude_angel .nft-serial-tag,

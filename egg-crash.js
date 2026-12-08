@@ -70,6 +70,73 @@
   let cashedAtMult = 1.0;
   let currentMult = 1.0;
   let runStartTime = 0;
+  // 10 Distinct Cosmic / Space Backdrops for Egg Crash (ultra-fast 60fps!)
+  const CRASH_SPACES = [
+    { name: 'Глубокий космос',   c0: '#050814', c1: '#0d152b', c2: '#14111c', kind: 'deep',    acc: '#38bdf8' },
+    { name: 'Туманность Ориона', c0: '#0b0418', c1: '#2e1065', c2: '#500724', kind: 'nebula',  acc: '#e879f9' },
+    { name: 'Кольца Сатурна',    c0: '#0c0806', c1: '#291a0d', c2: '#422006', kind: 'saturn',  acc: '#fde047' },
+    { name: 'Чёрная Дыра',       c0: '#020204', c1: '#09090b', c2: '#1c0a04', kind: 'bh',      acc: '#f97316' },
+    { name: 'Метеоритный дождь', c0: '#040b1a', c1: '#0f172a', c2: '#1e1b4b', kind: 'meteor',  acc: '#7dd3fc' },
+    { name: 'Орбита Марса',      c0: '#0a0406', c1: '#3b0a0a', c2: '#7f1d1d', kind: 'mars',    acc: '#fb7185' },
+    { name: 'Квазар-Импульс',    c0: '#020c18', c1: '#082f49', c2: '#164e63', kind: 'quasar',  acc: '#22d3ee' },
+    { name: 'Изумрудная Галактика', c0: '#02120e', c1: '#064e3b', c2: '#0f172a', kind: 'emerald', acc: '#34d399' },
+    { name: 'Солнечная корона',  c0: '#060408', c1: '#2b0d06', c2: '#7c2d12', kind: 'corona',  acc: '#fbbf24' },
+    { name: 'Призма Вселенной',  c0: '#09061a', c1: '#1e1b4b', c2: '#312e81', kind: 'prism',   acc: '#c084fc' }
+  ];
+  let bgThemeIdx = Math.floor(Math.random() * CRASH_SPACES.length);
+  let hasPlayedFirstRun = false;
+
+  function pickNextSpace(prev) {
+    let idx = Math.floor(Math.random() * CRASH_SPACES.length);
+    if (idx === prev) idx = (idx + 1 + Math.floor(Math.random() * (CRASH_SPACES.length - 1))) % CRASH_SPACES.length;
+    return idx;
+  }
+
+  function drawSpaceBackdrop(w, h, nowTs) {
+    const sp = CRASH_SPACES[bgThemeIdx] || CRASH_SPACES[0];
+    const t = nowTs * 0.001;
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, sp.c0);
+    bgGrad.addColorStop(0.55, sp.c1);
+    bgGrad.addColorStop(1, sp.c2);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    if (sp.kind === 'saturn') {
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.32)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(w * 0.78, h * 0.28, 52, 13, -0.32, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.42)';
+      ctx.beginPath(); ctx.arc(w * 0.78, h * 0.28, 22, 0, Math.PI * 2); ctx.fill();
+    } else if (sp.kind === 'bh') {
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.48)'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(w * 0.74, h * 0.34, 46, 12, -0.25, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#000000';
+      ctx.beginPath(); ctx.arc(w * 0.74, h * 0.34, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)'; ctx.lineWidth = 1.6; ctx.stroke();
+    } else if (sp.kind === 'mars' || sp.kind === 'corona') {
+      ctx.fillStyle = sp.kind === 'mars' ? 'rgba(185, 28, 28, 0.36)' : 'rgba(245, 158, 11, 0.28)';
+      ctx.beginPath(); ctx.arc(w * 0.5, h + 115, 165, 0, Math.PI * 2); ctx.fill();
+    } else if (sp.kind === 'quasar') {
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.2)'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(w * 0.15, h * 0.12); ctx.lineTo(w * 0.85, h * 0.88); ctx.stroke();
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.45)';
+      ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, 14, 0, Math.PI * 2); ctx.fill();
+    } else if (sp.kind === 'meteor') {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      for (let m = 0; m < 4; m++) {
+        const mx = ((m * 150 + t * 140) % (w + 80)) - 40;
+        const my = ((m * 67 + t * 90) % (h + 40)) - 20;
+        ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - 26, my - 16); ctx.stroke();
+      }
+    } else if (sp.kind === 'nebula' || sp.kind === 'emerald' || sp.kind === 'prism') {
+      ctx.fillStyle = sp.kind === 'emerald' ? 'rgba(52,211,153,0.14)' : (sp.kind === 'prism' ? 'rgba(56,189,248,0.14)' : 'rgba(232,121,249,0.16)');
+      ctx.beginPath(); ctx.ellipse(w * 0.35, h * 0.35, 110, 48, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = sp.kind === 'prism' ? 'rgba(244,114,182,0.14)' : 'rgba(99,102,241,0.14)';
+      ctx.beginPath(); ctx.ellipse(w * 0.72, h * 0.62, 95, 42, 0.25, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   let animFrame = null;
   let eggAngle = 0;
   let crashAnimT = 0;
@@ -221,13 +288,8 @@
     const nowTs = performance.now();
     ctx.clearRect(0, 0, w, h);
 
-    // Deep space midnight gradient backdrop
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-    bgGrad.addColorStop(0, '#070b18');
-    bgGrad.addColorStop(0.55, '#0e1326');
-    bgGrad.addColorStop(1, '#14111c');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
+    // 10 distinct cosmic/space backdrops (random every flight!)
+    drawSpaceBackdrop(w, h, nowTs);
 
     // Subtle horizontal grid lines
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.055)';
@@ -591,6 +653,11 @@
     CasinoApp.setGameActive('eggcrash', true);
     currentMult = 1.0;
     runStartTime = performance.now();
+    if (hasPlayedFirstRun) {
+      bgThemeIdx = pickNextSpace(bgThemeIdx);
+    } else {
+      hasPlayedFirstRun = true;
+    }
     eggAngle = 0;
     crashAnimT = 0;
     sparks.length = 0;

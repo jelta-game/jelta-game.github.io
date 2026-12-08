@@ -54,7 +54,12 @@
     pipes.push({ x: startX, gapTop, passed: false });
   }
 
+  let bgThemeIdx = CasinoApp.pickRandomBackdrop ? CasinoApp.pickRandomBackdrop(-1) : 0;
+
   function resetRun() {
+    if (phase === 'dead') {
+      bgThemeIdx = CasinoApp.pickRandomBackdrop ? CasinoApp.pickRandomBackdrop(bgThemeIdx) : 0;
+    }
     bird = { x: 96, y: PLAY_H * 0.45, vy: 0, r: 15, wingPhase: 0 };
     pipes = [];
     floats = [];
@@ -67,7 +72,7 @@
 
   function flap() {
     if (phase === 'dead') {
-      if (performance.now() - deadAt < 380) return; // short cooldown so accidental double-tap doesn't skip score
+      if (performance.now() - deadAt < 140) return; // instant snappy restart without accidental double-tap
       resetRun();
       phase = 'playing';
       bird.vy = FLAP_VEL;
@@ -337,13 +342,17 @@
   }
 
   function draw(nowTs) {
-    // Rich twilight night sky
-    const sky = ctx.createLinearGradient(0, 0, 0, PLAY_H);
-    sky.addColorStop(0, '#090d1e');
-    sky.addColorStop(0.65, '#151b32');
-    sky.addColorStop(1, '#261b18');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+    // 10 rotating atmospheric backdrops (random every run!)
+    if (CasinoApp.drawGameBackdrop) {
+      CasinoApp.drawGameBackdrop(ctx, W, PLAY_H, bgThemeIdx, nowTs);
+    } else {
+      const sky = ctx.createLinearGradient(0, 0, 0, PLAY_H);
+      sky.addColorStop(0, '#090d1e');
+      sky.addColorStop(0.65, '#151b32');
+      sky.addColorStop(1, '#261b18');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // Stars
     for (const s of stars) {

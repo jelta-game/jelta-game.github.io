@@ -1466,6 +1466,146 @@ const CasinoApp = (() => {
     }
   });
 
+  // ==================== 10 ANIMATED GAME BACKDROPS (FLAPPY, CRASH, TOWER, PANFLIP) ====================
+  const GAME_BACKDROPS = [
+    { name: 'Звёздная ночь',     c0: '#090d1e', c1: '#151b32', c2: '#261b18', fx: 'moon',      pCol: '#fef08a' },
+    { name: 'Неоновый Синтвейв', c0: '#0d0221', c1: '#3b0764', c2: '#9d174d', fx: 'synthwave', pCol: '#f472b6' },
+    { name: 'Северное сияние',   c0: '#020617', c1: '#0c4a6e', c2: '#064e3b', fx: 'aurora',    pCol: '#67e8f9' },
+    { name: 'Золотой закат',     c0: '#1e1b4b', c1: '#9a3412', c2: '#f59e0b', fx: 'sunset',    pCol: '#fde68a' },
+    { name: 'Лавовая бездна',    c0: '#090507', c1: '#450a0a', c2: '#7f1d1d', fx: 'lava',      pCol: '#fb923c' },
+    { name: 'Изумрудный лес',    c0: '#022c22', c1: '#065f46', c2: '#115e59', fx: 'fireflies', pCol: '#bef264' },
+    { name: 'Сакура на рассвете',c0: '#1e1328', c1: '#581c57', c2: '#be185d', fx: 'sakura',    pCol: '#fbcfe8' },
+    { name: 'Глубокий космос',   c0: '#030308', c1: '#1e1b4b', c2: '#0f172a', fx: 'nebula',    pCol: '#c4b5fd' },
+    { name: 'Тропический океан', c0: '#041c2c', c1: '#0369a1', c2: '#0e7490', fx: 'ocean',     pCol: '#bae6fd' },
+    { name: 'Королевский бархат',c0: '#1a0b12', c1: '#3b0a24', c2: '#1c140d', fx: 'velvet',    pCol: '#fde047' }
+  ];
+
+  function pickRandomBackdrop(prevIdx = -1) {
+    let idx = Math.floor(Math.random() * GAME_BACKDROPS.length);
+    if (idx === prevIdx) idx = (idx + 1 + Math.floor(Math.random() * (GAME_BACKDROPS.length - 1))) % GAME_BACKDROPS.length;
+    return idx;
+  }
+
+  function drawGameBackdrop(ctx, W, H, idx, nowTs) {
+    const theme = GAME_BACKDROPS[((idx % GAME_BACKDROPS.length) + GAME_BACKDROPS.length) % GAME_BACKDROPS.length];
+    const t = (nowTs || 0) * 0.001;
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, theme.c0);
+    bg.addColorStop(0.58, theme.c1);
+    bg.addColorStop(1, theme.c2);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    if (theme.fx === 'moon') {
+      // Soft crescent moon
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
+      ctx.beginPath(); ctx.arc(W * 0.78, H * 0.2, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
+      ctx.beginPath(); ctx.arc(W * 0.78, H * 0.2, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = theme.c0;
+      ctx.beginPath(); ctx.arc(W * 0.78 + 5, H * 0.2 - 2, 11.5, 0, Math.PI * 2); ctx.fill();
+    } else if (theme.fx === 'synthwave') {
+      // Glowing synthwave horizon sun + neon grid
+      const sunR = Math.min(W, H) * 0.16;
+      const sunGrad = ctx.createLinearGradient(0, H * 0.42 - sunR, 0, H * 0.42 + sunR);
+      sunGrad.addColorStop(0, 'rgba(253, 224, 71, 0.72)');
+      sunGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.58)');
+      sunGrad.addColorStop(1, 'rgba(236, 72, 153, 0.45)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.48, sunR, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.18)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const y = H * 0.62 + i * (H * 0.065);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+    } else if (theme.fx === 'aurora') {
+      // Animated waving northern lights ribbons
+      for (let b = 0; b < 3; b++) {
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 18) {
+          const y = H * (0.2 + b * 0.11) + Math.sin(x * 0.015 + t * (0.9 + b * 0.3) + b) * 18;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = b === 1 ? 'rgba(52, 211, 153, 0.22)' : 'rgba(56, 189, 248, 0.2)';
+        ctx.lineWidth = 18;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    } else if (theme.fx === 'sunset') {
+      const sg = ctx.createRadialGradient(W * 0.5, H * 0.72, 8, W * 0.5, H * 0.72, W * 0.48);
+      sg.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+      sg.addColorStop(0.5, 'rgba(251, 146, 60, 0.18)');
+      sg.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, 0, W, H);
+    } else if (theme.fx === 'lava') {
+      const lg = ctx.createRadialGradient(W * 0.5, H * 0.95, 10, W * 0.5, H * 0.95, W * 0.6);
+      lg.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
+      lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, W, H);
+    } else if (theme.fx === 'nebula') {
+      const ng = ctx.createRadialGradient(W * 0.32, H * 0.3, 6, W * 0.32, H * 0.3, W * 0.42);
+      ng.addColorStop(0, 'rgba(192, 132, 252, 0.28)');
+      ng.addColorStop(0.55, 'rgba(56, 189, 248, 0.12)');
+      ng.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = ng;
+      ctx.fillRect(0, 0, W, H);
+      // Distant ringed planet
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(W * 0.78, H * 0.24, 22, 6, -0.35, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(129, 140, 248, 0.42)';
+      ctx.beginPath(); ctx.arc(W * 0.78, H * 0.24, 10, 0, Math.PI * 2); ctx.fill();
+    } else if (theme.fx === 'ocean') {
+      // Underwater sunbeams
+      for (let r = 0; r < 3; r++) {
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.06)';
+        ctx.beginPath();
+        const bx = W * (0.2 + r * 0.3) + Math.sin(t * 0.6 + r) * 14;
+        ctx.moveTo(bx, 0); ctx.lineTo(bx + 26, 0); ctx.lineTo(bx + 68, H); ctx.lineTo(bx + 12, H); ctx.closePath(); ctx.fill();
+      }
+    } else if (theme.fx === 'velvet') {
+      const vg = ctx.createRadialGradient(W * 0.5, H * 0.35, 10, W * 0.5, H * 0.35, W * 0.55);
+      vg.addColorStop(0, 'rgba(245, 197, 24, 0.16)');
+      vg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Subtle deterministic ambient particles (embers / snow / petals / bubbles / fireflies / stars)
+    const count = 18;
+    for (let i = 0; i < count; i++) {
+      const seed = (i + 1) * 97.31;
+      let px = ((Math.sin(seed) * 0.5 + 0.5) * W);
+      let py = ((Math.cos(seed * 1.7) * 0.5 + 0.5) * H);
+      if (theme.fx === 'lava' || theme.fx === 'ocean') {
+        py = ((py - t * (16 + (i % 5) * 5)) % H + H) % H;
+        px += Math.sin(t * 1.4 + i) * 6;
+      } else if (theme.fx === 'sakura' || theme.fx === 'aurora') {
+        py = (py + t * (12 + (i % 4) * 4)) % H;
+        px = (px + Math.sin(t * 1.1 + i) * 14 + W) % W;
+      } else if (theme.fx === 'fireflies') {
+        px += Math.sin(t * 0.9 + seed) * 12;
+        py += Math.cos(t * 0.8 + seed) * 10;
+      }
+      const alpha = 0.22 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.4 + seed));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = theme.pCol;
+      if (theme.fx === 'sakura') {
+        ctx.beginPath(); ctx.ellipse(px, py, 3.2, 1.7, t + i, 0, Math.PI * 2); ctx.fill();
+      } else if (theme.fx === 'ocean') {
+        ctx.strokeStyle = theme.pCol; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(px, py, 1.8 + (i % 3), 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(px, py, 1.2 + (i % 3) * 0.65, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   checkBalanceAchievements();
   renderWallet();
   renderGameHistory(1);
@@ -1501,6 +1641,8 @@ const CasinoApp = (() => {
     consumeLuck,
     onLuckEnd,
     setGameActive,
-    isAnyGameActive
+    isAnyGameActive,
+    pickRandomBackdrop,
+    drawGameBackdrop
   };
 })();

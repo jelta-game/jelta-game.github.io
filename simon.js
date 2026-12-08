@@ -1,13 +1,33 @@
 // JELTA — Simon Says with 5 NFT Eggs ("Саймон • 5 NFT") Farm Mini-Game
 // Watch 5 iconic NFT eggs flash in sequence, repeat the order to earn escalating golden eggs!
 (() => {
-  const NFT_PADS = [
+  const FALLBACK_PADS = [
     { id: 'faberge_royal',    glow: '#ef4444' },
     { id: 'sapphire_ornate',  glow: '#38bdf8' },
     { id: 'dragon_sovereign', glow: '#22c55e' },
     { id: 'amethyst_glass',   glow: '#c084fc' },
     { id: 'jelta_crown',      glow: '#f5c518' }
   ];
+  let NFT_PADS = FALLBACK_PADS.slice();
+
+  function pickRandomSimonPads() {
+    const cat = (window.CasinoNFTs && Array.isArray(window.CasinoNFTs.catalog))
+      ? window.CasinoNFTs.catalog.filter(n => n && !n.custom && n.id)
+      : [];
+    if (cat.length < 5) {
+      NFT_PADS = FALLBACK_PADS.slice();
+      return;
+    }
+    const pool = cat.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    NFT_PADS = pool.slice(0, 5).map(def => ({
+      id: def.id,
+      glow: def.borderColor || def.c1 || '#f5c518'
+    }));
+  }
 
   const gridEl = document.getElementById('simonGrid');
   const statusEl = document.getElementById('simonStatus');
@@ -98,6 +118,8 @@
   async function startGame() {
     if (phase === 'showing') return;
     CasinoAudio.chip();
+    pickRandomSimonPads();
+    renderPads();
     round = 1;
     sequence = [
       Math.floor(Math.random() * NFT_PADS.length),
@@ -164,6 +186,7 @@
   startBtn.addEventListener('click', startGame);
 
   window.CasinoSimon = { refresh: updateStats };
+  pickRandomSimonPads();
   renderPads();
   updateStats();
 })();

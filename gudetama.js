@@ -1,7 +1,7 @@
 // JELTA GAMES — Gudetama Head Polish ("Полировка Гудетамы") Farm Mini-Game
 // 4 sequential tools (Brush -> Water Spray -> Soapy Sponge -> Polish Cloth) to shine Gudetama to rainbow perfection (+100 eggs, dulls after 10 min)
 (() => {
-  const REWARD_EGGS = 1500;
+  const REWARD_EGGS = 3000;
   const COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes until rough again
 
   const TOOLS = [

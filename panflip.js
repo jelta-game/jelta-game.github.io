@@ -79,7 +79,124 @@
     sessionFace = Math.floor(Math.random() * 6);
   }
 
+  // 10 Nature / Camping Backdrops for the Portable Gas Stove Omelette Game (ultra-fast 60fps!)
+  const PANFLIP_NATURES = [
+    { name: 'Хвойный лес',     s0: '#041410', s1: '#0b2e24', s2: '#134e3a', hill: '#052018', kind: 'forest',   pCol: '#bef264' },
+    { name: 'Зимний лес',      s0: '#08172e', s1: '#143359', s2: '#29507a', hill: '#dbeafe', kind: 'winter',   pCol: '#ffffff' },
+    { name: 'Тропический пляж',s0: '#0f172a', s1: '#0e7490', s2: '#f59e0b', hill: '#0c4a6e', kind: 'tropics',  pCol: '#fef08a' },
+    { name: 'Альпийские горы', s0: '#0b1830', s1: '#1d4ed8', s2: '#60a5fa', hill: '#1e293b', kind: 'alpine',   pCol: '#e0f2fe' },
+    { name: 'Пустыня Сахара',  s0: '#1c1026', s1: '#7c2d12', s2: '#d97706', hill: '#92400e', kind: 'desert',   pCol: '#fde68a' },
+    { name: 'Сад Сакуры',      s0: '#1f1024', s1: '#581c57', s2: '#be185d', hill: '#3b0745', kind: 'sakura',   pCol: '#fbcfe8' },
+    { name: 'Осенний лес',     s0: '#1a1014', s1: '#7c2d12', s2: '#b45309', hill: '#451a03', kind: 'autumn',   pCol: '#fb923c' },
+    { name: 'Тундра и Аврора', s0: '#020617', s1: '#0c4a6e', s2: '#065f46', hill: '#1e293b', kind: 'aurora',   pCol: '#67e8f9' },
+    { name: 'Вулкан',          s0: '#090507', s1: '#450a0a', s2: '#991b1b', hill: '#18181b', kind: 'volcano',  pCol: '#fb923c' },
+    { name: 'Летний рассвет',  s0: '#1e293b', s1: '#4d7c0f', s2: '#ca8a04', hill: '#14532d', kind: 'meadow',   pCol: '#fef9c3' }
+  ];
+  let bgThemeIdx = Math.floor(Math.random() * PANFLIP_NATURES.length);
+
+  function pickNextNature(prev) {
+    let idx = Math.floor(Math.random() * PANFLIP_NATURES.length);
+    if (idx === prev) idx = (idx + 1 + Math.floor(Math.random() * (PANFLIP_NATURES.length - 1))) % PANFLIP_NATURES.length;
+    return idx;
+  }
+
+  function drawNatureBackdrop(nowTs) {
+    const nat = PANFLIP_NATURES[bgThemeIdx] || PANFLIP_NATURES[0];
+    const t = (nowTs || 0) * 0.001;
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, nat.s0);
+    bg.addColorStop(0.58, nat.s1);
+    bg.addColorStop(1, nat.s2);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    if (nat.kind === 'aurora') {
+      for (let b = 0; b < 2; b++) {
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 24) {
+          const y = 62 + b * 34 + Math.sin(x * 0.02 + t + b) * 14;
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = b === 0 ? 'rgba(52,211,153,0.24)' : 'rgba(56,189,248,0.2)';
+        ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.stroke();
+      }
+    } else if (nat.kind === 'tropics' || nat.kind === 'meadow' || nat.kind === 'desert') {
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.42)';
+      ctx.beginPath(); ctx.arc(W * 0.78, 72, 22, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Background hills / mountains / dunes
+    ctx.fillStyle = nat.hill;
+    if (nat.kind === 'alpine' || nat.kind === 'volcano') {
+      ctx.beginPath();
+      ctx.moveTo(0, 310); ctx.lineTo(72, 165); ctx.lineTo(155, 255); ctx.lineTo(245, 145); ctx.lineTo(360, 275); ctx.lineTo(360, H); ctx.lineTo(0, H);
+      ctx.closePath(); ctx.fill();
+      if (nat.kind === 'alpine') {
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath(); ctx.moveTo(72, 165); ctx.lineTo(54, 202); ctx.lineTo(90, 198); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(245, 145); ctx.lineTo(222, 188); ctx.lineTo(268, 184); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(239,68,68,0.55)';
+        ctx.beginPath(); ctx.arc(245, 148, 16, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(0, 278);
+      ctx.quadraticCurveTo(95, 236, 185, 268);
+      ctx.quadraticCurveTo(280, 294, W, 256);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    }
+
+    // Pine trees / palm trees silhouettes
+    if (nat.kind === 'forest' || nat.kind === 'winter' || nat.kind === 'autumn') {
+      const treeCol = nat.kind === 'winter' ? '#1e3a5f' : (nat.kind === 'autumn' ? '#9a3412' : '#022c22');
+      const trees = [22, 58, 295, 334];
+      trees.forEach((tx, idx) => {
+        const ty = 266 + (idx % 2) * 10;
+        ctx.fillStyle = treeCol;
+        ctx.beginPath(); ctx.moveTo(tx, ty - 68); ctx.lineTo(tx + 22, ty); ctx.lineTo(tx - 22, ty); ctx.closePath(); ctx.fill();
+        if (nat.kind === 'winter') {
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.beginPath(); ctx.moveTo(tx, ty - 68); ctx.lineTo(tx + 10, ty - 38); ctx.lineTo(tx - 10, ty - 38); ctx.closePath(); ctx.fill();
+        }
+      });
+    } else if (nat.kind === 'tropics') {
+      // Palm tree silhouettes left & right
+      ctx.strokeStyle = '#1e1b18'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(24, 300); ctx.quadraticCurveTo(38, 230, 56, 182); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(336, 300); ctx.quadraticCurveTo(320, 235, 304, 190); ctx.stroke();
+      ctx.fillStyle = '#064e3b';
+      [[56,182],[304,190]].forEach(([px, py]) => {
+        for (let a = 0; a < 5; a++) {
+          const ang = -2.6 + a * 0.9;
+          ctx.beginPath(); ctx.ellipse(px + Math.cos(ang)*18, py + Math.sin(ang)*10, 18, 5, ang, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+    }
+
+    // Lightweight drifting nature particles (snow / fireflies / petals / sparks)
+    ctx.fillStyle = nat.pCol;
+    for (let i = 0; i < 12; i++) {
+      const seed = (i + 1) * 73.1;
+      let px = ((Math.sin(seed) * 0.5 + 0.5) * W);
+      let py = ((Math.cos(seed * 1.4) * 0.5 + 0.5) * 260);
+      if (nat.kind === 'winter' || nat.kind === 'sakura' || nat.kind === 'autumn') {
+        py = (py + t * (16 + (i % 4) * 5)) % 280;
+        px = (px + Math.sin(t + i) * 10 + W) % W;
+      } else if (nat.kind === 'volcano') {
+        py = ((py - t * (18 + (i % 4) * 5)) % 280 + 280) % 280;
+      }
+      ctx.globalAlpha = 0.25 + 0.4 * (0.5 + 0.5 * Math.sin(t * 2 + seed));
+      ctx.fillRect(px, py, 2.5, 2.5);
+    }
+    ctx.restore();
+  }
+
   function resetRun() {
+    if (phase === 'dead') {
+      bgThemeIdx = pickNextNature(bgThemeIdx);
+    }
     streak = 0;
     runEarned = 0;
     flipAnim = 0;
@@ -330,13 +447,8 @@
   }
 
   function draw(nowTs) {
-    // Cozy warm kitchen backdrop
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#181210');
-    bg.addColorStop(0.65, '#261a14');
-    bg.addColorStop(1, '#120e0c');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // 10 nature / camping backdrops (random every run!)
+    drawNatureBackdrop(nowTs);
 
     // Subtle blue-orange gas burner glow under pan
     const glow = ctx.createRadialGradient(158, 250, 8, 158, 250, 92);

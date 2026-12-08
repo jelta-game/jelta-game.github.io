@@ -77,7 +77,113 @@
     };
   }
 
+  // 10 Distinct City Skyline Backdrops for Omelette Tower (ultra-fast 60fps!)
+  const TOWER_CITIES = [
+    { name: 'Нью-Йорк',  sky0: '#070b1a', sky1: '#152042', sky2: '#27233a', bldg: '#0d1326', win: '#fde047', accent: '#f59e0b', landmark: 'empire' },
+    { name: 'Токио',     sky0: '#0d0421', sky1: '#2e1065', sky2: '#581c87', bldg: '#14092b', win: '#22d3ee', accent: '#ec4899', landmark: 'tokyo' },
+    { name: 'Дубай',     sky0: '#1e1b4b', sky1: '#9a3412', sky2: '#d97706', bldg: '#261419', win: '#fef08a', accent: '#fb923c', landmark: 'burj' },
+    { name: 'Лондон',    sky0: '#0f172a', sky1: '#1e293b', sky2: '#334155', bldg: '#0b1120', win: '#fcd34d', accent: '#94a3b8', landmark: 'bigben' },
+    { name: 'Сеул',      sky0: '#1f102b', sky1: '#6b21a8', sky2: '#be185d', bldg: '#1c0d24', win: '#fbcfe8', accent: '#f472b6', landmark: 'seoul' },
+    { name: 'Майами',    sky0: '#120524', sky1: '#4c1d95', sky2: '#db2777', bldg: '#180c2e', win: '#67e8f9', accent: '#f472b6', landmark: 'miami' },
+    { name: 'Москва',    sky0: '#061224', sky1: '#0f294a', sky2: '#1e3a5f', bldg: '#081529', win: '#fef9c3', accent: '#bae6fd', landmark: 'moscow' },
+    { name: 'Шанхай',    sky0: '#041421', sky1: '#0c4a6e', sky2: '#155e75', bldg: '#061c2c', win: '#38bdf8', accent: '#f43f5e', landmark: 'shanghai' },
+    { name: 'Париж',     sky0: '#1c1226', sky1: '#4a2545', sky2: '#92400e', bldg: '#1c121a', win: '#fde68a', accent: '#fbbf24', landmark: 'eiffel' },
+    { name: 'Готэм',     sky0: '#050508', sky1: '#18181b', sky2: '#271216', bldg: '#09090b', win: '#ef4444', accent: '#dc2626', landmark: 'gotham' }
+  ];
+  const CITY_BLDGS = [
+    { x: 0,   w: 44, h: 150 }, { x: 40,  w: 38, h: 195 }, { x: 74,  w: 48, h: 135 },
+    { x: 118, w: 42, h: 215 }, { x: 156, w: 50, h: 165 }, { x: 202, w: 40, h: 205 },
+    { x: 238, w: 46, h: 145 }, { x: 280, w: 42, h: 188 }, { x: 318, w: 46, h: 155 }
+  ];
+  let bgThemeIdx = Math.floor(Math.random() * TOWER_CITIES.length);
+
+  function pickNextCity(prev) {
+    let idx = Math.floor(Math.random() * TOWER_CITIES.length);
+    if (idx === prev) idx = (idx + 1 + Math.floor(Math.random() * (TOWER_CITIES.length - 1))) % TOWER_CITIES.length;
+    return idx;
+  }
+
+  function drawCityBackdrop(nowTs) {
+    const city = TOWER_CITIES[bgThemeIdx] || TOWER_CITIES[0];
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, city.sky0);
+    bg.addColorStop(0.6, city.sky1);
+    bg.addColorStop(1, city.sky2);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle stars / snow in upper sky
+    ctx.fillStyle = city.landmark === 'moscow' ? 'rgba(224,242,254,0.55)' : 'rgba(255,255,255,0.35)';
+    for (let i = 0; i < 16; i++) {
+      const sx = (i * 53 + 17) % W;
+      const sy = city.landmark === 'moscow'
+        ? (((i * 41) + nowTs * 0.03) % (H * 0.72))
+        : ((i * 29 + 12) % (H * 0.45));
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+
+    // Parallax city skyline at bottom
+    const parY = Math.min(80, Math.max(0, (-camY) * 0.14));
+    ctx.save();
+    ctx.translate(0, parY);
+
+    // Iconic landmark silhouette behind buildings
+    ctx.fillStyle = city.bldg;
+    if (city.landmark === 'empire' || city.landmark === 'burj') {
+      const cx = W * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, H - 300); ctx.lineTo(cx + 10, H - 235); ctx.lineTo(cx + 22, H - 150);
+      ctx.lineTo(cx + 28, H); ctx.lineTo(cx - 28, H); ctx.lineTo(cx - 22, H - 150);
+      ctx.lineTo(cx - 10, H - 235); ctx.closePath(); ctx.fill();
+    } else if (city.landmark === 'eiffel') {
+      const cx = W * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, H - 275); ctx.lineTo(cx + 7, H - 170); ctx.lineTo(cx + 30, H);
+      ctx.lineTo(cx + 12, H); ctx.lineTo(cx, H - 85); ctx.lineTo(cx - 12, H);
+      ctx.lineTo(cx - 30, H); ctx.lineTo(cx - 7, H - 170); ctx.closePath(); ctx.fill();
+    } else if (city.landmark === 'tokyo' || city.landmark === 'seoul' || city.landmark === 'shanghai') {
+      const cx = W * 0.5;
+      ctx.fillRect(cx - 3, H - 295, 6, 150);
+      ctx.fillStyle = city.accent;
+      ctx.beginPath(); ctx.arc(cx, H - 225, 11, 0, Math.PI * 2); ctx.fill();
+      if (city.landmark === 'shanghai') {
+        ctx.beginPath(); ctx.arc(cx, H - 180, 15, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = city.bldg;
+    } else if (city.landmark === 'gotham') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(239,68,68,0.09)';
+      ctx.beginPath(); ctx.moveTo(W * 0.2, H - 120); ctx.lineTo(W * 0.65, 20); ctx.lineTo(W * 0.85, 40); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // Skyscraper silhouettes + glowing windows
+    CITY_BLDGS.forEach((b, bi) => {
+      const bh = b.h + ((bi + bgThemeIdx) % 3) * 18;
+      const by = H - bh;
+      ctx.fillStyle = city.bldg;
+      ctx.fillRect(b.x, by, b.w, bh);
+      ctx.fillStyle = city.accent;
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(b.x, by, b.w, 2);
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = city.win;
+      for (let wy = by + 10; wy < H - 24; wy += 14) {
+        for (let wx = b.x + 6; wx < b.x + b.w - 8; wx += 10) {
+          if (((wx * 7 + wy * 3 + bi + bgThemeIdx) % 5) !== 0) {
+            ctx.fillRect(wx, wy, 4, 6);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+    });
+    ctx.restore();
+  }
+
   function resetRun() {
+    if (phase === 'dead') {
+      bgThemeIdx = pickNextCity(bgThemeIdx);
+    }
     floors = 0;
     runEarned = 0;
     fallingPieces = [];
@@ -381,14 +487,9 @@
     }
   }
 
-  function draw() {
-    // Warm twilight-kitchen gradient background
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#12101a');
-    bg.addColorStop(0.65, '#1d1714');
-    bg.addColorStop(1, '#291e16');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+  function draw(nowTs) {
+    // 10 distinct city skyscraper backdrops (random every run!)
+    drawCityBackdrop(nowTs || performance.now());
 
     // Subtle height grid lines
     ctx.save();
@@ -531,7 +632,7 @@
       const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;
       update(dt);
-      draw();
+      draw(ts);
     } else {
       lastTs = 0;
     }

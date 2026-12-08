@@ -4,14 +4,31 @@
   const SIZE = 7;
   const SHUFFLE_COOLDOWN_MS = 60 * 1000; // 1 minute cooldown on manual shuffle
 
-  // 5 visually distinct iconic JELTA NFT Eggs
-  const NFT_IDS = [
-    'faberge_royal',    // Красный (Императорский Фаберже)
-    'sapphire_ornate',  // Синий (Сапфировый узор)
-    'dragon_sovereign', // Зелёный (Яйцо Дракона)
-    'amethyst_glass',   // Фиолетовый (Аметистовый витраж)
-    'jelta_omniverse'   // Белый (just an egg)
+  // 5 random JELTA NFT Eggs (re-rolled on every new board / shuffle!)
+  const FALLBACK_NFT_IDS = [
+    'faberge_royal',
+    'sapphire_ornate',
+    'dragon_sovereign',
+    'amethyst_glass',
+    'jelta_omniverse'
   ];
+  let NFT_IDS = FALLBACK_NFT_IDS.slice();
+
+  function pickRandomMatch3Eggs() {
+    const cat = (window.CasinoNFTs && Array.isArray(window.CasinoNFTs.catalog))
+      ? window.CasinoNFTs.catalog.filter(n => n && !n.custom && n.id)
+      : [];
+    if (cat.length < 5) {
+      NFT_IDS = FALLBACK_NFT_IDS.slice();
+      return;
+    }
+    const pool = cat.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    NFT_IDS = pool.slice(0, 5).map(d => d.id);
+  }
 
   const boardEl = document.getElementById('match3Board');
   const floatsEl = document.getElementById('match3Floats');
@@ -376,15 +393,17 @@
       nextShuffleAt = Date.now() + SHUFFLE_COOLDOWN_MS;
       updateShuffleBtnUI();
       selected = null;
+      pickRandomMatch3Eggs();
       grid = generateBoard();
       renderBoard();
-      statusEl.textContent = 'Поле перемешано! Следующее перемешивание через 1 минуту';
+      statusEl.textContent = 'Поле перемешано с новыми NFT-яйцами! Следующее перемешивание через 1 минуту';
       statusEl.className = 'match3-status';
     });
   }
 
   window.CasinoMatch3 = { refresh: updateTotalUI };
 
+  pickRandomMatch3Eggs();
   grid = generateBoard();
   renderBoard();
   updateTotalUI();
