@@ -1,8 +1,8 @@
 // JELTA — Gudetama Omelette Tower ("Башня Гудетамы") Farm Mini-Game
-// Progressive reward: 1st floor = +25 🥚, every next floor +5 🥚 more (25, 30, 35, 40...).
+// Progressive reward: 1st floor = +50 🥚, every next floor +5 🥚 more (50, 55, 60, 65...).
 // Every floor is an omelette shade (white, cream, yellow, beige, toasted brown) with a different Gudetama face!
 (() => {
-  const BASE_REWARD = 25;
+  const BASE_REWARD = 50;
   const REWARD_STEP = 5;
 
   const canvas = document.getElementById('towerCanvas');
@@ -104,7 +104,7 @@
     CasinoAudio.chip();
     if (statusEl) {
       statusEl.className = 'match3-status';
-      statusEl.textContent = 'Ставьте омлеты ровно! 1-й этаж +25 🥚, каждый следующий +5 🥚 больше';
+      statusEl.textContent = 'Ставьте омлеты ровно! 1-й этаж +50 🥚, каждый следующий +5 🥚 больше';
     }
   }
 

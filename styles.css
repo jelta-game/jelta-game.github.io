@@ -5048,6 +5048,278 @@ body.modal-open {
 .craft-drop-tile.is-crafted-ultra::after {
   opacity: 0.35;
 }
+
+/* ==================== RULES BOOK FOOTER BUTTON & MODAL ==================== */
+.rg-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rg-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rules-book-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 197, 24, 0.45);
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.16), rgba(180, 83, 9, 0.22));
+  color: #fde68a;
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.rules-book-footer-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(253, 224, 71, 0.8);
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.28), rgba(180, 83, 9, 0.32));
+  box-shadow: 0 6px 20px rgba(245, 197, 24, 0.24);
+}
+.rules-book-footer-btn:active {
+  transform: translateY(0);
+}
+
+.rules-book-modal {
+  max-width: 680px !important;
+  width: 94vw;
+  background: linear-gradient(165deg, #1b1510 0%, #110d0a 100%) !important;
+  border: 1.5px solid rgba(245, 197, 24, 0.42) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 36px rgba(245, 197, 24, 0.12) !important;
+  padding: 18px 20px 16px !important;
+}
+.rules-book-header {
+  border-bottom: 1px solid rgba(245, 197, 24, 0.18);
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.rules-book-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.rules-book-emblem {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  background: linear-gradient(145deg, rgba(245, 197, 24, 0.26), rgba(146, 64, 14, 0.35));
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  box-shadow: 0 4px 12px rgba(245, 197, 24, 0.18);
+}
+.rules-book-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.rules-book-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.rules-chap-pill {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.rules-chap-pill:hover {
+  border-color: rgba(245, 197, 24, 0.4);
+  color: #fef3c7;
+}
+.rules-chap-pill.active {
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.26), rgba(180, 83, 9, 0.28));
+  border-color: rgba(253, 224, 71, 0.65);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(245, 197, 24, 0.2);
+}
+
+.rules-book-stage {
+  position: relative;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #241c15 0%, #1a140f 100%);
+  border: 1px solid rgba(245, 197, 24, 0.24);
+  box-shadow: inset 14px 0 24px -12px rgba(0, 0, 0, 0.75), inset -4px 0 14px rgba(0, 0, 0, 0.4), 0 10px 26px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  min-height: 350px;
+  max-height: 58vh;
+  display: flex;
+}
+.rules-book-spine {
+  width: 14px;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #0c0907 0%, #3b2816 45%, #5c3d1e 65%, #18110b 100%);
+  border-right: 1px solid rgba(245, 197, 24, 0.22);
+}
+.rules-book-page {
+  flex: 1;
+  padding: 18px 20px 18px 18px;
+  overflow-y: auto;
+  animation: rulesPageTurn 0.24s ease;
+}
+@keyframes rulesPageTurn {
+  from { opacity: 0; transform: translateX(10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.rules-page-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #fbbf24;
+  margin-bottom: 4px;
+}
+.rules-page-heading {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fef3c7;
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(245, 197, 24, 0.24);
+}
+.rules-clause-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.rules-clause {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3px solid rgba(245, 197, 24, 0.65);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.rules-clause-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.rules-clause-num {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgba(245, 197, 24, 0.16);
+  border: 1px solid rgba(245, 197, 24, 0.35);
+  color: #fde047;
+  font-weight: 800;
+  font-size: 0.76rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  flex-shrink: 0;
+}
+.rules-clause-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #fffbeb;
+}
+.rules-clause-text {
+  font-size: 0.83rem;
+  line-height: 1.48;
+  color: #d6cfc7;
+  margin: 0;
+}
+.rules-punish {
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(239, 68, 68, 0.11);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  color: #fca5a5;
+  font-size: 0.77rem;
+  line-height: 1.38;
+}
+.rules-punish.bonus {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(74, 222, 128, 0.32);
+  color: #86efac;
+}
+.rules-book-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(245, 197, 24, 0.16);
+}
+.rules-page-indicator {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+.rules-nav-btn {
+  min-width: 108px;
+}
+.rules-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==================== MULTI-NFT CRAFT MODE TABS & NEW CRAFT CARD THEMES ==================== */
+.craft-mode-tabs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.craft-mode-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.craft-mode-pill:hover {
+  border-color: rgba(245, 197, 24, 0.5);
+  color: #fef3c7;
+}
+.craft-mode-pill.active {
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.28), rgba(234, 88, 12, 0.3));
+  border-color: #fde047;
+  color: #fefce8;
+  box-shadow: 0 0 18px rgba(245, 197, 24, 0.28);
+}
+.craft-theme-craft_gem_blackhole,
+.craft-theme-craft_gude_darklord {
+  background: radial-gradient(circle at 50% 34%, #18181b 0%, #050507 62%, #000000 100%) !important;
+}
+.craft-theme-craft_gude_angel {
+  background: radial-gradient(circle at 50% 24%, #ffffff 0%, #f8fafc 58%, #e2e8f0 100%) !important;
+}
+.craft-theme-craft_gude_angel .nft-name,
+.craft-theme-craft_gude_angel .nft-price,
+.craft-theme-craft_gude_angel .craft-drop-name {
+  color: #1e293b !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.craft-theme-craft_gude_angel .nft-rarity-tag,
+.craft-theme-craft_gude_angel .nft-serial-tag,
+.craft-theme-craft_gude_angel .craft-drop-pct {
+  color: #854d0e !important;
+  background: rgba(254, 249, 195, 0.92) !important;
+  border-color: rgba(202, 138, 4, 0.45) !important;
+}
 .craft-drop-tile .craft-card-glare {
   opacity: 0.06;
 }

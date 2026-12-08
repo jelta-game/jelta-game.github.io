@@ -23,7 +23,7 @@
   const sleep = ms => new Promise(res => setTimeout(res, ms));
 
   function isLimitedNft(def) {
-    return Boolean(def && (def.maxSupply || def.rarity === 'limited' || def.custom));
+    return Boolean(def && (def.maxSupply || def.rarity === 'limited' || def.custom || def.crafted));
   }
 
   function getEligibleOwnedNfts() {

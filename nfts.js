@@ -314,33 +314,95 @@
     // 5 Exclusive Crafted New Year Mandarin NFTs (Obtainable ONLY via Craft Altar!)
     {
       id: 'craft_vampire', name: 'Вампирский Рубин', rarity: 'mythic', rarityLabel: '🦇 Крафт • 4%',
-      price: 500000, crafted: true, dropPct: 4,
+      price: 500000, crafted: true, craftBase: 'ny_blizzard', dropPct: 4,
       c1: '#ef4444', c2: '#09090b', pat: 'craft_vampire', patCol: '#fca5a5',
       cardBg: '#09090b', cardBg2: '#000000', borderColor: '#ef4444', craftGlow: 'rgba(239, 68, 68, 0.82)'
     },
     {
       id: 'craft_angel', name: 'Ангел-Хранитель', rarity: 'legendary', rarityLabel: '👼 Крафт • 10%',
-      price: 250000, crafted: true, dropPct: 10,
+      price: 250000, crafted: true, craftBase: 'ny_blizzard', dropPct: 10,
       c1: '#fde047', c2: '#e2e8f0', pat: 'craft_angel', patCol: '#eab308',
       cardBg: '#ffffff', cardBg2: '#e2e8f0', borderColor: '#fde047', craftGlow: 'rgba(253, 224, 71, 0.72)'
     },
     {
       id: 'craft_cat', name: 'Котик-Мандарин', rarity: 'epic', rarityLabel: '🐱 Крафт • 18%',
-      price: 140000, crafted: true, dropPct: 18,
+      price: 140000, crafted: true, craftBase: 'ny_blizzard', dropPct: 18,
       c1: '#fb923c', c2: '#9a3412', pat: 'craft_cat', patCol: '#fde047',
       cardBg: '#ea580c', cardBg2: '#7c2d12', borderColor: '#fed7aa', craftGlow: 'rgba(251, 146, 60, 0.8)'
     },
     {
       id: 'craft_synthwave', name: 'Синтвейв-Закат', rarity: 'rare', rarityLabel: '🌆 Крафт • 28%',
-      price: 95000, crafted: true, dropPct: 28,
+      price: 95000, crafted: true, craftBase: 'ny_blizzard', dropPct: 28,
       c1: '#ec4899', c2: '#1e1b4b', pat: 'craft_synthwave', patCol: '#22d3ee',
       cardBg: '#581c87', cardBg2: '#1e1b4b', borderColor: '#ec4899', craftGlow: 'rgba(236, 72, 153, 0.78)'
     },
     {
       id: 'craft_champagne', name: 'Шампанское «Брют»', rarity: 'limited', rarityLabel: '🥂 Крафт • 40%',
-      price: 70000, crafted: true, dropPct: 40,
+      price: 70000, crafted: true, craftBase: 'ny_blizzard', dropPct: 40,
       c1: '#fde047', c2: '#854d0e', pat: 'craft_champagne', patCol: '#fefce8',
       cardBg: '#ca8a04', cardBg2: '#713f12', borderColor: '#fef08a', craftGlow: 'rgba(253, 224, 71, 0.78)'
+    },
+    // 5 Exclusive Crafted Frozen Gem NFTs (Obtainable ONLY via Frozen Gem Craft Altar!)
+    {
+      id: 'craft_gem_blackhole', name: 'Чёрная Дыра во Льду', rarity: 'mythic', rarityLabel: '🕳️ Крафт • 4%',
+      price: 1100000, crafted: true, craftBase: 'ny_frozen_gem', dropPct: 4,
+      c1: '#fb923c', c2: '#09090b', pat: 'craft_gem_blackhole', patCol: '#fde047',
+      cardBg: '#09090b', cardBg2: '#000000', borderColor: '#f97316', craftGlow: 'rgba(249, 115, 22, 0.85)'
+    },
+    {
+      id: 'craft_gem_eye', name: 'Всевидящее Око', rarity: 'legendary', rarityLabel: '👁️ Крафт • 10%',
+      price: 550000, crafted: true, craftBase: 'ny_frozen_gem', dropPct: 10,
+      c1: '#34d399', c2: '#022c22', pat: 'craft_gem_eye', patCol: '#fde047',
+      cardBg: '#064e3b', cardBg2: '#022c22', borderColor: '#34d399', craftGlow: 'rgba(52, 211, 153, 0.82)'
+    },
+    {
+      id: 'craft_gem_banana', name: 'Банан в Льдине', rarity: 'epic', rarityLabel: '🍌 Крафт • 18%',
+      price: 300000, crafted: true, craftBase: 'ny_frozen_gem', dropPct: 18,
+      c1: '#fde047', c2: '#0284c7', pat: 'craft_gem_banana', patCol: '#fef9c3',
+      cardBg: '#0e7490', cardBg2: '#082f49', borderColor: '#fde047', craftGlow: 'rgba(253, 224, 71, 0.8)'
+    },
+    {
+      id: 'craft_gem_d20', name: 'Кристальный D20', rarity: 'rare', rarityLabel: '🎲 Крафт • 28%',
+      price: 200000, crafted: true, craftBase: 'ny_frozen_gem', dropPct: 28,
+      c1: '#c084fc', c2: '#3b0764', pat: 'craft_gem_d20', patCol: '#fde047',
+      cardBg: '#4c1d95', cardBg2: '#1e1b4b', borderColor: '#c084fc', craftGlow: 'rgba(192, 132, 252, 0.8)'
+    },
+    {
+      id: 'craft_gem_rose', name: 'Замёрзшая Роза', rarity: 'limited', rarityLabel: '🌹 Крафт • 40%',
+      price: 140000, crafted: true, craftBase: 'ny_frozen_gem', dropPct: 40,
+      c1: '#fda4af', c2: '#1e3a8a', pat: 'craft_gem_rose', patCol: '#ffe4e6',
+      cardBg: '#1e3a8a', cardBg2: '#0f172a', borderColor: '#fda4af', craftGlow: 'rgba(251, 113, 133, 0.75)'
+    },
+    // 5 Exclusive Crafted New Year Gudetama NFTs (Obtainable ONLY via Gudetama Craft Altar!)
+    {
+      id: 'craft_gude_darklord', name: 'Тёмный Лорд Гудетама', rarity: 'mythic', rarityLabel: '🖤 Крафт • 4%',
+      price: 10000000, crafted: true, craftBase: 'ny_gudetama', dropPct: 4,
+      c1: '#ef4444', c2: '#09090b', pat: 'craft_gude_darklord', patCol: '#fca5a5',
+      cardBg: '#09090b', cardBg2: '#000000', borderColor: '#ef4444', craftGlow: 'rgba(239, 68, 68, 0.88)'
+    },
+    {
+      id: 'craft_gude_angel', name: 'Ангел-Гудетама', rarity: 'legendary', rarityLabel: '👼 Крафт • 10%',
+      price: 5000000, crafted: true, craftBase: 'ny_gudetama', dropPct: 10,
+      c1: '#fde047', c2: '#e2e8f0', pat: 'craft_gude_angel', patCol: '#f59e0b',
+      cardBg: '#ffffff', cardBg2: '#e2e8f0', borderColor: '#fde047', craftGlow: 'rgba(253, 224, 71, 0.8)'
+    },
+    {
+      id: 'craft_gude_cyber', name: 'Кибер-Гудетама 2077', rarity: 'epic', rarityLabel: '🤖 Крафт • 18%',
+      price: 3000000, crafted: true, craftBase: 'ny_gudetama', dropPct: 18,
+      c1: '#22d3ee', c2: '#1e1b4b', pat: 'craft_gude_cyber', patCol: '#ec4899',
+      cardBg: '#312e81', cardBg2: '#09090b', borderColor: '#ec4899', craftGlow: 'rgba(236, 72, 153, 0.82)'
+    },
+    {
+      id: 'craft_gude_snowboard', name: 'Гудетама-Сноубордист', rarity: 'rare', rarityLabel: '🎿 Крафт • 28%',
+      price: 2000000, crafted: true, craftBase: 'ny_gudetama', dropPct: 28,
+      c1: '#38bdf8', c2: '#1e3a8a', pat: 'craft_gude_snowboard', patCol: '#bae6fd',
+      cardBg: '#1d4ed8', cardBg2: '#0f172a', borderColor: '#38bdf8', craftGlow: 'rgba(56, 189, 248, 0.78)'
+    },
+    {
+      id: 'craft_gude_cocoa', name: 'Гудетама в Какао', rarity: 'limited', rarityLabel: '☕ Крафт • 40%',
+      price: 1400000, crafted: true, craftBase: 'ny_gudetama', dropPct: 40,
+      c1: '#fed7aa', c2: '#451a03', pat: 'craft_gude_cocoa', patCol: '#fef3c7',
+      cardBg: '#78350f', cardBg2: '#451a03', borderColor: '#fed7aa', craftGlow: 'rgba(251, 146, 60, 0.78)'
     },
     // Existing 12 (exact same IDs, rarities & prices — upgraded skins!)
     { id: 'bronze_stripe',    name: 'Бронзовая полоска',     rarity: 'common',    price: 550,      c1: '#e0a96d', c2: '#5c3415', pat: 'stripe',      patCol: '#fef3c7' },
@@ -798,6 +860,425 @@
           <path d="M25 26 C25 22 31 21 35 23 C38 20.5 43 20.5 46 23 C50 21 55 22 55 26 C55 29 50 29.5 46 28.5 C42 30 38 30 34 28.5 C30 29.5 25 29 25 26 Z"
                 fill="#ffffff" stroke="#e2e8f0" stroke-width="1.1"/>
           <circle cx="20" cy="20" r="7" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.2"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gem_rose') {
+      // 40% Frozen Gem Craft — Multi-layered Crimson Rose with Sculpted Petals, Thorns, Veined Leaves & Frost Dew inside Crystal Ice Egg
+      return `
+        <svg viewBox="0 0 64 78" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${uid}_ice" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f0f9ff"/><stop offset="45%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#1e3a8a"/>
+            </linearGradient>
+            <radialGradient id="${uid}_petal" cx="38%" cy="30%" r="72%">
+              <stop offset="0%" stop-color="#fda4af"/><stop offset="40%" stop-color="#e11d48"/><stop offset="100%" stop-color="#881337"/>
+            </radialGradient>
+            <clipPath id="${uid}_c"><path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"/></clipPath>
+          </defs>
+          <path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"
+                fill="url(#${uid}_ice)" stroke="#e0f2fe" stroke-width="2.4"/>
+          <g clip-path="url(#${uid}_c)">
+            <polygon points="32,11 53,31 46,68 18,68 11,31" fill="rgba(255,255,255,0.16)"/>
+            <!-- Curved emerald stem with thorns & detailed veined leaves -->
+            <path d="M32 43 Q34 54 31 66" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M33 50 L36 48.5 M31.5 57 L28.5 55.5" stroke="#166534" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M32 54 C24 49 18 52 19 57 C23 60 29 58 32 55 Z" fill="#22c55e" stroke="#14532d" stroke-width="0.9"/>
+            <path d="M21 56 Q26 54.5 31 55" fill="none" stroke="#bbf7d0" stroke-width="0.7"/>
+            <path d="M33 51 C41 46 47 49 46 54 C42 57 36 55 33 52 Z" fill="#16a34a" stroke="#14532d" stroke-width="0.9"/>
+            <path d="M44 53 Q39 51.5 34 52" fill="none" stroke="#bbf7d0" stroke-width="0.7"/>
+            <!-- Calyx sepals -->
+            <path d="M26 44 L32 48 L38 44 L34 42 L32 45 L30 42 Z" fill="#15803d"/>
+            <!-- Outer sculpted rose petals -->
+            <path d="M32 24 C24 23 19 30 22 37 C20 42 26 46 32 45 C38 46 44 42 42 37 C45 30 40 23 32 24 Z" fill="#9f1239" stroke="#fecdd3" stroke-width="0.9"/>
+            <path d="M23 33 C20 27 28 24 32 28 C36 24 44 27 41 33 C44 39 38 45 32 43 C26 45 20 39 23 33 Z" fill="url(#${uid}_petal)" stroke="#fda4af" stroke-width="0.8"/>
+            <!-- Mid layered petals -->
+            <path d="M25.5 34 C26 28.5 38 28.5 38.5 34 C38 40 26 40 25.5 34 Z" fill="#f43f5e" stroke="#ffe4e6" stroke-width="0.8"/>
+            <!-- Spiral rosebud heart -->
+            <path d="M28.5 34 C29 30.5 35 30.5 35.5 34 C35 37.5 30 38 29.5 35 C29.5 33 33 32.5 33.5 34.5" fill="none" stroke="#fff1f2" stroke-width="1.35" stroke-linecap="round"/>
+            <!-- Fallen frozen petal & frost dew drops -->
+            <path d="M20 63 Q24 61 26 65 Q22 67 20 63 Z" fill="#e11d48" opacity="0.85"/>
+            <circle cx="26" cy="31" r="1.2" fill="#ffffff" opacity="0.9"/><circle cx="38" cy="36" r="1" fill="#e0f2fe" opacity="0.9"/>
+            <!-- Ice facet cracks -->
+            <path d="M14 20 L22 26 L17 34 M50 22 L43 28 L48 36" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.65"/>
+          </g>
+          <ellipse cx="21" cy="24" rx="4.5" ry="10" fill="#ffffff" opacity="0.65" transform="rotate(-18 21 24)"/>
+          <path d="M44 20 L45.3 23.2 L48.5 24.5 L45.3 25.8 L44 29 L42.7 25.8 L39.5 24.5 L42.7 23.2 Z" fill="#ffffff"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gem_d20') {
+      // 28% Frozen Gem Craft — Faceted Neon-Violet Icosahedron D20 with Golden Edges & Glowing "20" inside Crystal Ice Egg
+      return `
+        <svg viewBox="0 0 64 78" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${uid}_ice" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f5d0fe"/><stop offset="46%" stop-color="#a855f7"/><stop offset="100%" stop-color="#2e1065"/>
+            </linearGradient>
+            <linearGradient id="${uid}_d20" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#c084fc"/><stop offset="50%" stop-color="#6d28d9"/><stop offset="100%" stop-color="#1e1b4b"/>
+            </linearGradient>
+            <clipPath id="${uid}_c"><path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"/></clipPath>
+          </defs>
+          <path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"
+                fill="url(#${uid}_ice)" stroke="#e9d5ff" stroke-width="2.4"/>
+          <g clip-path="url(#${uid}_c)">
+            <polygon points="32,11 53,31 46,68 18,68 11,31" fill="rgba(255,255,255,0.14)"/>
+            <!-- 3D Faceted Icosahedron D20 -->
+            <polygon points="32,22 48,32 48,52 32,62 16,52 16,32" fill="url(#${uid}_d20)" stroke="#fde047" stroke-width="1.9" stroke-linejoin="round"/>
+            <!-- Side shaded facets -->
+            <polygon points="32,22 48,32 42,49" fill="rgba(255,255,255,0.18)"/>
+            <polygon points="32,22 16,32 22,49" fill="rgba(255,255,255,0.28)"/>
+            <polygon points="16,52 22,49 32,62" fill="rgba(0,0,0,0.28)"/>
+            <polygon points="48,52 42,49 32,62" fill="rgba(0,0,0,0.34)"/>
+            <!-- Inner golden wireframe edges -->
+            <polygon points="32,26 43,49 21,49" fill="#7c3aed" stroke="#fde047" stroke-width="1.4" stroke-linejoin="round"/>
+            <line x1="32" y1="22" x2="32" y2="26" stroke="#fde047" stroke-width="1.2"/>
+            <line x1="16" y1="32" x2="32" y2="26" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="48" y1="32" x2="32" y2="26" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="16" y1="32" x2="21" y2="49" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="48" y1="32" x2="43" y2="49" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="16" y1="52" x2="21" y2="49" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="48" y1="52" x2="43" y2="49" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="32" y1="62" x2="21" y2="49" stroke="#fde047" stroke-width="1.1"/>
+            <line x1="32" y1="62" x2="43" y2="49" stroke="#fde047" stroke-width="1.1"/>
+            <text x="32" y="45.5" text-anchor="middle" fill="#fef08a" font-family="sans-serif" font-weight="900" font-size="10.5">20</text>
+            <path d="M14 20 L21 26 L16 33 M50 22 L44 28 L49 35" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.6"/>
+          </g>
+          <ellipse cx="21" cy="24" rx="4.4" ry="9.5" fill="#ffffff" opacity="0.6" transform="rotate(-18 21 24)"/>
+          <path d="M46 21 L47.2 24 L50 25 L47.2 26 L46 29 L44.8 26 L42 25 L44.8 24 Z" fill="#fde047"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gem_banana') {
+      // 18% Frozen Gem Craft — Hyper-Detailed Ripe Golden Banana Frozen inside Translucent Arctic Ice Egg!
+      return `
+        <svg viewBox="0 0 64 78" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${uid}_ice" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ecfeff"/><stop offset="45%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0c4a6e"/>
+            </linearGradient>
+            <linearGradient id="${uid}_ban" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#fef9c3"/><stop offset="35%" stop-color="#fde047"/><stop offset="78%" stop-color="#eab308"/><stop offset="100%" stop-color="#a16207"/>
+            </linearGradient>
+            <clipPath id="${uid}_c"><path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"/></clipPath>
+          </defs>
+          <path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"
+                fill="url(#${uid}_ice)" stroke="#fde047" stroke-width="2.4"/>
+          <g clip-path="url(#${uid}_c)">
+            <polygon points="32,11 53,31 46,68 18,68 11,31" fill="rgba(255,255,255,0.16)"/>
+            <!-- Frost halo behind banana -->
+            <ellipse cx="32" cy="44" rx="18" ry="20" fill="rgba(254,240,138,0.22)"/>
+            <!-- Curved sculpted golden banana body -->
+            <path d="M39 24 C45 33 43 49 32 57 C26 61 19 60 16 56 C15 54 17 52 20 51 C28 49 35 41 35 28 C35 25 37 22 39 24 Z"
+                  fill="url(#${uid}_ban)" stroke="#854d0e" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Banana longitudinal peel ridge & bright highlight -->
+            <path d="M38 28 C41 37 37 50 24 56" fill="none" stroke="#ca8a04" stroke-width="1.3" opacity="0.7" stroke-linecap="round"/>
+            <path d="M36 28 C37 37 32 47 21 53" fill="none" stroke="#fefce8" stroke-width="2.1" opacity="0.78" stroke-linecap="round"/>
+            <!-- Woody stem top & dark floral tip bottom -->
+            <path d="M36.5 24 L38.5 19.5 L41.5 21 L39.5 25 Z" fill="#713f12" stroke="#422006" stroke-width="0.9" stroke-linejoin="round"/>
+            <ellipse cx="16.5" cy="56" rx="2.1" ry="1.4" fill="#422006" transform="rotate(-25 16.5 56)"/>
+            <!-- Tiny cute frost sparkles & ice bubbles around banana -->
+            <circle cx="23" cy="36" r="1.5" fill="#ffffff" opacity="0.75"/><circle cx="45" cy="48" r="1.3" fill="#e0f2fe" opacity="0.7"/>
+            <path d="M14 20 L22 27 L17 34 M50 22 L43 29 L48 36" fill="none" stroke="#ffffff" stroke-width="1.3" opacity="0.65"/>
+          </g>
+          <ellipse cx="21" cy="24" rx="4.4" ry="9.5" fill="#ffffff" opacity="0.68" transform="rotate(-18 21 24)"/>
+          <path d="M24 31 L25.2 34 L28 35 L25.2 36 L24 39 L22.8 36 L20 35 L22.8 34 Z" fill="#ffffff"/>
+          <path d="M44 52 L45 54.5 L47.5 55.5 L45 56.5 L44 59 L43 56.5 L40.5 55.5 L43 54.5 Z" fill="#fef08a"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gem_eye') {
+      // 10% Frozen Gem Craft — Mystic Golden All-Seeing Eye with Detailed Emerald Iris Fibers & Rays inside Crystal Ice Egg
+      return `
+        <svg viewBox="0 0 64 78" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${uid}_ice" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#a7f3d0"/><stop offset="48%" stop-color="#059669"/><stop offset="100%" stop-color="#022c22"/>
+            </linearGradient>
+            <radialGradient id="${uid}_iris" cx="45%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#6ee7b7"/><stop offset="55%" stop-color="#10b981"/><stop offset="100%" stop-color="#064e3b"/>
+            </radialGradient>
+            <clipPath id="${uid}_c"><path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"/></clipPath>
+          </defs>
+          <path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"
+                fill="url(#${uid}_ice)" stroke="#6ee7b7" stroke-width="2.4"/>
+          <g clip-path="url(#${uid}_c)">
+            <polygon points="32,11 53,31 46,68 18,68 11,31" fill="rgba(255,255,255,0.12)"/>
+            <!-- Golden mystic sunbeams radiating from eye -->
+            <g stroke="#fde047" stroke-width="1.3" stroke-linecap="round" opacity="0.82">
+              <line x1="32" y1="20" x2="32" y2="27"/><line x1="32" y1="59" x2="32" y2="66"/>
+              <line x1="20" y1="25" x2="24" y2="30"/><line x1="44" y1="25" x2="40" y2="30"/>
+              <line x1="20" y1="61" x2="24" y2="56"/><line x1="44" y1="61" x2="40" y2="56"/>
+            </g>
+            <!-- Outer golden eyelid frame -->
+            <path d="M12 43 Q32 25 52 43 Q32 61 12 43 Z" fill="#fefce8" stroke="#facc15" stroke-width="2.3" stroke-linejoin="round"/>
+            <path d="M16 43 Q32 29 48 43 Q32 57 16 43 Z" fill="#ffffff"/>
+            <!-- Detailed emerald iris with radial fibers -->
+            <circle cx="32" cy="43" r="9.2" fill="url(#${uid}_iris)" stroke="#065f46" stroke-width="1.5"/>
+            <circle cx="32" cy="43" r="6.8" fill="none" stroke="#a7f3d0" stroke-width="1" stroke-dasharray="1.6 1.8" opacity="0.85"/>
+            <circle cx="32" cy="43" r="4.1" fill="#020617"/>
+            <circle cx="29.3" cy="40.2" r="2.1" fill="#ffffff"/>
+            <circle cx="34.8" cy="45.6" r="1.1" fill="#a7f3d0"/>
+          </g>
+          <ellipse cx="21" cy="24" rx="4.3" ry="9.2" fill="#ffffff" opacity="0.55" transform="rotate(-18 21 24)"/>
+          <path d="M46 21 L47.2 24.2 L50.4 25.4 L47.2 26.6 L46 29.8 L44.8 26.6 L41.6 25.4 L44.8 24.2 Z" fill="#fde047"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gem_blackhole') {
+      // 4% Mythic Frozen Gem Craft — Black Hole Singularity with Golden Accretion Disk & Lensing inside Obsidian Ice Egg on Pitch-Black BG
+      return `
+        <svg viewBox="0 0 64 78" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${uid}_bg" cx="50%" cy="46%" r="54%">
+              <stop offset="0%" stop-color="#f97316" stop-opacity="0.55"/><stop offset="55%" stop-color="#431407" stop-opacity="0.28"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="${uid}_ice" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3f3f46"/><stop offset="48%" stop-color="#18181b"/><stop offset="100%" stop-color="#030305"/>
+            </linearGradient>
+            <radialGradient id="${uid}_disk" cx="50%" cy="50%" r="50%">
+              <stop offset="45%" stop-color="#fef08a"/><stop offset="72%" stop-color="#f97316"/><stop offset="100%" stop-color="#7c2d12" stop-opacity="0"/>
+            </radialGradient>
+            <clipPath id="${uid}_c"><path d="M32 10 C48 10 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 10 32 10 Z"/></clipPath>
+          </defs>
+          <rect x="1" y="1" width="62" height="76" rx="14" fill="#050507" stroke="rgba(249,115,22,0.45)" stroke-width="1.2"/>
+          <circle cx="32" cy="42" r="29" fill="url(#${uid}_bg)"/>
+          <path d="M32 10 C48 10 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 10 32 10 Z"
+                fill="url(#${uid}_ice)" stroke="#fb923c" stroke-width="2.2"/>
+          <g clip-path="url(#${uid}_c)">
+            <polygon points="32,12 53,31 46,68 18,68 11,31" fill="rgba(255,255,255,0.06)"/>
+            <!-- Gravitational lensing glow behind event horizon -->
+            <circle cx="32" cy="43" r="16.5" fill="url(#${uid}_disk)"/>
+            <!-- Back accretion ring -->
+            <ellipse cx="32" cy="43" rx="22" ry="6.8" fill="none" stroke="#ea580c" stroke-width="3.4" transform="rotate(-18 32 43)"/>
+            <!-- Event horizon -->
+            <circle cx="32" cy="43" r="9.6" fill="#000000" stroke="#fef08a" stroke-width="1.8"/>
+            <!-- Front blazing plasma arc -->
+            <path d="M12 49 Q32 54 52 37" fill="none" stroke="#fef08a" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M14 48 Q32 52 50 38" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.85"/>
+            <!-- Orbiting starlight dust -->
+            <circle cx="19" cy="28" r="1.2" fill="#fde047"/><circle cx="46" cy="56" r="1.4" fill="#fb923c"/><circle cx="44" cy="27" r="1" fill="#ffffff"/>
+          </g>
+          <ellipse cx="21" cy="24" rx="3.8" ry="8.5" fill="#ffffff" opacity="0.32" transform="rotate(-18 21 24)"/>
+          <path d="M47 18 L48.3 21.2 L51.5 22.5 L48.3 23.8 L47 27 L45.7 23.8 L42.5 22.5 L45.7 21.2 Z" fill="#fde047"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gude_cocoa') {
+      // 40% Gudetama Craft — Ultra-Detailed Plush Gudetama Relaxing in a Festive Snowflake Hot Cocoa Mug with Marshmallows, Cinnamon & Steam
+      return `
+        <svg viewBox="0 0 80 96" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${uid}_b" cx="42%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#fef08a"/><stop offset="52%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/>
+            </radialGradient>
+            <linearGradient id="${uid}_mug" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#991b1b"/><stop offset="35%" stop-color="#ef4444"/><stop offset="80%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/>
+            </linearGradient>
+          </defs>
+          <!-- Rising aromatic cocoa steam -->
+          <path d="M27 19 Q23 13 28 8 M40 16 Q36 10 41 5 M53 19 Q49 13 54 8" fill="none" stroke="#fef3c7" stroke-width="2.1" stroke-linecap="round" opacity="0.65"/>
+          <!-- Mug handle -->
+          <path d="M62 56 C75 56 75 79 62 79" fill="none" stroke="#dc2626" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M62 56 C72 56 72 79 62 79" fill="none" stroke="#fca5a5" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+          <!-- Mug rim back + rich hot chocolate surface -->
+          <ellipse cx="38" cy="52" rx="26" ry="7.5" fill="#451a03" stroke="#fecaca" stroke-width="1.6"/>
+          <!-- Cinnamon stick poking out -->
+          <rect x="52" y="30" width="5.5" height="24" rx="2.5" fill="#92400e" stroke="#451a03" stroke-width="1.2" transform="rotate(20 55 42)"/>
+          <!-- Chubby plush Gudetama soaking in cocoa -->
+          <path d="M20 54 C19 36 25 22 38 22 C51 22 57 36 56 54 Z" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.6"/>
+          <!-- Sleepy relaxed face + rosy warm cheeks -->
+          <ellipse cx="26" cy="40" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.55"/>
+          <ellipse cx="50" cy="40" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.55"/>
+          <ellipse cx="30" cy="36" rx="4.1" ry="1.9" fill="#18120e" transform="rotate(-7 30 36)"/>
+          <ellipse cx="46" cy="36" rx="4.1" ry="1.9" fill="#18120e" transform="rotate(7 46 36)"/>
+          <ellipse cx="38" cy="42.5" rx="4.8" ry="2.2" fill="#18120e"/>
+          <!-- Floating melting marshmallows -->
+          <rect x="17" y="45" width="9.5" height="7" rx="3" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.1" transform="rotate(-10 21 48)"/>
+          <rect x="47" y="46" width="9" height="6.5" rx="3" fill="#fffbeb" stroke="#e2e8f0" stroke-width="1.1" transform="rotate(12 51 49)"/>
+          <!-- Glossy festive mug front -->
+          <path d="M12 52 L14 82 C15 88 25 91 38 91 C51 91 61 88 62 82 L64 52 C64 56.5 52 59.5 38 59.5 C24 59.5 12 56.5 12 52 Z"
+                fill="url(#${uid}_mug)" stroke="#7f1d1d" stroke-width="1.6"/>
+          <!-- White snowflake emblem on mug -->
+          <g stroke="#fef2f2" stroke-width="1.7" stroke-linecap="round" opacity="0.9">
+            <line x1="38" y1="66" x2="38" y2="82"/><line x1="30" y1="74" x2="46" y2="74"/>
+            <line x1="32.5" y1="68.5" x2="43.5" y2="79.5"/><line x1="43.5" y1="68.5" x2="32.5" y2="79.5"/>
+          </g>
+          <!-- Chubby Gudetama plush arms draped lazily over mug rim -->
+          <path d="M21 47 C16 49 16 58 22 59 C26 59 27 54 25 49" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.5"/>
+          <path d="M55 47 C60 49 60 58 54 59 C50 59 49 54 51 49" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.5"/>
+          <ellipse cx="22" cy="70" rx="2.6" ry="11" fill="#ffffff" opacity="0.22"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gude_snowboard') {
+      // 28% Gudetama Craft — Ultra-Detailed Plush Snowboarder Gudetama with Knit Beanie, Reflective Mountain Goggles, Scarf & Snowboard
+      return `
+        <svg viewBox="0 0 80 96" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${uid}_b" cx="42%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#fde047"/><stop offset="52%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/>
+            </radialGradient>
+            <linearGradient id="${uid}_gog" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#818cf8"/><stop offset="100%" stop-color="#ec4899"/>
+            </linearGradient>
+          </defs>
+          <!-- Snowboard diagonally behind Gudetama -->
+          <rect x="31" y="10" width="18" height="78" rx="9" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.8" transform="rotate(24 40 50)"/>
+          <path d="M35 28 L45 28 M35 72 L45 72" stroke="#fde047" stroke-width="3" transform="rotate(24 40 50)"/>
+          <!-- Fluffy snowy egg-white cushion -->
+          <path d="M10 78 C6 68 17 62 29 64 C36 59 46 59 53 64 C65 62 74 68 70 79 C68 88 56 91 40 91 C24 91 12 88 10 78 Z"
+                fill="#f8fafc" stroke="#bae6fd" stroke-width="1.6"/>
+          <!-- Chubby plush Gudetama body -->
+          <path d="M19 67 C17 44 24 25 40 25 C56 25 63 44 61 67 C60 76 51 80 40 80 C29 80 20 76 19 67 Z"
+                fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.6"/>
+          <!-- Sitting bent plush legs & arms -->
+          <path d="M25 71 C21 74 18 80 21 85 C23 88 29 87 31 83 C32 80 31 75 30 72" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.5"/>
+          <path d="M55 71 C59 74 62 80 59 85 C57 88 51 87 49 83 C48 80 49 75 50 72" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.5"/>
+          <path d="M20 53 C15 57 17 65 23 68 C27 69 29 66 28 62" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.5"/>
+          <path d="M60 53 C65 57 63 65 57 68 C53 69 51 66 52 62" fill="url(#${uid}_b)" stroke="#92400e" stroke-width="1.5"/>
+          <!-- Cozy striped winter scarf -->
+          <path d="M20 56 Q40 62 60 56 L59 63 Q40 69 21 63 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.2"/>
+          <rect x="46" y="61" width="9" height="16" rx="3" fill="#dc2626" stroke="#991b1b" stroke-width="1.1"/>
+          <line x1="46" y1="67" x2="55" y2="67" stroke="#fef08a" stroke-width="2.2"/><line x1="46" y1="72" x2="55" y2="72" stroke="#fef08a" stroke-width="2.2"/>
+          <!-- Knit ribbed alpine beanie + fluffy pom-pom -->
+          <path d="M21 31 C22 13 58 13 59 31 Z" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5"/>
+          <rect x="19" y="27" width="42" height="7" rx="3.5" fill="#2563eb" stroke="#93c5fd" stroke-width="1.2"/>
+          <path d="M27 27 L27 34 M35 27 L35 34 M45 27 L45 34 M53 27 L53 34" stroke="#1e3a8a" stroke-width="1.1" opacity="0.6"/>
+          <circle cx="40" cy="12" r="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+          <!-- Reflective holographic ski goggles with mountain reflection -->
+          <rect x="19" y="34" width="42" height="15" rx="7.5" fill="#0f172a" stroke="#ffffff" stroke-width="2"/>
+          <rect x="22" y="36.5" width="36" height="10" rx="5" fill="url(#${uid}_gog)"/>
+          <polygon points="26,46 33,39 39,46" fill="#ffffff" opacity="0.38"/>
+          <polygon points="36,46 44,38 52,46" fill="#ffffff" opacity="0.28"/>
+          <ellipse cx="40" cy="53.5" rx="4.6" ry="2.1" fill="#18120e"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gude_cyber') {
+      // 18% Gudetama Craft — Ultra-Detailed Cyber-Gudetama 2077 with Chrome Shell, Neon LED Visor, Chest Reactor & Cyber Cloud
+      return `
+        <svg viewBox="0 0 80 96" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${uid}_b" cx="40%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#e0f2fe"/><stop offset="45%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1e3a8a"/>
+            </radialGradient>
+            <linearGradient id="${uid}_cl" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#1e1b4b"/><stop offset="50%" stop-color="#312e81"/><stop offset="100%" stop-color="#0f172a"/>
+            </linearGradient>
+          </defs>
+          <!-- Neon holographic halo ring behind -->
+          <circle cx="40" cy="48" r="34" fill="none" stroke="#ec4899" stroke-width="1.6" opacity="0.65"/>
+          <circle cx="40" cy="48" r="30" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="6 4" opacity="0.7"/>
+          <!-- Dark cyber egg-white cloud with neon rim -->
+          <path d="M10 78 C6 68 17 62 29 64 C36 59 46 59 53 64 C65 62 74 68 70 79 C68 88 56 91 40 91 C24 91 12 88 10 78 Z"
+                fill="url(#${uid}_cl)" stroke="#22d3ee" stroke-width="1.7"/>
+          <!-- Cyber antenna with neon beacon -->
+          <line x1="40" y1="25" x2="40" y2="11" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="40" cy="10" r="4" fill="#ec4899" stroke="#fbcfe8" stroke-width="1.2"/>
+          <!-- Chrome-alloy Gudetama body -->
+          <path d="M19 67 C17 44 24 25 40 25 C56 25 63 44 61 67 C60 76 51 80 40 80 C29 80 20 76 19 67 Z"
+                fill="url(#${uid}_b)" stroke="#22d3ee" stroke-width="1.8"/>
+          <!-- Metallic panel seams & glowing chest core -->
+          <path d="M22 55 L32 58 M58 55 L48 58" stroke="#0c4a6e" stroke-width="1.3" opacity="0.7"/>
+          <polygon points="40,56 46,62 40,68 34,62" fill="#09090b" stroke="#ec4899" stroke-width="1.5"/>
+          <polygon points="40,58.5 43.5,62 40,65.5 36.5,62" fill="#22d3ee"/>
+          <!-- Cybernetic plush limbs -->
+          <path d="M25 71 C21 74 18 80 21 85 C23 88 29 87 31 83" fill="url(#${uid}_b)" stroke="#22d3ee" stroke-width="1.5"/>
+          <path d="M55 71 C59 74 62 80 59 85 C57 88 51 87 49 83" fill="url(#${uid}_b)" stroke="#22d3ee" stroke-width="1.5"/>
+          <path d="M20 52 C14 56 16 65 22 68 C26 69 28 65 27 61" fill="url(#${uid}_b)" stroke="#22d3ee" stroke-width="1.5"/>
+          <path d="M60 52 C66 56 64 65 58 68 C54 69 52 65 53 61" fill="url(#${uid}_b)" stroke="#22d3ee" stroke-width="1.5"/>
+          <!-- Glowing LED Cyberpunk Visor -->
+          <rect x="18" y="34" width="44" height="13" rx="5.5" fill="#020617" stroke="#ec4899" stroke-width="2"/>
+          <path d="M24 40.5 L31 40.5 M49 40.5 L56 40.5" stroke="#22d3ee" stroke-width="2.8" stroke-linecap="round"/>
+          <line x1="35" y1="40.5" x2="45" y2="40.5" stroke="#f472b6" stroke-width="1.6" stroke-dasharray="2 2"/>
+          <path d="M36 51.5 Q40 53.5 44 51.5" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gude_angel') {
+      // 10% Legendary Gudetama Craft — Pure-White Celestial Angel Gudetama with Multi-Layered Feathered Wings & Double Golden Halo
+      return `
+        <svg viewBox="0 0 80 96" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${uid}_aura" cx="50%" cy="48%" r="52%">
+              <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/><stop offset="60%" stop-color="#fde047" stop-opacity="0.22"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="${uid}_b" cx="42%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#fefce8"/><stop offset="48%" stop-color="#fde047"/><stop offset="100%" stop-color="#eab308"/>
+            </radialGradient>
+          </defs>
+          <circle cx="40" cy="48" r="38" fill="url(#${uid}_aura)"/>
+          <!-- Multi-layered celestial feathered wings -->
+          <g fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4" stroke-linejoin="round">
+            <path d="M21 48 C6 30 2 44 10 53 C4 55 8 64 18 63 C14 67 20 71 25 66 Z"/>
+            <path d="M59 48 C74 30 78 44 70 53 C76 55 72 64 62 63 C66 67 60 71 55 66 Z"/>
+          </g>
+          <path d="M18 52 C11 45 10 52 16 57 M62 52 C69 45 70 52 64 57" fill="none" stroke="#fde047" stroke-width="1.2" opacity="0.8"/>
+          <!-- Glowing double golden halo -->
+          <ellipse cx="40" cy="14" rx="17" ry="4.6" fill="none" stroke="#facc15" stroke-width="3.2"/>
+          <ellipse cx="40" cy="14" rx="17" ry="4.6" fill="none" stroke="#fefce8" stroke-width="1.2"/>
+          <!-- Heavenly white cloud cushion -->
+          <path d="M10 78 C6 68 17 62 29 64 C36 59 46 59 53 64 C65 62 74 68 70 79 C68 88 56 91 40 91 C24 91 12 88 10 78 Z"
+                fill="#ffffff" stroke="#fde68a" stroke-width="1.6"/>
+          <!-- Radiant golden plush Gudetama body & limbs -->
+          <path d="M19 67 C17 44 24 25 40 25 C56 25 63 44 61 67 C60 76 51 80 40 80 C29 80 20 76 19 67 Z"
+                fill="url(#${uid}_b)" stroke="#ca8a04" stroke-width="1.6"/>
+          <path d="M25 71 C21 74 18 80 21 85 C23 88 29 87 31 83" fill="url(#${uid}_b)" stroke="#ca8a04" stroke-width="1.5"/>
+          <path d="M55 71 C59 74 62 80 59 85 C57 88 51 87 49 83" fill="url(#${uid}_b)" stroke="#ca8a04" stroke-width="1.5"/>
+          <path d="M20 52 C15 56 17 65 23 68 C27 69 29 66 28 62" fill="url(#${uid}_b)" stroke="#ca8a04" stroke-width="1.5"/>
+          <path d="M60 52 C65 56 63 65 57 68 C53 69 51 66 52 62" fill="url(#${uid}_b)" stroke="#ca8a04" stroke-width="1.5"/>
+          <!-- Serene sleepy angelic face -->
+          <ellipse cx="26" cy="46" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.45"/>
+          <ellipse cx="54" cy="46" rx="3.4" ry="1.8" fill="#fb7185" opacity="0.45"/>
+          <path d="M26 41 Q30 38 34 41 M46 41 Q50 38 54 41" fill="none" stroke="#713f12" stroke-width="2.2" stroke-linecap="round"/>
+          <ellipse cx="40" cy="48.5" rx="4.6" ry="2.2" fill="#713f12"/>
+          <!-- Golden celestial sparkles -->
+          <path d="M13 22 L14.5 25.5 L18 27 L14.5 28.5 L13 32 L11.5 28.5 L8 27 L11.5 25.5 Z" fill="#f59e0b"/>
+          <path d="M67 22 L68.5 25.5 L72 27 L68.5 28.5 L67 32 L65.5 28.5 L62 27 L65.5 25.5 Z" fill="#f59e0b"/>
+        </svg>
+      `;
+    }
+    if (nft.pat === 'craft_gude_darklord') {
+      // 4% Mythic Gudetama Craft — Pitch-Black Dark Lord Gudetama with Curved Demon Horns, Crimson Eyes, Gothic Cape & Shadow Cloud
+      return `
+        <svg viewBox="0 0 80 96" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="${uid}_bg" cx="50%" cy="46%" r="54%">
+              <stop offset="0%" stop-color="#dc2626" stop-opacity="0.62"/><stop offset="55%" stop-color="#450a0a" stop-opacity="0.3"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="${uid}_b" cx="40%" cy="28%" r="74%">
+              <stop offset="0%" stop-color="#52525b"/><stop offset="48%" stop-color="#18181b"/><stop offset="100%" stop-color="#050507"/>
+            </radialGradient>
+          </defs>
+          <rect x="1" y="1" width="78" height="94" rx="14" fill="#050507" stroke="rgba(239,68,68,0.48)" stroke-width="1.3"/>
+          <circle cx="40" cy="48" r="36" fill="url(#${uid}_bg)"/>
+          <!-- High Gothic Dark Lord Cape Collar with Crimson Lining -->
+          <path d="M14 58 L4 24 L27 37 Z M66 58 L76 24 L53 37 Z" fill="#09090b" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M15 53 L9 30 L24 39 Z M65 53 L71 30 L56 39 Z" fill="#991b1b"/>
+          <!-- Curved crimson-obsidian demon horns -->
+          <path d="M26 29 C18 22 14 13 21 8 C21 15 26 20 32 25 Z" fill="#dc2626" stroke="#fca5a5" stroke-width="1.1"/>
+          <path d="M54 29 C62 22 66 13 59 8 C59 15 54 20 48 25 Z" fill="#dc2626" stroke="#fca5a5" stroke-width="1.1"/>
+          <!-- Shadow smoke cloud cushion -->
+          <path d="M10 78 C6 68 17 62 29 64 C36 59 46 59 53 64 C65 62 74 68 70 79 C68 88 56 91 40 91 C24 91 12 88 10 78 Z"
+                fill="#18181b" stroke="#ef4444" stroke-width="1.5"/>
+          <!-- Obsidian plush Gudetama body & limbs -->
+          <path d="M19 67 C17 44 24 25 40 25 C56 25 63 44 61 67 C60 76 51 80 40 80 C29 80 20 76 19 67 Z"
+                fill="url(#${uid}_b)" stroke="#ef4444" stroke-width="1.7"/>
+          <path d="M25 71 C21 74 18 80 21 85 C23 88 29 87 31 83" fill="url(#${uid}_b)" stroke="#ef4444" stroke-width="1.4"/>
+          <path d="M55 71 C59 74 62 80 59 85 C57 88 51 87 49 83" fill="url(#${uid}_b)" stroke="#ef4444" stroke-width="1.4"/>
+          <path d="M20 52 C15 56 17 65 23 68 C27 69 29 66 28 62" fill="url(#${uid}_b)" stroke="#ef4444" stroke-width="1.4"/>
+          <path d="M60 52 C65 56 63 65 57 68 C53 69 51 66 52 62" fill="url(#${uid}_b)" stroke="#ef4444" stroke-width="1.4"/>
+          <!-- Glowing crimson forehead rune & blazing red eyes -->
+          <polygon points="40,28 43,32.5 40,37 37,32.5" fill="#ef4444" stroke="#fca5a5" stroke-width="0.9"/>
+          <ellipse cx="30" cy="43" rx="4.6" ry="2.4" fill="#ef4444" transform="rotate(10 30 43)"/>
+          <ellipse cx="50" cy="43" rx="4.6" ry="2.4" fill="#ef4444" transform="rotate(-10 50 43)"/>
+          <circle cx="30.5" cy="43" r="1.2" fill="#fef08a"/><circle cx="49.5" cy="43" r="1.2" fill="#fef08a"/>
+          <!-- Menacing lazy smirk with tiny fangs -->
+          <path d="M34 51 Q40 54 46 51" fill="none" stroke="#fca5a5" stroke-width="1.8" stroke-linecap="round"/>
+          <polygon points="35.5,51.8 37,55 38.5,52.5" fill="#ffffff"/>
+          <polygon points="44.5,51.8 43,55 41.5,52.5" fill="#ffffff"/>
         </svg>
       `;
     }
@@ -1601,7 +2082,7 @@
   function getLimitedGroupId(nftOrId) {
     const def = typeof nftOrId === 'string' ? getNftDef(nftOrId) : nftOrId;
     if (!def) return null;
-    if (def.crafted) return 'ny_blizzard'; // All crafted mandarins share the 10-per-account Mandarin limit!
+    if (def.crafted) return def.craftBase || 'ny_blizzard'; // Crafted NFTs share their parent limited collection's 10% cap!
     if (def.maxSupply) return def.id;
     return null;
   }
@@ -1622,7 +2103,12 @@
     const owned = (st.nfts || []).filter(x => x && getLimitedGroupId(x.id) === gid).length;
     const depOwned = (st.deposits || []).filter(d => d && d.isNft && getLimitedGroupId(d.nftId) === gid).length;
     const mktOwned = (cachedMarket || []).filter(m => m && m.status === 'active' && Number(m.sellerShortId) === mySid && getLimitedGroupId(m.nftId) === gid).length;
-    return owned + depOwned + mktOwned;
+    let offOwned = 0;
+    (cachedOffers || []).forEach(o => {
+      if (!o || o.status !== 'pending' || Number(o.fromShortId) !== mySid) return;
+      getOfferNftsList(o).forEach(n => { if (n && getLimitedGroupId(n.id) === gid) offOwned++; });
+    });
+    return owned + depOwned + mktOwned + offOwned;
   }
 
   async function countLimitedHoldingsAsync(nftId, targetSid = null) {
@@ -1633,6 +2119,7 @@
     let market = 0;
     let offers = 0;
     let promos = 0;
+    let mailPending = 0;
 
     if (sid === mySid) {
       const st = CasinoApp.getState();
@@ -1642,17 +2129,21 @@
       try {
         const lbRes = await fetch(`${getDbBase()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
         const lbData = await lbRes.json();
-        if (lbData && Array.isArray(lbData.ownedNfts)) {
-          inv = lbData.ownedNfts.filter(x => x && getLimitedGroupId(x.id) === gid).length;
+        if (lbData && lbData.ownedNfts) {
+          const ownedList = Array.isArray(lbData.ownedNfts)
+            ? lbData.ownedNfts
+            : (typeof lbData.ownedNfts === 'object' ? (lbData.ownedNfts.id ? [lbData.ownedNfts] : Object.values(lbData.ownedNfts)) : []);
+          inv = ownedList.filter(x => x && getLimitedGroupId(x.id) === gid).length;
         }
       } catch (_) {}
     }
 
     try {
-      const [mRes, oRes, pRes] = await Promise.all([
+      const [mRes, oRes, pRes, mailRes] = await Promise.all([
         fetch(`${getDbBase()}/market.json`, { cache: 'no-store' }).catch(() => null),
         fetch(`${getDbBase()}/offers.json`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${getDbBase()}/promos.json`, { cache: 'no-store' }).catch(() => null)
+        fetch(`${getDbBase()}/promos.json`, { cache: 'no-store' }).catch(() => null),
+        fetch(`${getDbBase()}/mail/${encodeURIComponent(sid)}/inbox.json`, { cache: 'no-store' }).catch(() => null)
       ]);
       if (mRes && mRes.ok) {
         const mData = await mRes.json().catch(() => null);
@@ -1681,9 +2172,21 @@
           });
         }
       }
+      if (mailRes && mailRes.ok) {
+        const mailData = await mailRes.json().catch(() => null);
+        if (mailData && typeof mailData === 'object' && !mailData.error) {
+          Object.values(mailData).forEach(msg => {
+            if (!msg || msg.credited === true) return;
+            const inc = Array.isArray(msg.nfts) && msg.nfts.length > 0
+              ? msg.nfts
+              : (msg.kind === 'nft' && msg.nftId ? [{ id: msg.nftId }] : []);
+            inc.forEach(n => { if (n && getLimitedGroupId(n.id) === gid) mailPending++; });
+          });
+        }
+      }
     } catch (_) {}
 
-    return { total: inv + market + offers + promos, inv, market, offers, promos };
+    return { total: inv + market + offers + promos + mailPending, inv, market, offers, promos, mailPending };
   }
 
   async function checkLimitedCapAsync(nftId, incomingCount = 1, outgoingCount = 0, targetSid = null) {
@@ -1697,7 +2200,7 @@
     const projected = Math.max(0, h.total - outgoingCount) + incomingCount;
     if (projected > cap) {
       const who = sid === getMyShortId() ? 'на вашем аккаунте' : `у игрока #${sid}`;
-      const extra = gid === 'ny_blizzard' ? ' (включая крафтовые)' : '';
+      const extra = (gid === 'ny_blizzard' || gid === 'ny_frozen_gem' || gid === 'ny_gudetama') ? ' (включая крафтовые)' : '';
       CasinoApp.toast(
         `🔒 Лимит «${baseDef.name}»${extra}: макс. ${cap} шт. на аккаунт (${who} уже учтено ${h.total}/${cap}: инвентарь, маркет, офферы и промокоды)!`,
         'error'
@@ -2545,14 +3048,23 @@
         await fetchMarket();
         return;
       }
+      const myCancelToken = `cancel_${getMyShortId()}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const patchRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'cancelled' })
+        body: JSON.stringify({ status: 'cancelled', resolveToken: myCancelToken })
       });
       if (!patchRes.ok) {
         CasinoApp.toast('Не удалось снять лот — попробуйте ещё раз', 'error');
         renderMarket();
+        return;
+      }
+      await new Promise(r => setTimeout(r, 120));
+      const verRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, { cache: 'no-store' });
+      const verLot = await verRes.json().catch(() => null);
+      if (!verLot || verLot.resolveToken !== myCancelToken) {
+        CasinoApp.toast('Лот уже был куплен или снят!', 'info');
+        await fetchMarket();
         return;
       }
       const st = CasinoApp.getState();
@@ -2564,6 +3076,7 @@
       CasinoApp.toast(`Лот снят: ${def.name} #${m.serial} возвращён в Мои NFT`, 'win');
       renderInventory();
       await fetchMarket();
+      renderShop();
     } catch (_) {
       CasinoApp.toast('Ошибка при снятии лота', 'error');
       renderMarket();
@@ -2599,15 +3112,25 @@
         renderMarket();
         return;
       }
+      const myBuyToken = `buy_${getMyShortId()}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const patchRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'sold', buyerShortId: getMyShortId(), soldAt: Date.now() })
+        body: JSON.stringify({ status: 'sold', buyerShortId: getMyShortId(), soldAt: Date.now(), resolveToken: myBuyToken })
       });
       if (!patchRes.ok) {
         CasinoApp.credit(m.price, false);
         CasinoApp.toast('Ошибка покупки на маркете — средства возвращены', 'error');
         renderMarket();
+        return;
+      }
+      await new Promise(r => setTimeout(r, 120));
+      const verRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, { cache: 'no-store' });
+      const verLot = await verRes.json().catch(() => null);
+      if (!verLot || verLot.resolveToken !== myBuyToken) {
+        CasinoApp.credit(m.price, false);
+        CasinoApp.toast('Этот лот успел купить кто-то другой — яйца возвращены!', 'error');
+        await fetchMarket();
         return;
       }
 
@@ -2633,6 +3156,7 @@
       renderInventory();
       renderExplorer();
       await fetchMarket();
+      renderShop();
     } catch (_) {
       CasinoApp.toast('Ошибка покупки на маркете', 'error');
     } finally {
@@ -2692,11 +3216,8 @@
     const colId = collectionFilterEl ? collectionFilterEl.value : 'all';
     const filtered = rows.filter(r => {
       if (colId !== 'all') {
-        if (colId === 'ny_blizzard') {
-          if (r.def.id !== 'ny_blizzard' && !r.def.crafted) return false;
-        } else if (r.def.id !== colId) {
-          return false;
-        }
+        const isInCraftGroup = r.def.crafted && (r.def.craftBase || 'ny_blizzard') === colId;
+        if (r.def.id !== colId && !isInCraftGroup) return false;
       }
       if (!q) return true;
       return r.def.name.toLowerCase().includes(q) ||
@@ -2716,7 +3237,7 @@
     const grouped = [];
     NFT_CATALOG.filter(def => !def.custom && !def.crafted).forEach(def => {
       const items = filtered
-        .filter(r => def.id === 'ny_blizzard' ? (r.def.id === 'ny_blizzard' || r.def.crafted) : r.def.id === def.id)
+        .filter(r => r.def.id === def.id || (r.def.crafted && (r.def.craftBase || 'ny_blizzard') === def.id))
         .sort((a, b) => a.serial - b.serial);
       if (items.length > 0) grouped.push({ isCustomGroup: false, def, items });
     });
@@ -3242,7 +3763,7 @@
       const sub = btn.dataset.sub;
       document.querySelectorAll('#nftSubtabs .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
       document.querySelectorAll('.nft-subpanel').forEach(p => p.classList.toggle('active', p.id === `nft-sub-${sub}`));
-      if (sub === 'shop') { await fetchLimitedStock(); renderShop(); }
+      if (sub === 'shop') { await Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]); renderShop(); }
       if (sub === 'market') { await fetchMarket(); }
       if (sub === 'offers') { await fetchOffers(); }
       if (sub === 'craft') { renderMandarinCraftUI(); }
@@ -3569,10 +4090,9 @@
     renderProfileHeader();
     renderNickColorPicker();
     renderAvatarPicker();
-    fetchLimitedStock().then(renderShop);
+    Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]).then(renderShop);
     renderInventory();
     renderExplorer();
-    fetchOffers();
     if (window.CasinoUpgrader && window.CasinoUpgrader.refreshNftMode) {
       window.CasinoUpgrader.refreshNftMode();
     }
@@ -3587,14 +4107,50 @@
     }
   }
 
-  // ---- MANDARIN CRAFTING ALTAR (SEPARATE TAB • GIANT EGG + 3 SOCKETS + 3D SPIN/WIN/FAIL FX) ----
-  const CRAFT_MANDARIN_POOL = [
-    { id: 'craft_champagne', weight: 40 }, // 40%
-    { id: 'craft_synthwave', weight: 28 }, // 28%
-    { id: 'craft_cat',       weight: 18 }, // 18%
-    { id: 'craft_angel',     weight: 10 }, // 10%
-    { id: 'craft_vampire',   weight: 4 }   // 4% (самый редкий на чёрном фоне!)
-  ];
+  // ---- MULTI-NFT CRAFTING ALTAR (MANDARIN + FROZEN GEM + GUDETAMA • GIANT EGG + 3 SOCKETS + 3D SPIN/WIN/FAIL FX) ----
+  const CRAFT_RECIPES = {
+    ny_blizzard: {
+      emoji: '🍊',
+      shortName: 'Мандарин',
+      genitive: 'Новогодних мандаринов',
+      opLabel: 'Крафт мандарина',
+      pool: [
+        { id: 'craft_champagne', weight: 40 },
+        { id: 'craft_synthwave', weight: 28 },
+        { id: 'craft_cat',       weight: 18 },
+        { id: 'craft_angel',     weight: 10 },
+        { id: 'craft_vampire',   weight: 4 }
+      ]
+    },
+    ny_frozen_gem: {
+      emoji: '💎',
+      shortName: 'Самоцвет',
+      genitive: 'Замёрзших самоцветов',
+      opLabel: 'Крафт самоцвета',
+      pool: [
+        { id: 'craft_gem_rose',      weight: 40 },
+        { id: 'craft_gem_d20',       weight: 28 },
+        { id: 'craft_gem_banana',    weight: 18 },
+        { id: 'craft_gem_eye',       weight: 10 },
+        { id: 'craft_gem_blackhole', weight: 4 }
+      ]
+    },
+    ny_gudetama: {
+      emoji: '🍳',
+      shortName: 'Гудетама',
+      genitive: 'Новогодних Гудетама',
+      opLabel: 'Крафт Гудетамы',
+      pool: [
+        { id: 'craft_gude_cocoa',     weight: 40 },
+        { id: 'craft_gude_snowboard', weight: 28 },
+        { id: 'craft_gude_cyber',     weight: 18 },
+        { id: 'craft_gude_angel',     weight: 10 },
+        { id: 'craft_gude_darklord',  weight: 4 }
+      ]
+    }
+  };
+  let activeCraftBaseId = 'ny_blizzard';
+  const craftModeTabsEl = document.getElementById('craftModeTabs');
   const craftAltarEgg = document.getElementById('craftAltarEgg');
   const craftCoreEgg = document.getElementById('craftCoreEgg');
   const craftSlotEls = [
@@ -3616,27 +4172,44 @@
   let craftSlotUids = [null, null, null]; // slot 0 (TOP) determines the output #serial!
   let isCraftingNow = false;
 
-  function pickWeightedCraftResult() {
-    if (!CRAFT_MANDARIN_POOL.length) return null;
-    const totalW = CRAFT_MANDARIN_POOL.reduce((s, x) => s + (Number(x.weight) || 1), 0);
+  craftModeTabsEl?.querySelectorAll('.craft-mode-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (isCraftingNow) return;
+      const nextBase = btn.dataset.craftBase;
+      if (!nextBase || !CRAFT_RECIPES[nextBase] || nextBase === activeCraftBaseId) return;
+      activeCraftBaseId = nextBase;
+      craftSlotUids = [null, null, null];
+      craftModeTabsEl.querySelectorAll('.craft-mode-pill').forEach(b => b.classList.toggle('active', b === btn));
+      if (craftPoolPreview) delete craftPoolPreview.dataset.built;
+      CasinoAudio.chip();
+      renderMandarinCraftUI();
+    });
+  });
+
+  function pickWeightedCraftResult(baseId) {
+    const recipe = CRAFT_RECIPES[baseId] || CRAFT_RECIPES.ny_blizzard;
+    const pool = recipe.pool || [];
+    if (!pool.length) return null;
+    const totalW = pool.reduce((s, x) => s + (Number(x.weight) || 1), 0);
     let r = Math.random() * totalW;
-    for (const entry of CRAFT_MANDARIN_POOL) {
+    for (const entry of pool) {
       r -= (Number(entry.weight) || 1);
       if (r <= 0) return entry.id;
     }
-    return CRAFT_MANDARIN_POOL[0].id;
+    return pool[0].id;
   }
 
   function renderMandarinCraftUI() {
     if (!craftAltarEgg || !craftMandarinPicker) return;
+    const recipe = CRAFT_RECIPES[activeCraftBaseId] || CRAFT_RECIPES.ny_blizzard;
     const st = CasinoApp.getState();
-    const myMandarins = (st.nfts || []).filter(x => x && x.id === 'ny_blizzard');
-    const byUid = new Map(myMandarins.map(x => [x.uid, x]));
+    const myItems = (st.nfts || []).filter(x => x && x.id === activeCraftBaseId);
+    const byUid = new Map(myItems.map(x => [x.uid, x]));
     craftSlotUids = craftSlotUids.map(u => (u && byUid.has(u) ? u : null));
 
     const slotItems = craftSlotUids.map(u => (u ? byUid.get(u) : null));
     const filledItems = slotItems.filter(Boolean);
-    const def = getNftDef('ny_blizzard');
+    const def = getNftDef(activeCraftBaseId);
     const cnt = filledItems.length;
     const chance = cnt * 33;
     const inheritedSerial = slotItems[0] ? Number(slotItems[0].serial) : (filledItems[0] ? Number(filledItems[0].serial) : null);
@@ -3652,7 +4225,7 @@
     }
 
     if (!isCraftingNow && craftCoreEgg) {
-      craftCoreEgg.innerHTML = (cnt > 0 && def) ? renderNftSVG(def, 64) : '<span style="opacity:0.45;font-size:2.1rem">?</span>';
+      craftCoreEgg.innerHTML = (cnt > 0 && def) ? renderNftSVG(def, 64) : `<span style="opacity:0.45;font-size:2.1rem">${recipe.emoji}</span>`;
     }
 
     for (let i = 0; i < 3; i++) {
@@ -3682,17 +4255,17 @@
     }
 
     craftMandarinPicker.innerHTML = '';
-    if (myMandarins.length === 0) {
-      craftMandarinPicker.innerHTML = '<div class="activity-empty" style="grid-column:1/-1">У вас нет Новогодних мандаринов для крафта.</div>';
+    if (myItems.length === 0) {
+      craftMandarinPicker.innerHTML = `<div class="activity-empty" style="grid-column:1/-1">У вас нет ${recipe.genitive} для крафта.</div>`;
     } else {
-      myMandarins.forEach(item => {
+      myItems.forEach(item => {
         const slotIdx = craftSlotUids.indexOf(item.uid);
         const isSel = slotIdx !== -1;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `craft-egg-card${isSel ? ' selected' : ''}`;
         const tag = slotIdx === 0 ? '👑 ' : '';
-        btn.innerHTML = `${def ? renderNftSVG(def, 44) : '🍊'}<span>${tag}Мандарин #${item.serial}</span>`;
+        btn.innerHTML = `${def ? renderNftSVG(def, 44) : recipe.emoji}<span>${tag}${recipe.shortName} #${item.serial}</span>`;
         btn.addEventListener('click', () => {
           if (isCraftingNow) return;
           if (isSel) {
@@ -3701,7 +4274,7 @@
           } else {
             const emptyIdx = craftSlotUids.indexOf(null);
             if (emptyIdx === -1) {
-              CasinoApp.toast('В алтарь помещается максимум 3 мандарина (99%)', 'info');
+              CasinoApp.toast('В алтарь помещается максимум 3 яйца (99%)', 'info');
               return;
             }
             craftSlotUids[emptyIdx] = item.uid;
@@ -3715,23 +4288,20 @@
       });
     }
 
-    const poolReady = CRAFT_MANDARIN_POOL.length > 0;
+    const pool = recipe.pool || [];
+    const poolReady = pool.length > 0;
     if (craftPoolNotice) {
-      craftPoolNotice.textContent = poolReady
-        ? `👑 Верхний слот задаёт #номер нового яйца • каждый мандарин +33%`
-        : '👑 Верхний слот задаёт #номер нового яйца • модели на утверждении!';
+      craftPoolNotice.textContent = `👑 Верхний слот задаёт #номер нового яйца • каждое яйцо +33%`;
     }
     if (craftConfirmBtn) {
-      craftConfirmBtn.textContent = poolReady
-        ? `🍊 СКРАФТИТЬ (${chance}%)`
-        : `🍊 СКРАФТИТЬ (${chance}% • скоро откроется)`;
+      craftConfirmBtn.textContent = `${recipe.emoji} СКРАФТИТЬ (${chance}%)`;
       craftConfirmBtn.disabled = isCraftingNow || cnt === 0;
     }
 
-    if (craftPoolPreview && !craftPoolPreview.dataset.built && poolReady) {
-      craftPoolPreview.dataset.built = '1';
+    if (craftPoolPreview && craftPoolPreview.dataset.built !== activeCraftBaseId && poolReady) {
+      craftPoolPreview.dataset.built = activeCraftBaseId;
       craftPoolPreview.innerHTML = '';
-      const sortedPool = [...CRAFT_MANDARIN_POOL].sort((a, b) => a.weight - b.weight);
+      const sortedPool = [...pool].sort((a, b) => a.weight - b.weight);
       sortedPool.forEach(entry => {
         const cDef = getNftDef(entry.id);
         if (!cDef) return;
@@ -3758,16 +4328,14 @@
 
   craftConfirmBtn?.addEventListener('click', async () => {
     if (isCraftingNow || craftConfirmBtn.disabled) return;
-    if (CRAFT_MANDARIN_POOL.length === 0) {
-      CasinoApp.toast('🎨 Модели крафта ещё на утверждении — скоро откроем!', 'info');
-      return;
-    }
+    const baseId = activeCraftBaseId;
+    const recipe = CRAFT_RECIPES[baseId] || CRAFT_RECIPES.ny_blizzard;
     const st = CasinoApp.getState();
-    const byUid = new Map((st.nfts || []).filter(x => x && x.id === 'ny_blizzard').map(x => [x.uid, x]));
+    const byUid = new Map((st.nfts || []).filter(x => x && x.id === baseId).map(x => [x.uid, x]));
     const slotItems = craftSlotUids.map(u => (u ? byUid.get(u) : null));
     const chosen = slotItems.filter(Boolean);
     if (chosen.length < 1 || chosen.length > 3) {
-      CasinoApp.toast('Вставьте в алтарь от 1 до 3 Новогодних мандаринов!', 'error');
+      CasinoApp.toast(`Вставьте в алтарь от 1 до 3 ${recipe.genitive}!`, 'error');
       return;
     }
 
@@ -3797,7 +4365,7 @@
 
       const success = Math.random() * 100 < chance;
       if (success) {
-        const resultId = pickWeightedCraftResult();
+        const resultId = pickWeightedCraftResult(baseId);
         const resultDef = getNftDef(resultId);
         const inst = createNftInstance(resultId, topSerial);
         st.nfts.push(inst);
@@ -3806,13 +4374,14 @@
         if (CasinoAudio.craftSuccess) CasinoAudio.craftSuccess();
         else CasinoAudio.winTier(10);
         CasinoApp.burstCrystals(65);
-        CasinoApp.logOperation('Крафт мандарина', `Успех (${chance}%): ${burnedSerials} → ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 0);
+        CasinoApp.logOperation(recipe.opLabel, `Успех (${chance}%): ${burnedSerials} → ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 0);
         CasinoApp.saveState();
         if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
         if (window.CasinoCloud && window.CasinoCloud.postFeed && resultDef) {
-          window.CasinoCloud.postFeed(`🍊 скрафтил «${resultDef.name}» #${inst.serial} (шанс ${chance}%)!`, 'nft');
+          window.CasinoCloud.postFeed(`${recipe.emoji} скрафтил «${resultDef.name}» #${inst.serial} (шанс ${chance}%)!`, 'nft');
         }
         CasinoApp.toast(`🎉 КРАФТ УСПЕШЕН! Получено: ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 'win');
+        renderShop();
         renderInventory();
         renderExplorer();
         await new Promise(r => setTimeout(r, 1100));
@@ -3823,10 +4392,11 @@
         craftAltarEgg.classList.add('is-fail');
         if (CasinoAudio.craftFail) CasinoAudio.craftFail();
         else CasinoAudio.lose();
-        CasinoApp.logOperation('Крафт мандарина', `Неудача (${chance}%): сгорело ${burnedSerials}`, 0);
+        CasinoApp.logOperation(recipe.opLabel, `Неудача (${chance}%): сгорело ${burnedSerials}`, 0);
         CasinoApp.saveState();
         if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-        CasinoApp.toast(`💨 Крафт (${chance}%) не удался — мандарины сгорели!`, 'error');
+        CasinoApp.toast(`💨 Крафт (${chance}%) не удался — яйца сгорели!`, 'error');
+        renderShop();
         renderInventory();
         renderExplorer();
         await new Promise(r => setTimeout(r, 1000));
@@ -3861,8 +4431,7 @@
   renderNickColorPicker();
   renderAvatarPicker();
   fetchCustomNftsCloud();
-  fetchLimitedStock().then(renderShop);
+  Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]).then(renderShop);
   renderInventory();
   renderCases();
-  fetchOffers();
 })();

@@ -464,17 +464,21 @@ const CasinoApp = (() => {
     return Math.max(stateBan, cloudBan);
   }
 
+  function getServerNowMs() {
+    return (window.CasinoCloud && window.CasinoCloud.now) ? window.CasinoCloud.now() : Date.now();
+  }
+
   function showFarmBanToast() {
     if (window.CasinoAudio && window.CasinoAudio.lose) CasinoAudio.lose();
     const until = getFarmBanUntil();
-    const dt = until > Date.now() ? new Date(until).toLocaleDateString('ru-RU') : '06.12.2093';
+    const dt = until > getServerNowMs() ? new Date(until).toLocaleDateString('ru-RU') : '06.12.2093';
     toast(`🚫 Доступ к разделу «Фарм» заблокирован до ${dt} за нарушение правил!`, 'error');
   }
 
   function credit(amount, countAsWin = true, skipHistory = false) {
     amount = Math.round(amount);
     if (amount <= 0) return;
-    if (skipHistory && !countAsWin && getFarmBanUntil() > Date.now()) return;
+    if (skipHistory && !countAsWin && getFarmBanUntil() > getServerNowMs()) return;
     state.balance += amount;
     if (countAsWin) state.totalWon += amount;
     state.peakBalance = Math.max(state.peakBalance, state.balance);
@@ -1024,7 +1028,7 @@ const CasinoApp = (() => {
 
   function activateTab(target) {
     const targetBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
-    if (targetBtn && targetBtn.dataset.section === 'farm' && getFarmBanUntil() > Date.now()) {
+    if (targetBtn && targetBtn.dataset.section === 'farm' && getFarmBanUntil() > getServerNowMs()) {
       showFarmBanToast();
       return;
     }
@@ -1045,7 +1049,7 @@ const CasinoApp = (() => {
   }
 
   function setMode(mode) {
-    if (mode === 'farm' && getFarmBanUntil() > Date.now()) {
+    if (mode === 'farm' && getFarmBanUntil() > getServerNowMs()) {
       showFarmBanToast();
       return;
     }
@@ -1205,6 +1209,251 @@ const CasinoApp = (() => {
     const on = CasinoAudio.toggle();
     soundBtn.textContent = on ? '🔊' : '🔇';
     toast(on ? 'Звук включён' : 'Звук выключен');
+  });
+
+  // ==================== INTERACTIVE RULES BOOK MODAL ====================
+  const RULES_BOOK_PAGES = [
+    {
+      tab: '1. Общие',
+      kicker: 'Глава I • Основы',
+      title: '1. Общие положения',
+      clauses: [
+        {
+          num: '1.1',
+          title: 'Статус проекта и валюты',
+          text: 'JELTA — развлекательная игра на виртуальные золотые яйца (🥚) и коллекционные NFT-яйца. Внутриигровая валюта и предметы не имеют реальной денежной стоимости и не подлежат обмену на реальные деньги.'
+        },
+        {
+          num: '1.2',
+          title: 'Согласие с правилами',
+          text: 'Начиная игру на сайте, каждый игрок автоматически соглашается со всеми пунктами данной Книги Правил. Незнание правил не освобождает от ответственности.'
+        },
+        {
+          num: '1.3',
+          title: 'Обновление правил и баланса',
+          text: 'Администрация вправе обновлять правила, награды, лимиты и механики для поддержания честной и интересной экономики с уведомлением игроков.'
+        },
+        {
+          num: '1.4',
+          title: 'Выдача себя за администрацию',
+          text: 'Запрещено выдавать себя за основателя, модератора или «официальную поддержку» в никах, почте, комментариях к переводам и чате, а также вымогать у игроков яйца или NFT.',
+          punish: '⚖️ Наказание: конфискация полученных активов + штраф до 50% баланса; при повторе — блокировка аккаунта на 7 дней.'
+        }
+      ]
+    },
+    {
+      tab: '2. Твинки',
+      kicker: 'Глава II • Честная игра',
+      title: '2. Твинки и мультиаккаунтинг',
+      clauses: [
+        {
+          num: '2.1',
+          title: 'Один игрок — один аккаунт',
+          text: 'Создание дополнительных аккаунтов (твинков) для фарма, получения стартовых бонусов, додепов, прокрутки кейсов/колеса или активации промокодов строго запрещено.',
+          punish: '⚖️ Наказание: удаление всех твинков + конфискация 100% перелитых яиц и NFT с основы + блокировка аккаунта на 7 дней.'
+        },
+        {
+          num: '2.2',
+          title: 'Перелив активов с твинков',
+          text: 'Запрещено переводить яйца или NFT с твинков на основной аккаунт любым способом: через почту, промокоды, заниженные офферы или фиктивные лоты на Маркете.',
+          punish: '⚖️ Наказание: полная конфискация перелитого + штраф до 50% баланса основы; при повторном нарушении — блокировка аккаунта на 7 дней.'
+        },
+        {
+          num: '2.3',
+          title: 'Обход лимита лимитированных NFT',
+          text: 'На один аккаунт действует лимит 10% тиража на каждое лимитное NFT (для мандаринов — общий лимит 10 шт. вместе с крафтовыми). Запрещено хранить лишние NFT на вторых аккаунтах или «мулах».',
+          punish: '⚖️ Наказание: изъятие всех сверхлимитных NFT без компенсации + бан твинков.'
+        }
+      ]
+    },
+    {
+      tab: '3. Боты и ПО',
+      kicker: 'Глава III • Античит',
+      title: '3. Автокликеры, скрипты и взлом',
+      clauses: [
+        {
+          num: '3.1',
+          title: 'Автокликеры и макросы',
+          text: 'Запрещено использование автокликеров, макросов, ботов и любого ПО для автоматического фарма в Кликер-ферме и мини-играх (Флаппи, Башня, Омлет, Саймон, Провода, Три в ряд).',
+          punish: '⚖️ Наказание: блокировка раздела «Фарм» (от 7 дней до бессрочной) + списание нечестно нафармленных яиц.'
+        },
+        {
+          num: '3.2',
+          title: 'Вмешательство в код и время',
+          text: 'Запрещено редактировать код сайта через консоль разработчика (DevTools), подменять локальное хранилище (localStorage) или переводить системные часы ради обхода таймеров вкладов, холда и колеса.',
+          punish: '⚖️ Наказание: полное обнуление аккаунта и блокировка аккаунта на 7 дней.'
+        },
+        {
+          num: '3.3',
+          title: 'Атаки и спам запросами',
+          text: 'Любые попытки спамить базу данных, ломать рейтинг, создавать десятки пустых аккаунтов или нарушать стабильность работы сайта.',
+          punish: '⚖️ Наказание: немедленная блокировка аккаунта на 7 дней (для всех связанных аккаунтов).'
+        }
+      ]
+    },
+    {
+      tab: '4. Баги',
+      kicker: 'Глава IV • Уязвимости',
+      title: '4. Баги, дюпы и лазейки',
+      clauses: [
+        {
+          num: '4.1',
+          title: 'Запрет багоюза и дюпа',
+          text: 'Использование любых ошибок сайта, гонок запросов, дюпов яиц или NFT в корыстных целях строго запрещено.',
+          punish: '⚖️ Наказание: полное изъятие всего полученного багоюзом + штраф до 100% баланса или блокировка аккаунта на 7 дней.'
+        },
+        {
+          num: '4.2',
+          title: 'Распространение эксплойтов',
+          text: 'Запрещено скрывать критические баги или передавать способы их использования другим игрокам.',
+          punish: '⚖️ Наказание: блокировка аккаунта на 7 дней.'
+        },
+        {
+          num: '4.3',
+          title: 'Награда за честный баг-репорт',
+          text: 'Если вы нашли баг или лазейку, НЕ воспользовались ей для наживы и сразу сообщили основателю (#716) — вы получите честную благодарность!',
+          punish: '🎁 Награда: премия в золотых яйцах или эксклюзивный бонус от основателя.',
+          isBonus: true
+        }
+      ]
+    },
+    {
+      tab: '5. Рынок',
+      kicker: 'Глава V • Экономика',
+      title: '5. Маркет, Офферы, Почта и Промокоды',
+      clauses: [
+        {
+          num: '5.1',
+          title: 'Ответственность за сделки',
+          text: 'Все покупки на Маркете и принятые Офферы являются окончательными. Всегда проверяйте цену, предмет и номер #serial перед нажатием кнопки. Мошенничество и скам в чате запрещены.',
+          punish: '⚖️ Наказание за скам: возврат активов пострадавшему + штраф или бан мошенника.'
+        },
+        {
+          num: '5.2',
+          title: 'Ограничения лимитных и крафтовых NFT',
+          text: 'Новогодние лимитки и крафтовые NFT нельзя продавать авто-продажей (только Маркет/Офферы) и нельзя использовать как ставку в азартных режимах.',
+          punish: '⚖️ Наказание за обход: конфискация полученных предметов.'
+        },
+        {
+          num: '5.3',
+          title: 'Честные промокоды',
+          text: 'Один человек имеет право активировать каждый промокод только один раз. Активация промокода с разных браузеров, устройств или твинков запрещена.',
+          punish: '⚖️ Наказание: списание полученной награды в двойном размере + бан твинков.'
+        },
+        {
+          num: '5.4',
+          title: 'Культура общения и ники',
+          text: 'Запрещены оскорбительные ники, нецензурные названия промокодов, спам переводами по 1 яйцу и оскорбления в комментариях почты.',
+          punish: '⚖️ Наказание: предупреждение и сброс ника/промокода; при повторе — штраф 10 000 🥚 или бан.'
+        }
+      ]
+    },
+    {
+      tab: '6. Споры',
+      kicker: 'Глава VI • Справедливость',
+      title: '6. Разбор нарушений и обжалование',
+      clauses: [
+        {
+          num: '6.1',
+          title: 'Доказательства по логам',
+          text: 'Все решения администрации принимаются строго на основе облачных логов: истории переводов, почты, Маркета, Офферов, промокодов и статистики аккаунтов.'
+        },
+        {
+          num: '6.2',
+          title: 'Порядок обжалования',
+          text: 'Если вы считаете, что наказание выдано ошибочно, спокойно напишите основателю (#716) с фактами. Давление, угрозы, оскорбления или флуд в чате закрывают возможность смягчения наказания.'
+        },
+        {
+          num: '6.3',
+          title: 'Равенство всех игроков',
+          text: 'Правила действуют одинаково для всех — независимо от места в топе, суммы баланса или коллекции NFT. Играйте честно и получайте удовольствие от JELTA!'
+        }
+      ]
+    }
+  ];
+
+  let rulesPageIdx = 0;
+  const openRulesBookBtn = document.getElementById('openRulesBookBtn');
+  const rulesBookChaptersEl = document.getElementById('rulesBookChapters');
+  const rulesBookPageEl = document.getElementById('rulesBookPage');
+  const rulesPageIndicatorEl = document.getElementById('rulesPageIndicator');
+  const rulesPrevBtn = document.getElementById('rulesPrevBtn');
+  const rulesNextBtn = document.getElementById('rulesNextBtn');
+
+  function renderRulesBook() {
+    if (!rulesBookPageEl || !rulesBookChaptersEl) return;
+    const total = RULES_BOOK_PAGES.length;
+    rulesPageIdx = Math.max(0, Math.min(total - 1, rulesPageIdx));
+    const page = RULES_BOOK_PAGES[rulesPageIdx];
+
+    rulesBookChaptersEl.innerHTML = RULES_BOOK_PAGES.map((p, idx) => `
+      <button type="button" class="rules-chap-pill${idx === rulesPageIdx ? ' active' : ''}" data-rpage="${idx}">${p.tab}</button>
+    `).join('');
+    rulesBookChaptersEl.querySelectorAll('.rules-chap-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = Number(btn.dataset.rpage);
+        if (next === rulesPageIdx) return;
+        rulesPageIdx = next;
+        if (window.CasinoAudio) CasinoAudio.chip();
+        renderRulesBook();
+      });
+    });
+
+    rulesBookPageEl.style.animation = 'none';
+    void rulesBookPageEl.offsetWidth;
+    rulesBookPageEl.style.animation = '';
+    rulesBookPageEl.scrollTop = 0;
+    rulesBookPageEl.innerHTML = `
+      <div class="rules-page-kicker">${page.kicker}</div>
+      <h4 class="rules-page-heading">${page.title}</h4>
+      <div class="rules-clause-list">
+        ${page.clauses.map(c => `
+          <div class="rules-clause">
+            <div class="rules-clause-top">
+              <span class="rules-clause-num">${c.num}</span>
+              <span class="rules-clause-title">${c.title}</span>
+            </div>
+            <p class="rules-clause-text">${c.text}</p>
+            ${c.punish ? `<div class="rules-punish${c.isBonus ? ' bonus' : ''}">${c.punish}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    if (rulesPageIndicatorEl) rulesPageIndicatorEl.textContent = `Страница ${rulesPageIdx + 1} из ${total}`;
+    if (rulesPrevBtn) rulesPrevBtn.disabled = rulesPageIdx <= 0;
+    if (rulesNextBtn) rulesNextBtn.disabled = rulesPageIdx >= total - 1;
+  }
+
+  openRulesBookBtn?.addEventListener('click', () => {
+    if (window.CasinoAudio) CasinoAudio.chip();
+    renderRulesBook();
+    openModal('rulesBookModal');
+  });
+  rulesPrevBtn?.addEventListener('click', () => {
+    if (rulesPageIdx <= 0) return;
+    rulesPageIdx--;
+    if (window.CasinoAudio) CasinoAudio.chip();
+    renderRulesBook();
+  });
+  rulesNextBtn?.addEventListener('click', () => {
+    if (rulesPageIdx >= RULES_BOOK_PAGES.length - 1) return;
+    rulesPageIdx++;
+    if (window.CasinoAudio) CasinoAudio.chip();
+    renderRulesBook();
+  });
+  document.addEventListener('keydown', e => {
+    const m = document.getElementById('rulesBookModal');
+    if (!m || m.classList.contains('hidden')) return;
+    if (e.key === 'ArrowLeft' && rulesPageIdx > 0) {
+      rulesPageIdx--;
+      if (window.CasinoAudio) CasinoAudio.chip();
+      renderRulesBook();
+    } else if (e.key === 'ArrowRight' && rulesPageIdx < RULES_BOOK_PAGES.length - 1) {
+      rulesPageIdx++;
+      if (window.CasinoAudio) CasinoAudio.chip();
+      renderRulesBook();
+    }
   });
 
   checkBalanceAchievements();

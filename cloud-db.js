@@ -902,8 +902,13 @@
             const cleanItem = String(msg.note || 'NFT').replace(/^Продажа на маркете:\s*/i, '');
             CasinoApp.logOperation('Продажа на маркете', `${cleanItem} (покупатель ${msg.fromNick || ('#' + msg.fromShortId)})`, msg.amount || 0);
             CasinoApp.toast(`🏷️ Продано на маркете: ${cleanItem} (+${CasinoApp.formatNum(msg.amount || 0)} 🥚)!`, 'win');
+          } else if (msg.kind === 'refund') {
+            const reason = String(msg.note || 'Возврат части средств с твинков');
+            CasinoApp.logOperation('Возврат средств', reason, msg.amount || 0);
+            CasinoApp.toast(`💰 ${reason}: +${CasinoApp.formatNum(msg.amount || 0)} 🥚!`, 'win');
           } else {
-            CasinoApp.logOperation('Входящий перевод', `От ${msg.fromNick || ('#' + msg.fromShortId)}: ${recvParts.join(' и ')}`, msg.amount || 0);
+            const notePart = msg.note ? ` (${msg.note})` : '';
+            CasinoApp.logOperation('Входящий перевод', `От ${msg.fromNick || ('#' + msg.fromShortId)}: ${recvParts.join(' и ')}${notePart}`, msg.amount || 0);
             CasinoApp.toast(`Вам перевели ${recvParts.join(' и ')} от ${msg.fromNick || ('#' + msg.fromShortId)}!`, 'win');
           }
         }
@@ -1857,14 +1862,36 @@
             }).catch(() => {});
           }
         } else {
-          // Multi-use or Unlimited (maxUses === 0): atomic per-player entry in redeemedMap + increment usedCount
+          // Multi-use or Unlimited (maxUses === 0): atomic per-player entry in redeemedMap + rank verification
           const markRes = await fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}/redeemedMap/${encodeURIComponent(shortId)}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ nick: redeemerNick, at: nowT })
           });
           ok = markRes.ok;
-          if (ok) {
+          if (ok && maxUses > 0) {
+            await new Promise(r => setTimeout(r, 140));
+            const verMapRes = await fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}/redeemedMap.json`, { cache: 'no-store' });
+            const verMap = await verMapRes.json().catch(() => null);
+            if (verMap && typeof verMap === 'object') {
+              const entries = Object.entries(verMap)
+                .map(([k, v]) => ({ k, at: Number(v && v.at) || 0 }))
+                .sort((a, b) => (a.at - b.at) || a.k.localeCompare(b.k));
+              const myRank = entries.findIndex(e => String(e.k) === String(shortId));
+              if (myRank === -1 || myRank >= maxUses) {
+                fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}/redeemedMap/${encodeURIComponent(shortId)}.json`, {
+                  method: 'DELETE'
+                }).catch(() => {});
+                ok = false;
+              } else {
+                fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}.json`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ usedCount: Math.min(maxUses, entries.length), lastRedeemedAt: nowT })
+                }).catch(() => {});
+              }
+            }
+          } else if (ok) {
             fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}.json`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
@@ -2712,7 +2739,19 @@
           fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ hidden: true, balance: 0, peakBalance: 0, nftWorth: 0, nftsCount: 0, ownedNfts: [] })
+            body: JSON.stringify({
+              hidden: true,
+              deletedBalance: Number(currentTarget.balance) || 0,
+              deletedPeakBalance: Number(currentTarget.peakBalance) || 0,
+              deletedNftWorth: Number(currentTarget.nftWorth) || 0,
+              deletedNftsCount: Number(currentTarget.nftsCount) || 0,
+              deletedAt: Date.now(),
+              balance: 0,
+              peakBalance: 0,
+              nftWorth: 0,
+              nftsCount: 0,
+              ownedNfts: []
+            })
           })
         ]);
         CasinoApp.toast(`🗑️ Аккаунт #${currentTarget.shortId} полностью удалён!`, 'win');

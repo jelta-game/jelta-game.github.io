@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261207v15" />
+  <link rel="stylesheet" href="styles.css?v=20261208v2" />
   <script>
     (function () {
       try {
@@ -1642,7 +1642,38 @@
         <span class="rg-age">18+</span>
         <span>JELTA • Развлекательная игра на виртуальные золотые яйца.</span>
       </div>
+      <div class="rg-right">
+        <button type="button" class="rules-book-footer-btn" id="openRulesBookBtn" title="Открыть Книгу Правил сайта">
+          📖 Правила сайта
+        </button>
+      </div>
     </footer>
+  </div>
+
+  <!-- Interactive Rules Book Modal -->
+  <div class="modal-backdrop hidden" id="rulesBookModal" role="dialog" aria-modal="true" aria-label="Правила сайта JELTA">
+    <div class="modal-card rules-book-modal">
+      <div class="modal-header rules-book-header">
+        <div class="rules-book-title-wrap">
+          <span class="rules-book-emblem">📖</span>
+          <div>
+            <h3>Книга Правил JELTA</h3>
+            <div class="rules-book-sub">Официальный свод правил и наказаний</div>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" data-close-modal="rulesBookModal">✕</button>
+      </div>
+      <div class="rules-book-chapters" id="rulesBookChapters"></div>
+      <div class="rules-book-stage">
+        <div class="rules-book-spine" aria-hidden="true"></div>
+        <div class="rules-book-page" id="rulesBookPage"></div>
+      </div>
+      <div class="rules-book-nav">
+        <button type="button" class="btn-secondary btn-sm rules-nav-btn" id="rulesPrevBtn">◀ Назад</button>
+        <span class="rules-page-indicator" id="rulesPageIndicator">Страница 1 из 6</span>
+        <button type="button" class="btn-primary btn-sm rules-nav-btn" id="rulesNextBtn">Вперёд ▶</button>
+      </div>
+    </div>
   </div>
 
   <!-- Collapsible Aquarium Side Drawer (Starts Collapsed) -->
@@ -2082,6 +2113,11 @@
         </div>
       </div>
       <div class="nft-subpanel" id="nft-sub-craft">
+        <div class="craft-mode-tabs" id="craftModeTabs">
+          <button type="button" class="craft-mode-pill active" data-craft-base="ny_blizzard">🍊 Мандарин</button>
+          <button type="button" class="craft-mode-pill" data-craft-base="ny_frozen_gem">💎 Самоцвет</button>
+          <button type="button" class="craft-mode-pill" data-craft-base="ny_gudetama">🍳 Гудетама</button>
+        </div>
         <div class="craft-stage">
           <!-- Giant Golden Crafting Egg Altar -->
           <div class="craft-altar-egg" id="craftAltarEgg">
@@ -2388,32 +2424,32 @@
   <div id="toastContainer" class="toast-container"></div>
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
-  <script src="audio.js?v=20261207v15"></script>
-  <script src="app.js?v=20261207v15"></script>
-  <script src="nfts.js?v=20261207v15"></script>
-  <script src="aquarium.js?v=20261207v15"></script>
-  <script src="roulette.js?v=20261207v15"></script>
-  <script src="slots.js?v=20261207v15"></script>
-  <script src="upgrader.js?v=20261207v15"></script>
-  <script src="egg-crash.js?v=20261207v15"></script>
-  <script src="mines.js?v=20261207v15"></script>
-  <script src="plinko.js?v=20261207v15"></script>
-  <script src="dice.js?v=20261207v15"></script>
-  <script src="gram.js?v=20261207v15"></script>
-  <script src="clicker.js?v=20261207v15"></script>
-  <script src="match3.js?v=20261207v15"></script>
-  <script src="gudetama.js?v=20261207v15"></script>
-  <script src="wires.js?v=20261207v15"></script>
-  <script src="quiz.js?v=20261207v15"></script>
-  <script src="cups.js?v=20261207v15"></script>
-  <script src="coinflip.js?v=20261207v15"></script>
-  <script src="simon.js?v=20261207v15"></script>
-  <script src="flappy.js?v=20261207v15"></script>
-  <script src="tower.js?v=20261207v15"></script>
-  <script src="panflip.js?v=20261207v15"></script>
-  <script src="deposits.js?v=20261207v15"></script>
-  <script src="progress.js?v=20261207v15"></script>
-  <script src="daily.js?v=20261207v15"></script>
-  <script src="cloud-db.js?v=20261207v15"></script>
+  <script src="audio.js?v=20261208v2"></script>
+  <script src="app.js?v=20261208v2"></script>
+  <script src="nfts.js?v=20261208v2"></script>
+  <script src="aquarium.js?v=20261208v2"></script>
+  <script src="roulette.js?v=20261208v2"></script>
+  <script src="slots.js?v=20261208v2"></script>
+  <script src="upgrader.js?v=20261208v2"></script>
+  <script src="egg-crash.js?v=20261208v2"></script>
+  <script src="mines.js?v=20261208v2"></script>
+  <script src="plinko.js?v=20261208v2"></script>
+  <script src="dice.js?v=20261208v2"></script>
+  <script src="gram.js?v=20261208v2"></script>
+  <script src="clicker.js?v=20261208v2"></script>
+  <script src="match3.js?v=20261208v2"></script>
+  <script src="gudetama.js?v=20261208v2"></script>
+  <script src="wires.js?v=20261208v2"></script>
+  <script src="quiz.js?v=20261208v2"></script>
+  <script src="cups.js?v=20261208v2"></script>
+  <script src="coinflip.js?v=20261208v2"></script>
+  <script src="simon.js?v=20261208v2"></script>
+  <script src="flappy.js?v=20261208v2"></script>
+  <script src="tower.js?v=20261208v2"></script>
+  <script src="panflip.js?v=20261208v2"></script>
+  <script src="deposits.js?v=20261208v2"></script>
+  <script src="progress.js?v=20261208v2"></script>
+  <script src="daily.js?v=20261208v2"></script>
+  <script src="cloud-db.js?v=20261208v2"></script>
 </body>
 </html>
