@@ -2268,7 +2268,7 @@
               return;
             }
           }
-          if (!CasinoApp.spend(nft.price)) {
+          if (CasinoApp.getBalance() < nft.price) {
             CasinoApp.toast('Недостаточно золотых яиц', 'error');
             return;
           }
@@ -2285,7 +2285,6 @@
               if (!usedSet.has(s)) pool.push(s);
             }
             if (pool.length === 0) {
-              CasinoApp.credit(nft.price, false);
               CasinoApp.toast('Лимитное NFT-яйцо уже распродано!', 'error');
               renderShop();
               return;
@@ -2299,11 +2298,15 @@
               body: JSON.stringify({ sold: nextSold, maxSupply: nft.maxSupply, usedSerials: usedArr, updatedAt: Date.now() })
             });
             if (!putRes.ok) {
-              CasinoApp.credit(nft.price, false);
               CasinoApp.toast('Ошибка резерва лимитного NFT (проверьте Firebase Rules для limited_stock)', 'error');
               return;
             }
             limitedStockCache[nft.id] = { sold: nextSold, maxSupply: nft.maxSupply, usedSerials: usedArr };
+          }
+          // Spend + push NFT synchronously with ZERO awaits in between so cloud sync can NEVER upload -price without the NFT!
+          if (!CasinoApp.spend(nft.price)) {
+            CasinoApp.toast('Недостаточно золотых яиц', 'error');
+            return;
           }
           const st = CasinoApp.getState();
           const inst = createNftInstance(nft.id, assignedLimitedSerial);

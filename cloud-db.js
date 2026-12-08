@@ -219,13 +219,14 @@
 
   let isSyncingNow = false;
   let queuedSync = false;
+  let syncWaiters = [];
 
   async function syncNow(opts = {}) {
     if (!isCloudConfigured()) return;
     if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
     if (isSyncingNow && !opts.keepalive) {
       queuedSync = true;
-      return;
+      return new Promise(resolve => { syncWaiters.push(resolve); });
     }
     isSyncingNow = true;
     hasPendingLocalSync = false;
@@ -251,7 +252,11 @@
       isSyncingNow = false;
       if (queuedSync) {
         queuedSync = false;
-        syncNow();
+        await syncNow();
+      }
+      if (syncWaiters.length > 0) {
+        const ws = syncWaiters.splice(0);
+        ws.forEach(fn => { try { fn(); } catch (_) {} });
       }
     }
   }
