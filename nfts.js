@@ -344,10 +344,10 @@
     },
     // 5 Exclusive Crafted Frozen Gem NFTs (Obtainable ONLY via Frozen Gem Craft Altar!)
     {
-      id: 'craft_gem_blackhole', name: 'Чёрная Дыра во Льду', rarity: 'mythic', rarityLabel: '🕳️ Крафт • 4%',
+      id: 'craft_gem_blackhole', name: 'Сердце Бездны', rarity: 'mythic', rarityLabel: '🖤 Крафт • 4%',
       price: 1100000, crafted: true, craftBase: 'ny_frozen_gem', dropPct: 4,
-      c1: '#fb923c', c2: '#09090b', pat: 'craft_gem_blackhole', patCol: '#fde047',
-      cardBg: '#09090b', cardBg2: '#000000', borderColor: '#f97316', craftGlow: 'rgba(249, 115, 22, 0.85)'
+      c1: '#ef4444', c2: '#09090b', pat: 'craft_gem_blackhole', patCol: '#fca5a5',
+      cardBg: '#09090b', cardBg2: '#000000', borderColor: '#ef4444', craftGlow: 'rgba(239, 68, 68, 0.88)'
     },
     {
       id: 'craft_gem_eye', name: 'Всевидящее Око', rarity: 'legendary', rarityLabel: '👁️ Крафт • 10%',
@@ -1027,41 +1027,43 @@
       `;
     }
     if (nft.pat === 'craft_gem_blackhole') {
-      // 4% Mythic Frozen Gem Craft — Black Hole Singularity with Golden Accretion Disk & Lensing inside Obsidian Ice Egg on Pitch-Black BG
+      // 4% Mythic Frozen Gem Craft — Heart of the Abyss (H7): Faceted Dark-Ruby Crystal Heart with Crimson Veins inside Black Obsidian Ice Egg
       return `
         <svg viewBox="0 0 64 78" width="${size}" height="${Math.round(size * 1.2)}" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <radialGradient id="${uid}_bg" cx="50%" cy="46%" r="54%">
-              <stop offset="0%" stop-color="#f97316" stop-opacity="0.55"/><stop offset="55%" stop-color="#431407" stop-opacity="0.28"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            <radialGradient id="${uid}_aura" cx="50%" cy="46%" r="54%">
+              <stop offset="0%" stop-color="#dc2626" stop-opacity="0.6"/><stop offset="56%" stop-color="#450a0a" stop-opacity="0.28"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/>
             </radialGradient>
             <linearGradient id="${uid}_ice" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#3f3f46"/><stop offset="48%" stop-color="#18181b"/><stop offset="100%" stop-color="#030305"/>
+              <stop offset="0%" stop-color="#3f3f46"/><stop offset="32%" stop-color="#18181b"/><stop offset="78%" stop-color="#09090b"/><stop offset="100%" stop-color="#020203"/>
             </linearGradient>
-            <radialGradient id="${uid}_disk" cx="50%" cy="50%" r="50%">
-              <stop offset="45%" stop-color="#fef08a"/><stop offset="72%" stop-color="#f97316"/><stop offset="100%" stop-color="#7c2d12" stop-opacity="0"/>
+            <linearGradient id="${uid}_red" x1="15%" y1="10%" x2="85%" y2="90%">
+              <stop offset="0%" stop-color="#fda4af"/><stop offset="28%" stop-color="#ef4444"/><stop offset="68%" stop-color="#b91c1c"/><stop offset="100%" stop-color="#450a0a"/>
+            </linearGradient>
+            <radialGradient id="${uid}_glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ef4444" stop-opacity="0.72"/><stop offset="60%" stop-color="#7f1d1d" stop-opacity="0.25"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/>
             </radialGradient>
-            <clipPath id="${uid}_c"><path d="M32 10 C48 10 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 10 32 10 Z"/></clipPath>
+            <clipPath id="${uid}_c"><path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"/></clipPath>
           </defs>
-          <rect x="1" y="1" width="62" height="76" rx="14" fill="#050507" stroke="rgba(249,115,22,0.45)" stroke-width="1.2"/>
-          <circle cx="32" cy="42" r="29" fill="url(#${uid}_bg)"/>
-          <path d="M32 10 C48 10 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 10 32 10 Z"
-                fill="url(#${uid}_ice)" stroke="#fb923c" stroke-width="2.2"/>
+          <circle cx="32" cy="43" r="30" fill="url(#${uid}_aura)"/>
+          <path d="M32 9 C48 9 57 27 57 47 C57 62 46.5 72 32 72 C17.5 72 7 62 7 47 C7 27 16 9 32 9 Z"
+                fill="url(#${uid}_ice)" stroke="#dc2626" stroke-width="2.1"/>
           <g clip-path="url(#${uid}_c)">
-            <polygon points="32,12 53,31 46,68 18,68 11,31" fill="rgba(255,255,255,0.06)"/>
-            <!-- Gravitational lensing glow behind event horizon -->
-            <circle cx="32" cy="43" r="16.5" fill="url(#${uid}_disk)"/>
-            <!-- Back accretion ring -->
-            <ellipse cx="32" cy="43" rx="22" ry="6.8" fill="none" stroke="#ea580c" stroke-width="3.4" transform="rotate(-18 32 43)"/>
-            <!-- Event horizon -->
-            <circle cx="32" cy="43" r="9.6" fill="#000000" stroke="#fef08a" stroke-width="1.8"/>
-            <!-- Front blazing plasma arc -->
-            <path d="M12 49 Q32 54 52 37" fill="none" stroke="#fef08a" stroke-width="2.3" stroke-linecap="round"/>
-            <path d="M14 48 Q32 52 50 38" fill="none" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.85"/>
-            <!-- Orbiting starlight dust -->
-            <circle cx="19" cy="28" r="1.2" fill="#fde047"/><circle cx="46" cy="56" r="1.4" fill="#fb923c"/><circle cx="44" cy="27" r="1" fill="#ffffff"/>
+            <polygon points="32,10 54,30 46,69 18,69 10,30" fill="rgba(255,255,255,0.055)"/>
+            <polygon points="32,10 10,30 22,41" fill="rgba(255,255,255,0.085)"/>
+            <polygon points="32,10 54,30 42,41" fill="rgba(220,38,38,0.11)"/>
+            <path d="M12 27 L20 34 L16 44 M52 27 L44 34 L48 45 M22 66 L29 59 M42 66 L35 59" fill="none" stroke="#dc2626" stroke-width="1" opacity="0.55"/>
+            <circle cx="32" cy="44" r="15.5" fill="url(#${uid}_glow)"/>
+            <!-- Faceted Abyssal Ruby Heart Crystal -->
+            <path d="M32 57 L21 44 L24 33 L32 37 L40 33 L43 44 Z" fill="url(#${uid}_red)" stroke="#fecaca" stroke-width="1.25" stroke-linejoin="round"/>
+            <polygon points="32,37 24,33 27,44 32,57" fill="#7f1d1d" opacity="0.48"/>
+            <polygon points="32,37 40,33 37,44 32,57" fill="#fca5a5" opacity="0.28"/>
+            <polygon points="32,40 36,44 32,51 28,44" fill="#ef4444" stroke="#ffe4e6" stroke-width="0.9"/>
+            <path d="M21 44 L28 44 M43 44 L36 44 M32 37 L32 40" stroke="#fecaca" stroke-width="0.8" opacity="0.78"/>
+            <circle cx="29.5" cy="41.5" r="1" fill="#fff1f2"/>
           </g>
-          <ellipse cx="21" cy="24" rx="3.8" ry="8.5" fill="#ffffff" opacity="0.32" transform="rotate(-18 21 24)"/>
-          <path d="M47 18 L48.3 21.2 L51.5 22.5 L48.3 23.8 L47 27 L45.7 23.8 L42.5 22.5 L45.7 21.2 Z" fill="#fde047"/>
+          <ellipse cx="20.5" cy="24" rx="4" ry="9" fill="#ffffff" opacity="0.32" transform="rotate(-18 20.5 24)"/>
+          <path d="M46 19 L47 21.8 L49.8 22.8 L47 23.8 L46 26.6 L45 23.8 L42.2 22.8 L45 21.8 Z" fill="#fecaca"/>
         </svg>
       `;
     }
