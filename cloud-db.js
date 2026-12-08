@@ -832,7 +832,7 @@
   let isFetchingMail = false;
   let livePromosByCode = {};
   async function fetchMail(markSeen = false) {
-    if (!isCloudConfigured() || isFetchingMail) return;
+    if (!isCloudConfigured() || isFetchingMail || !initialPullDone) return;
     isFetchingMail = true;
     try {
       const [inRes, outRes, prRes] = await Promise.all([
@@ -2780,6 +2780,7 @@
   pullFromCloud({ isStartup: true }).then(async () => {
     await applyAccountRollbacks();
     await checkAdminActions();
+    await fetchMail(false);
     refreshLeaderboard();
     if (window.__jeltaMigrated) {
       CasinoApp.toast(`✅ Аккаунт #${shortId} автоматически перенесён на новый сайт!`, 'win');
@@ -2803,15 +2804,14 @@
     } else if (document.visibilityState === 'visible') {
       pullFromCloud().then(updated => {
         if (updated) refreshLeaderboard();
+        fetchMail(false);
       });
-      fetchMail(false);
     }
   });
   window.addEventListener('pagehide', () => {
     if (hasPendingLocalSync) syncNow({ keepalive: true });
   });
 
-  fetchMail(false);
   fetchLiveFeed();
   fetchChat(false);
   setInterval(() => {
