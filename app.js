@@ -1374,6 +1374,8 @@ const CasinoApp = (() => {
 
   let rulesPageIdx = 0;
   const openRulesBookBtn = document.getElementById('openRulesBookBtn');
+  const rulesTopOpenBtn = document.getElementById('rulesTopOpenBtn');
+  const rulesCloseBtn = document.getElementById('rulesCloseBtn');
   const rulesBookChaptersEl = document.getElementById('rulesBookChapters');
   const rulesBookPageEl = document.getElementById('rulesBookPage');
   const rulesPageIndicatorEl = document.getElementById('rulesPageIndicator');
@@ -1425,10 +1427,18 @@ const CasinoApp = (() => {
     if (rulesNextBtn) rulesNextBtn.disabled = rulesPageIdx >= total - 1;
   }
 
-  openRulesBookBtn?.addEventListener('click', () => {
+  function openRulesBookModal() {
     if (window.CasinoAudio) CasinoAudio.chip();
     renderRulesBook();
     openModal('rulesBookModal');
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('#rulesTopOpenBtn, #openRulesBookBtn')) {
+      openRulesBookModal();
+    } else if (e.target.closest('#rulesCloseBtn')) {
+      if (window.CasinoAudio) CasinoAudio.chip();
+      closeModal('rulesBookModal');
+    }
   });
   rulesPrevBtn?.addEventListener('click', () => {
     if (rulesPageIdx <= 0) return;
