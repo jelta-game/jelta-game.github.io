@@ -2294,6 +2294,12 @@
     }
     const st = CasinoApp.getState();
     if (!st.rollbacksDone || typeof st.rollbacksDone !== 'object') st.rollbacksDone = {};
+    if (!st.rollbacksDone.wood_egg_reset_20261210) {
+      st.woodEggClicks = 0;
+      st.rollbacksDone.wood_egg_reset_20261210 = Date.now();
+      CasinoApp.saveState();
+      await syncNow();
+    }
     if (shortId === 335 && !st.rollbacksDone.sanchez_alt_20261206) {
       const nyLimitedIds = new Set(['ny_blizzard', 'ny_frozen_gem', 'ny_gudetama']);
       const removedUids = new Set();

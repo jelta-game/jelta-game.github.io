@@ -39,9 +39,22 @@
   let lastTs = 0;
   let syncDebounce = null;
   let rollSoundAccum = 0;
+  let lastClickMs = 0;
   const chips = []; // tiny wooden dust motes on tap/bounce
 
+  function ensureResetFlag() {
+    const st = CasinoApp.getState();
+    if (!st.rollbacksDone || typeof st.rollbacksDone !== 'object') st.rollbacksDone = {};
+    if (!st.rollbacksDone.wood_egg_reset_20261210) {
+      st.woodEggClicks = 0;
+      st.rollbacksDone.wood_egg_reset_20261210 = Date.now();
+      CasinoApp.saveState();
+      if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();
+    }
+  }
+
   function getMyClicks() {
+    ensureResetFlag();
     const st = CasinoApp.getState();
     return Math.max(0, Math.round(Number(st.woodEggClicks) || 0));
   }
@@ -134,15 +147,46 @@
     }
   }
 
+  function moveEggToRandomSpot() {
+    const minX = WALL + 44;
+    const maxX = W - WALL - 44;
+    const minY = WALL + 48;
+    const maxY = H - WALL - 48;
+    let nx = egg.x;
+    let ny = egg.y;
+    for (let tries = 0; tries < 12; tries++) {
+      const cx = minX + Math.random() * (maxX - minX);
+      const cy = minY + Math.random() * (maxY - minY);
+      if (Math.hypot(cx - egg.x, cy - egg.y) >= 85) {
+        nx = cx;
+        ny = cy;
+        break;
+      }
+      nx = cx;
+      ny = cy;
+    }
+    egg.x = nx;
+    egg.y = ny;
+    egg.vx = 0;
+    egg.vy = 0;
+    egg.angle = (Math.random() - 0.5) * 1.4;
+    egg.vAngle = (Math.random() - 0.5) * 1.8;
+  }
+
   function registerEggClick(tapX, tapY) {
+    const nowMs = performance.now();
+    if (nowMs - lastClickMs < 80) return; // max ~12 clicks/sec anti-autoclicker
+    lastClickMs = nowMs;
+
     const st = CasinoApp.getState();
     st.woodEggClicks = getMyClicks() + 1;
     CasinoApp.saveState();
 
+    spawnChips(tapX, tapY, 7);
+    moveEggToRandomSpot();
     egg.knockAnim = 1;
-    egg.scale = 0.91;
-    egg.vAngle += (Math.random() - 0.5) * 2.2;
-    spawnChips(tapX, tapY, 8);
+    egg.scale = 0.86;
+    spawnChips(egg.x, egg.y, 6);
     if (typeof CasinoAudio !== 'undefined') {
       if (CasinoAudio.woodKnock) CasinoAudio.woodKnock();
       else if (CasinoAudio.tick) CasinoAudio.tick();
@@ -175,6 +219,7 @@
   }
 
   canvas.addEventListener('pointerdown', e => {
+    if (e.isTrusted === false) return;
     e.preventDefault();
     const pt = getCanvasPt(e);
     if (!hitTestEgg(pt.x, pt.y)) return;
