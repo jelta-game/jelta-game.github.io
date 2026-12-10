@@ -143,7 +143,7 @@
     egg.scale = 0.91;
     egg.vAngle += (Math.random() - 0.5) * 2.2;
     spawnChips(tapX, tapY, 8);
-    if (window.CasinoAudio) {
+    if (typeof CasinoAudio !== 'undefined') {
       if (CasinoAudio.woodKnock) CasinoAudio.woodKnock();
       else if (CasinoAudio.tick) CasinoAudio.tick();
     }
@@ -205,10 +205,10 @@
     const stepDist = Math.hypot(dx, dy);
     movedDist += stepDist;
     rollSoundAccum += stepDist;
-    if (rollSoundAccum >= 30) {
+    if (rollSoundAccum >= 26) {
       rollSoundAccum = 0;
-      if (window.CasinoAudio && CasinoAudio.woodRollTick) {
-        CasinoAudio.woodRollTick(Math.min(1, stepDist / 18));
+      if (typeof CasinoAudio !== 'undefined' && CasinoAudio.woodRollTick) {
+        CasinoAudio.woodRollTick(Math.min(1, stepDist / 16));
       }
     }
 
@@ -254,7 +254,7 @@
         const spacing = Math.max(20, 44 - speed * 0.035);
         if (rollSoundAccum >= spacing) {
           rollSoundAccum = 0;
-          if (window.CasinoAudio && CasinoAudio.woodRollTick) {
+          if (typeof CasinoAudio !== 'undefined' && CasinoAudio.woodRollTick) {
             CasinoAudio.woodRollTick(Math.min(1, speed / 420));
           }
         }
@@ -281,7 +281,7 @@
       if (bounced && speed > 55) {
         egg.vAngle += (Math.random() - 0.5) * 3.5;
         spawnChips(egg.x, egg.y, 4);
-        if (window.CasinoAudio) {
+        if (typeof CasinoAudio !== 'undefined') {
           if (CasinoAudio.woodWallHit) CasinoAudio.woodWallHit(Math.min(1, speed / 460));
           else if (CasinoAudio.tick) CasinoAudio.tick();
         }

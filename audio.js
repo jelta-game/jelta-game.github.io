@@ -392,3 +392,4 @@ const CasinoAudio = (() => {
     }
   };
 })();
+window.CasinoAudio = CasinoAudio;
