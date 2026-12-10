@@ -42,21 +42,9 @@
   let lastClickMs = 0;
   const chips = []; // tiny wooden dust motes on tap/bounce
 
-  function ensureResetFlag() {
-    const st = CasinoApp.getState();
-    if (!st.rollbacksDone || typeof st.rollbacksDone !== 'object') st.rollbacksDone = {};
-    if (!st.rollbacksDone.wood_egg_reset_20261210) {
-      st.woodEggClicks = 0;
-      st.rollbacksDone.wood_egg_reset_20261210 = Date.now();
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();
-    }
-  }
-
   function getMyClicks() {
-    ensureResetFlag();
     const st = CasinoApp.getState();
-    return Math.max(0, Math.round(Number(st.woodEggClicks) || 0));
+    return Math.max(0, Math.round(Number(st.woodEggClicksV2) || 0));
   }
 
   function escapeHtml(s) {
@@ -78,7 +66,7 @@
     players.forEach(p => {
       if (!p || p.hidden) return;
       const sid = Number(p.shortId) || 0;
-      const c = Math.max(0, Math.round(Number(p.woodEggClicks) || 0));
+      const c = Math.max(0, Math.round(Number(p.woodEggClicksV2) || 0));
       if (sid > 0) {
         bySid.set(sid, {
           shortId: sid,
@@ -179,7 +167,7 @@
     lastClickMs = nowMs;
 
     const st = CasinoApp.getState();
-    st.woodEggClicks = getMyClicks() + 1;
+    st.woodEggClicksV2 = getMyClicks() + 1;
     CasinoApp.saveState();
 
     spawnChips(tapX, tapY, 7);
