@@ -28,6 +28,9 @@
 
   let dragging = false;
   let pointerId = null;
+  const activePointers = new Set();
+  let multiTouchTainted = false;
+  let lastMissAt = 0;
   let dragOffsetX = 0;
   let dragOffsetY = 0;
   let downX = 0;
@@ -161,12 +164,39 @@
     egg.vAngle = (Math.random() - 0.5) * 1.8;
   }
 
+  const HOURLY_CLICK_LIMIT = 1000;
+  const HOUR_MS = 60 * 60 * 1000;
+  let lastHourlyToastMs = 0;
+
   function registerEggClick(tapX, tapY) {
+    const st = CasinoApp.getState();
+    const nowServer = (window.CasinoCloud && window.CasinoCloud.now) ? window.CasinoCloud.now() : Date.now();
+    if ((Number(st.woodEggBanUntil) || 0) > nowServer) {
+      const dt = new Date(Number(st.woodEggBanUntil)).toLocaleDateString('ru-RU');
+      CasinoApp.toast(`🚫 Клики по деревянному яйцу заблокированы до ${dt}!`, 'error');
+      return;
+    }
     const nowMs = performance.now();
     if (nowMs - lastClickMs < 80) return; // max ~12 clicks/sec anti-autoclicker
     lastClickMs = nowMs;
 
-    const st = CasinoApp.getState();
+    // 1 000 clicks/hour cap (server-synced clock so PC clock changes can't bypass it)
+    const hrStart = Number(st.woodEggHourStart) || 0;
+    if (!hrStart || nowServer - hrStart >= HOUR_MS) {
+      st.woodEggHourStart = nowServer;
+      st.woodEggHourCount = 0;
+    }
+    const hrCount = Math.max(0, Math.round(Number(st.woodEggHourCount) || 0));
+    if (hrCount >= HOURLY_CLICK_LIMIT) {
+      if (nowMs - lastHourlyToastMs > 2500) {
+        lastHourlyToastMs = nowMs;
+        const minsLeft = Math.max(1, Math.ceil((st.woodEggHourStart + HOUR_MS - nowServer) / 60000));
+        CasinoApp.toast(`⏳ Лимит 1 000 кликов в час! Попробуйте снова через ${minsLeft} мин.`, 'info');
+      }
+      return;
+    }
+
+    st.woodEggHourCount = hrCount + 1;
     st.woodEggClicksV2 = getMyClicks() + 1;
     CasinoApp.saveState();
 
@@ -209,8 +239,19 @@
   canvas.addEventListener('pointerdown', e => {
     if (e.isTrusted === false) return;
     e.preventDefault();
+    activePointers.add(e.pointerId);
     const pt = getCanvasPt(e);
-    if (!hitTestEgg(pt.x, pt.y)) return;
+    const hit = hitTestEgg(pt.x, pt.y);
+    if (!hit) {
+      lastMissAt = performance.now();
+    }
+    if (activePointers.size > 1) {
+      // Simultaneous tap elsewhere / multi-touch invalidates the click!
+      multiTouchTainted = true;
+      return;
+    }
+    if (!hit) return;
+    multiTouchTainted = false;
     dragging = true;
     pointerId = e.pointerId;
     dragOffsetX = egg.x - pt.x;
@@ -257,11 +298,17 @@
   });
 
   function endDrag(e) {
-    if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) return;
+    activePointers.delete(e.pointerId);
+    if (!dragging || (pointerId !== null && e.pointerId !== pointerId)) {
+      if (activePointers.size === 0) multiTouchTainted = false;
+      return;
+    }
     const pt = getCanvasPt(e);
     dragging = false;
     pointerId = null;
-    if (movedDist < 10) {
+    const tainted = multiTouchTainted || activePointers.size > 0 || (performance.now() - lastMissAt < 220);
+    if (activePointers.size === 0) multiTouchTainted = false;
+    if (movedDist < 10 && !tainted) {
       egg.vx *= 0.15;
       egg.vy *= 0.15;
       registerEggClick(pt.x, pt.y);

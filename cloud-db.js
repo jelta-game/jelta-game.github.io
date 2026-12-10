@@ -213,6 +213,8 @@
       towerBest: Math.max(0, Math.round(Number(st.towerBest) || 0)),
       panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
       woodEggClicksV2: Math.max(0, Math.round(Number(st.woodEggClicksV2) || 0)),
+      woodEggBanUntil: Number(st.woodEggBanUntil) || 0,
+      recentOps: Array.isArray(st.gameHistory) ? st.gameHistory.slice(0, 40) : [],
       createdAt,
       updatedAt: ts
     };
@@ -2513,6 +2515,21 @@
           st.farmBanUntil = Number(act.until) || 0;
           CasinoApp.toast(st.farmBanUntil > Date.now() ? '🚫 Доступ к разделу «Фарм» ограничен администратором' : '✅ Бан раздела «Фарм» снят!', 'info');
           changed = true;
+        } else if (act.type === 'wood_egg_ban') {
+          st.woodEggBanUntil = Number(act.until) || 0;
+          CasinoApp.toast(st.woodEggBanUntil > serverNow() ? '🚫 Доступ к кликам по деревянному яйцу ограничен администратором' : '✅ Бан в деревянном яйце снят!', 'info');
+          changed = true;
+        } else if (act.type === 'take_wood_clicks') {
+          const amt = Math.max(0, Math.floor(Number(act.amount) || 0));
+          st.woodEggClicksV2 = Math.max(0, (Number(st.woodEggClicksV2) || 0) - amt);
+          CasinoApp.toast(`🪵 Администратор снял ${CasinoApp.formatNum(amt)} кликов в деревянном яйце`, 'info');
+          if (window.CasinoWoodEgg && window.CasinoWoodEgg.refresh) window.CasinoWoodEgg.refresh();
+          changed = true;
+        } else if (act.type === 'zero_wood_clicks') {
+          st.woodEggClicksV2 = 0;
+          CasinoApp.toast('🪵 Администратор обнулил ваши клики в деревянном яйце', 'info');
+          if (window.CasinoWoodEgg && window.CasinoWoodEgg.refresh) window.CasinoWoodEgg.refresh();
+          changed = true;
         }
         st.appliedAdminActions[actId] = Date.now();
       }
@@ -2538,6 +2555,13 @@
     const banDaysInput = document.getElementById('adminFarmBanDaysInput');
     const farmBanBtn = document.getElementById('adminFarmBanBtn');
     const farmUnbanBtn = document.getElementById('adminFarmUnbanBtn');
+    const takeWoodClicksInput = document.getElementById('adminTakeWoodClicksInput');
+    const takeWoodClicksBtn = document.getElementById('adminTakeWoodClicksBtn');
+    const zeroWoodClicksBtn = document.getElementById('adminZeroWoodClicksBtn');
+    const woodBanDaysInput = document.getElementById('adminWoodBanDaysInput');
+    const woodBanBtn = document.getElementById('adminWoodBanBtn');
+    const woodUnbanBtn = document.getElementById('adminWoodUnbanBtn');
+    const targetOpsListEl = document.getElementById('adminTargetOpsList');
     const delAccBtn = document.getElementById('adminDeleteAccBtn');
     if (!openBtn) return;
 
@@ -2586,7 +2610,27 @@
         if (cardEl) cardEl.classList.remove('hidden');
         if (nameEl) nameEl.textContent = `${p.nick || ('Игрок ' + num)} (#${num})${p.hidden ? ' [СКРЫТ]' : ''}`;
         if (statsEl) {
-          statsEl.textContent = `Баланс: ${CasinoApp.formatNum(p.balance || 0)} 🥚 • NFT: ${CasinoApp.formatNum(p.nftWorth || 0)} 🥚 • Игр: ${p.gamesPlayed || 0}`;
+          const woodBanTag = (Number(p.woodEggBanUntil) || 0) > serverNow() ? ' • 🚫 Бан яйца' : '';
+          statsEl.textContent = `Баланс: ${CasinoApp.formatNum(p.balance || 0)} 🥚 • NFT: ${CasinoApp.formatNum(p.nftWorth || 0)} 🥚 • Игр: ${p.gamesPlayed || 0} • 🪵 Кликов: ${CasinoApp.formatNum(p.woodEggClicksV2 || 0)}${woodBanTag}`;
+        }
+        if (targetOpsListEl) {
+          const ops = Array.isArray(p.recentOps) ? p.recentOps : (p.recentOps && typeof p.recentOps === 'object' ? Object.values(p.recentOps) : []);
+          if (ops.length === 0) {
+            targetOpsListEl.innerHTML = '<span class="subtle-hint" style="margin:0">История операций появится после следующего захода игрока на обновлённый сайт.</span>';
+          } else {
+            targetOpsListEl.innerHTML = ops.slice(0, 40).map(op => {
+              if (!op) return '';
+              const dt = op.t ? new Date(op.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+              const net = (Number(op.payout) || 0) - (Number(op.bet) || 0);
+              const col = net > 0 ? '#4ade80' : (net < 0 ? '#f87171' : '#cbd5e1');
+              const sign = net > 0 ? '+' : '';
+              return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,0.03)">
+                <span style="color:var(--text-muted);flex-shrink:0">${dt}</span>
+                <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${escapeHtml(op.game || 'Операция')}</strong>${op.detail ? ` — ${escapeHtml(op.detail)}` : ''}</span>
+                <strong style="color:${col};flex-shrink:0">${net !== 0 ? `${sign}${CasinoApp.formatNum(net)} 🥚` : '—'}</strong>
+              </div>`;
+            }).join('');
+          }
         }
         if (nftsListEl) {
           nftsListEl.innerHTML = '';
@@ -2738,6 +2782,91 @@
         CasinoApp.toast('Ошибка записи', 'error');
       } finally {
         farmUnbanBtn.disabled = false;
+      }
+    });
+
+    takeWoodClicksBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      const amt = Math.floor(Number(takeWoodClicksInput?.value) || 0);
+      if (amt <= 0) { CasinoApp.toast('Введите количество кликов для снятия', 'error'); return; }
+      takeWoodClicksBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'take_wood_clicks', amount: amt });
+        const nextClicks = Math.max(0, (Number(currentTarget.woodEggClicksV2) || 0) - amt);
+        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ woodEggClicksV2: nextClicks })
+        });
+        if (takeWoodClicksInput) takeWoodClicksInput.value = '';
+        CasinoApp.toast(`🪵 Снято ${CasinoApp.formatNum(amt)} кликов у #${currentTarget.shortId}`, 'win');
+        await loadTarget(currentTarget.shortId);
+        if (window.CasinoWoodEgg && window.CasinoWoodEgg.refresh) window.CasinoWoodEgg.refresh();
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи', 'error');
+      } finally {
+        takeWoodClicksBtn.disabled = false;
+      }
+    });
+
+    zeroWoodClicksBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      if (!confirm(`Обнулить клики в деревянном яйце игроку #${currentTarget.shortId}?`)) return;
+      zeroWoodClicksBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'zero_wood_clicks' });
+        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ woodEggClicksV2: 0 })
+        });
+        CasinoApp.toast(`🪵 Клики игрока #${currentTarget.shortId} обнулены`, 'win');
+        await loadTarget(currentTarget.shortId);
+        if (window.CasinoWoodEgg && window.CasinoWoodEgg.refresh) window.CasinoWoodEgg.refresh();
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи', 'error');
+      } finally {
+        zeroWoodClicksBtn.disabled = false;
+      }
+    });
+
+    woodBanBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      const days = Math.max(1, Math.floor(Number(woodBanDaysInput?.value) || 7));
+      const until = serverNow() + days * 24 * 60 * 60 * 1000;
+      woodBanBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'wood_egg_ban', until });
+        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ woodEggBanUntil: until })
+        });
+        CasinoApp.toast(`🚫 Игроку #${currentTarget.shortId} выдан бан в деревянном яйце на ${days} дн.`, 'win');
+        await loadTarget(currentTarget.shortId);
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи', 'error');
+      } finally {
+        woodBanBtn.disabled = false;
+      }
+    });
+
+    woodUnbanBtn?.addEventListener('click', async () => {
+      if (!assertFounder() || !currentTarget) return;
+      woodUnbanBtn.disabled = true;
+      try {
+        await queueAdminAction(currentTarget.shortId, { type: 'wood_egg_ban', until: 0 });
+        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ woodEggBanUntil: 0 })
+        });
+        CasinoApp.toast(`✅ Бан в деревянном яйце снят с #${currentTarget.shortId}`, 'win');
+        await loadTarget(currentTarget.shortId);
+      } catch (_) {
+        CasinoApp.toast('Ошибка записи', 'error');
+      } finally {
+        woodUnbanBtn.disabled = false;
       }
     });
 

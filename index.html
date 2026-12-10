@@ -2359,6 +2359,25 @@
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+          <input type="number" id="adminTakeWoodClicksInput" placeholder="Снять клики (яйцо)" min="1" step="100" style="flex:1;min-width:140px;height:36px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px" />
+          <button type="button" class="btn-secondary btn-sm" id="adminTakeWoodClicksBtn">🪵 Снять клики</button>
+          <button type="button" class="btn-secondary btn-sm" id="adminZeroWoodClicksBtn">Обнулить клики</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
+          <input type="number" id="adminWoodBanDaysInput" value="7" min="1" max="36500" style="width:92px;height:36px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px" />
+          <button type="button" class="btn-secondary btn-sm" id="adminWoodBanBtn">🚫 Бан в яйце (дней)</button>
+          <button type="button" class="btn-secondary btn-sm" id="adminWoodUnbanBtn">✅ Разбан в яйце</button>
+        </div>
+
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+          <div class="control-label" style="margin-bottom:6px">📜 Последние операции игрока (до 40 шт.):</div>
+          <div id="adminTargetOpsList" style="display:flex;flex-direction:column;gap:4px;max-height:190px;overflow-y:auto;font-size:0.78rem;background:rgba(0,0,0,0.22);border:1px solid var(--border);border-radius:8px;padding:8px">
+            <span class="subtle-hint" style="margin:0">Выберите игрока…</span>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
           <input type="number" id="adminFarmBanDaysInput" value="24455" min="1" max="36500" style="width:110px;height:36px;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px" />
           <button type="button" class="btn-secondary btn-sm" id="adminFarmBanBtn">🚫 Бан Фарма (дней)</button>
           <button type="button" class="btn-secondary btn-sm" id="adminFarmUnbanBtn">✅ Снять бан Фарма</button>
@@ -2486,7 +2505,7 @@
   <script src="deposits.js?v=20261208v9"></script>
   <script src="progress.js?v=20261208v9"></script>
   <script src="daily.js?v=20261208v9"></script>
-  <script src="wood-egg.js?v=20261210v7"></script>
-  <script src="cloud-db.js?v=20261210v7"></script>
+  <script src="wood-egg.js?v=20261210v10"></script>
+  <script src="cloud-db.js?v=20261210v8"></script>
 </body>
 </html>
