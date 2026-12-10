@@ -38,6 +38,7 @@
   let lastMoveT = 0;
   let lastTs = 0;
   let syncDebounce = null;
+  let rollSoundAccum = 0;
   const chips = []; // tiny wooden dust motes on tap/bounce
 
   function getMyClicks() {
@@ -142,7 +143,10 @@
     egg.scale = 0.91;
     egg.vAngle += (Math.random() - 0.5) * 2.2;
     spawnChips(tapX, tapY, 8);
-    if (window.CasinoAudio && CasinoAudio.tick) CasinoAudio.tick();
+    if (window.CasinoAudio) {
+      if (CasinoAudio.woodKnock) CasinoAudio.woodKnock();
+      else if (CasinoAudio.tick) CasinoAudio.tick();
+    }
 
     renderLeaderboardAndCounters();
 
@@ -198,7 +202,15 @@
     const dt = Math.max(0.008, (now - lastMoveT) / 1000);
     const dx = pt.x - lastMoveX;
     const dy = pt.y - lastMoveY;
-    movedDist += Math.hypot(dx, dy);
+    const stepDist = Math.hypot(dx, dy);
+    movedDist += stepDist;
+    rollSoundAccum += stepDist;
+    if (rollSoundAccum >= 30) {
+      rollSoundAccum = 0;
+      if (window.CasinoAudio && CasinoAudio.woodRollTick) {
+        CasinoAudio.woodRollTick(Math.min(1, stepDist / 18));
+      }
+    }
 
     egg.x = Math.max(WALL + egg.rx, Math.min(W - WALL - egg.rx, pt.x + dragOffsetX));
     egg.y = Math.max(WALL + egg.ry, Math.min(H - WALL - egg.ry, pt.y + dragOffsetY));
@@ -230,9 +242,23 @@
     egg.knockAnim = Math.max(0, egg.knockAnim - dt * 4.5);
 
     if (!dragging) {
+      const prevX = egg.x;
+      const prevY = egg.y;
       egg.x += egg.vx * dt;
       egg.y += egg.vy * dt;
       egg.angle += egg.vAngle * dt;
+
+      const speed = Math.hypot(egg.vx, egg.vy);
+      if (speed > 32) {
+        rollSoundAccum += Math.hypot(egg.x - prevX, egg.y - prevY);
+        const spacing = Math.max(20, 44 - speed * 0.035);
+        if (rollSoundAccum >= spacing) {
+          rollSoundAccum = 0;
+          if (window.CasinoAudio && CasinoAudio.woodRollTick) {
+            CasinoAudio.woodRollTick(Math.min(1, speed / 420));
+          }
+        }
+      }
 
       // Wooden floor friction
       const damp = Math.pow(0.06, dt);
@@ -252,10 +278,13 @@
       if (egg.y < minY) { egg.y = minY; egg.vy = Math.abs(egg.vy) * 0.58; bounced = true; }
       else if (egg.y > maxY) { egg.y = maxY; egg.vy = -Math.abs(egg.vy) * 0.58; bounced = true; }
 
-      if (bounced && Math.hypot(egg.vx, egg.vy) > 65) {
+      if (bounced && speed > 55) {
         egg.vAngle += (Math.random() - 0.5) * 3.5;
         spawnChips(egg.x, egg.y, 4);
-        if (window.CasinoAudio && CasinoAudio.tick) CasinoAudio.tick();
+        if (window.CasinoAudio) {
+          if (CasinoAudio.woodWallHit) CasinoAudio.woodWallHit(Math.min(1, speed / 460));
+          else if (CasinoAudio.tick) CasinoAudio.tick();
+        }
       }
     }
 

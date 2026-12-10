@@ -351,6 +351,44 @@ const CasinoAudio = (() => {
       playSweep(320, 72, 0.55, 'sawtooth', 0.085, 0.03);
       playTone(196, 0.35, 'triangle', 0.08, 0.14);
       playTone(146.83, 0.48, 'triangle', 0.09, 0.30);
+    },
+    // Wooden Casket Egg: 5 random hollow wood-knock variations on click
+    woodKnock() {
+      const variants = [
+        { f1: 245, f2: 520, nf: 1450, q: 3.4, dur: 0.065, vol: 0.13 }, // warm hollow oak tap
+        { f1: 310, f2: 670, nf: 1850, q: 4.1, dur: 0.055, vol: 0.12 }, // crisp woodblock knock
+        { f1: 198, f2: 430, nf: 1180, q: 3.0, dur: 0.078, vol: 0.14 }, // deep walnut casket thump
+        { f1: 355, f2: 760, nf: 2150, q: 4.6, dur: 0.048, vol: 0.11 }, // bright lid rim click
+        { f1: 278, f2: 595, nf: 1620, q: 3.7, dur: 0.062, vol: 0.125 } // classic double-walled knock
+      ];
+      const v = variants[Math.floor(Math.random() * variants.length)];
+      const jitter = 0.94 + Math.random() * 0.12;
+      playSweep(v.f1 * jitter, v.f1 * 0.62 * jitter, v.dur, 'triangle', v.vol, 0);
+      playTone(v.f2 * jitter, v.dur * 0.55, 'sine', v.vol * 0.52, 0.002);
+      playNoise(0.028, v.nf * jitter, v.vol * 0.58, 0, v.q);
+    },
+    // Wooden Casket Egg: 4 random crate wall bump thuds scaled by bounce speed
+    woodWallHit(intensity = 0.7) {
+      const k = Math.max(0.25, Math.min(1, intensity));
+      const variants = [
+        { f1: 148, f2: 310, nf: 920 },
+        { f1: 175, f2: 365, nf: 1080 },
+        { f1: 132, f2: 280, nf: 820 },
+        { f1: 162, f2: 340, nf: 990 }
+      ];
+      const v = variants[Math.floor(Math.random() * variants.length)];
+      const j = 0.93 + Math.random() * 0.14;
+      playSweep(v.f1 * j, 68, 0.095, 'triangle', 0.14 * k, 0);
+      playTone(v.f2 * j, 0.045, 'sine', 0.055 * k, 0.003);
+      playNoise(0.036, v.nf * j, 0.075 * k, 0, 2.4);
+    },
+    // Wooden Casket Egg: 5 subtle random rolling-on-wood grain ticks
+    woodRollTick(speedNorm = 0.5) {
+      const k = Math.max(0.18, Math.min(1, speedNorm));
+      const pitches = [185, 220, 255, 290, 330];
+      const f = pitches[Math.floor(Math.random() * pitches.length)] * (0.92 + Math.random() * 0.16);
+      playTone(f, 0.032, 'triangle', 0.042 * k, 0);
+      playNoise(0.024, 900 + Math.random() * 850, 0.032 * k, 0, 3.2);
     }
   };
 })();

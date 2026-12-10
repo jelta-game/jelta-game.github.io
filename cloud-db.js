@@ -273,8 +273,8 @@
   async function pullFromCloud(opts = {}) {
     if (!isCloudConfigured() || isPulling) return false;
     const isStartup = Boolean(opts.isStartup);
-    // Don't overwrite an unsent local bet that is about to flush
-    if (!isStartup && hasPendingLocalSync) return false;
+    // Don't overwrite an unsent local bet or a freshly credited incoming mail transfer!
+    if (!isStartup && (hasPendingLocalSync || (Date.now() - lastMailCreditAt < 10000))) return false;
 
     isPulling = true;
     let appliedRemote = false;
@@ -831,6 +831,7 @@
   }
 
   let isFetchingMail = false;
+  let lastMailCreditAt = 0;
   let livePromosByCode = {};
   async function fetchMail(markSeen = false) {
     if (!isCloudConfigured() || isFetchingMail || !initialPullDone) return;
@@ -921,6 +922,10 @@
       }
 
       if (autoCreditedAny) {
+        lastMailCreditAt = Date.now();
+        const curSt = CasinoApp.getState();
+        curSt.updatedAt = Math.max(serverNow(), (Number(curSt.updatedAt) || 0) + 5000);
+        CasinoApp.saveState();
         CasinoAudio.winTier(35);
         await syncNow();
         refreshLeaderboard();
