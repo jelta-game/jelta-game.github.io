@@ -3,6 +3,7 @@
 (() => {
   const BASE_REWARD = 50;
   const REWARD_STEP = 5;
+  const MAX_REWARD = 300;
 
   const canvas = document.getElementById('flappyCanvas');
   const statusEl = document.getElementById('flappyStatus');
@@ -174,7 +175,7 @@
       if (!p.passed && p.x + PIPE_W < bird.x) {
         p.passed = true;
         score++;
-        const gain = BASE_REWARD + (score - 1) * REWARD_STEP;
+        const gain = Math.min(MAX_REWARD, BASE_REWARD + (score - 1) * REWARD_STEP);
 
         runEarned += gain;
         const st = CasinoApp.getState();

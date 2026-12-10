@@ -1,9 +1,9 @@
 // JELTA — Flip the Omelette ("Переверни Омлет") Farm Mini-Game
 // Rectangular brick-shaped Gudetama omelette (random omelette shade every session!).
-// Progressive reward: 1st hit = +50 🥚, every next hit +5 🥚 more (50, 55, 60, 65...), while the hit zone shrinks!
+// Progressive reward: 1st hit = +50 🥚, every next hit +10 🥚 more (50, 60, 70, 80...), while the hit zone shrinks!
 (() => {
   const BASE_REWARD = 50;
-  const REWARD_STEP = 5;
+  const REWARD_STEP = 10;
 
   const canvas = document.getElementById('panflipCanvas');
   const statusEl = document.getElementById('panflipStatus');
@@ -216,7 +216,7 @@
     CasinoAudio.chip();
     if (statusEl) {
       statusEl.className = 'match3-status';
-      statusEl.textContent = 'Ловите бегунок в зелёной зоне! 1-й бросок +50 🥚, далее +5 🥚 каждый раз';
+      statusEl.textContent = 'Ловите бегунок в зелёной зоне! 1-й бросок +50 🥚, далее +10 🥚 каждый раз';
     }
   }
 

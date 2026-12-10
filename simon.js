@@ -115,11 +115,17 @@
     }
   }
 
+  let hasStartedOnce = false;
+
   async function startGame() {
     if (phase === 'showing') return;
     CasinoAudio.chip();
-    pickRandomSimonPads();
-    renderPads();
+    if (hasStartedOnce) {
+      pickRandomSimonPads();
+      renderPads();
+    } else {
+      hasStartedOnce = true;
+    }
     round = 1;
     sequence = [
       Math.floor(Math.random() * NFT_PADS.length),

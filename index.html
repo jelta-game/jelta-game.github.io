@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261208v10" />
+  <link rel="stylesheet" href="styles.css?v=20261210v3" />
   <script>
     (function () {
       try {
@@ -173,6 +173,15 @@
           </div>
           <button type="button" class="btn-topup" id="refillBtn" title="Додеп: поднимает баланс до 100 (доступно при балансе ниже 100)">Додеп</button>
         </div>
+
+        <!-- Mysterious Wooden Casket Egg Button (left of Bank) -->
+        <button type="button" class="wood-egg-hero-btn" id="woodEggOpenBtn" title="Яйцо" aria-label="Яйцо">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2.5C7.8 2.5 5 9.2 5 14.2C5 18.7 8 21.5 12 21.5C16 21.5 19 18.7 19 14.2C19 9.2 16.2 2.5 12 2.5Z"/>
+            <path d="M5.4 13.2Q12 15.2 18.6 13.2" stroke-width="1.6"/>
+            <circle cx="12" cy="14.2" r="1.4" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
 
         <!-- Bank Vault Button -->
         <button type="button" class="bank-pill" id="bankOpenBtn" title="Банк комиссии 1% (взлом сейфа)">
@@ -1489,7 +1498,7 @@
                 <span class="meta-chip">Всего: <strong class="mono-gold" id="flappyTotalEarned">0</strong> 🥚</span>
               </div>
             </div>
-            <p class="subtle-hint" style="margin:0 0 12px">Тапайте по экрану или жмите <kbd>Пробел</kbd>: первая труба даёт <strong class="mono-gold">+50 🥚</strong>, а каждая следующая на <strong class="mono-gold">+5 🥚</strong> больше (55, 60, 65…)</p>
+            <p class="subtle-hint" style="margin:0 0 12px">Тапайте по экрану или жмите <kbd>Пробел</kbd>: первая труба даёт <strong class="mono-gold">+50 🥚</strong>, а каждая следующая на <strong class="mono-gold">+5 🥚</strong> больше (до <strong class="mono-gold">300 🥚</strong> за трубу)</p>
 
             <div class="flappy-stage-wrap">
               <canvas id="flappyCanvas" width="360" height="460"></canvas>
@@ -1533,7 +1542,7 @@
                 <span class="meta-chip">Всего: <strong class="mono-gold" id="panflipTotalEarned">0</strong> 🥚</span>
               </div>
             </div>
-            <p class="subtle-hint" style="margin:0 0 12px">Ловите бегунок в зелёной зоне! 1-й бросок даёт <strong class="mono-gold">+50 🥚</strong>, далее на <strong class="mono-gold">+5 🥚</strong> больше (55, 60, 65…), а зона постепенно сужается!</p>
+            <p class="subtle-hint" style="margin:0 0 12px">Ловите бегунок в зелёной зоне! 1-й бросок даёт <strong class="mono-gold">+50 🥚</strong>, далее на <strong class="mono-gold">+10 🥚</strong> больше (60, 70, 80…), а зона постепенно сужается!</p>
 
             <div class="flappy-stage-wrap">
               <canvas id="panflipCanvas" width="360" height="420"></canvas>
@@ -1651,6 +1660,30 @@
         <span>JELTA • Развлекательная игра на виртуальные золотые яйца.</span>
       </div>
     </footer>
+  </div>
+
+  <!-- Mysterious Wooden Casket Egg Modal -->
+  <div class="modal-backdrop hidden" id="woodEggModal" role="dialog" aria-modal="true" aria-label="Яйцо">
+    <div class="surface-card modal-box wood-egg-modal">
+      <div class="card-header">
+        <div class="wood-egg-counters">
+          <span class="meta-chip">🪵 Кликов: <strong class="mono-gold" id="woodEggTotalClicks">0</strong></span>
+          <span class="meta-chip">Ваши: <strong class="mono-gold" id="woodEggMyClicks">0</strong></span>
+        </div>
+        <button type="button" class="btn-secondary btn-sm modal-close" id="woodEggCloseBtn" data-close="woodEggModal" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div class="wood-egg-box-wrap">
+        <canvas id="woodEggCanvas" width="380" height="300"></canvas>
+      </div>
+
+      <div class="wood-egg-top-wrap">
+        <div class="wood-egg-top-title">🏆 Топ кликов</div>
+        <div class="wood-egg-top-list" id="woodEggTopList">
+          <div class="activity-empty">Пока никто не кликал…</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Interactive Rules Book Modal -->
@@ -2446,13 +2479,14 @@
   <script src="quiz.js?v=20261208v9"></script>
   <script src="cups.js?v=20261208v9"></script>
   <script src="coinflip.js?v=20261208v9"></script>
-  <script src="simon.js?v=20261208v9"></script>
-  <script src="flappy.js?v=20261208v9"></script>
+  <script src="simon.js?v=20261210v1"></script>
+  <script src="flappy.js?v=20261210v1"></script>
   <script src="tower.js?v=20261208v9"></script>
-  <script src="panflip.js?v=20261208v9"></script>
+  <script src="panflip.js?v=20261210v1"></script>
   <script src="deposits.js?v=20261208v9"></script>
   <script src="progress.js?v=20261208v9"></script>
   <script src="daily.js?v=20261208v9"></script>
-  <script src="cloud-db.js?v=20261208v10"></script>
+  <script src="wood-egg.js?v=20261210v2"></script>
+  <script src="cloud-db.js?v=20261210v2"></script>
 </body>
 </html>

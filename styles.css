@@ -5340,6 +5340,113 @@ body.modal-open {
   background: rgba(254, 249, 195, 0.92) !important;
   border-color: rgba(202, 138, 4, 0.45) !important;
 }
+
+/* ==================== MYSTERIOUS WOODEN CASKET EGG MODAL ==================== */
+.wood-egg-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 44px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(217, 119, 6, 0.65);
+  background: linear-gradient(155deg, rgba(124, 77, 37, 0.42), rgba(56, 26, 6, 0.72));
+  color: #fde68a;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(254, 240, 138, 0.22);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.wood-egg-hero-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  border-color: #fbbf24;
+  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.35), inset 0 1px 0 rgba(254, 240, 138, 0.35);
+}
+.wood-egg-hero-btn:active {
+  transform: scale(0.97);
+}
+.wood-egg-modal {
+  max-width: 440px !important;
+  width: 94vw;
+  background: linear-gradient(165deg, #1b130d 0%, #100b08 100%) !important;
+  border: 1.5px solid rgba(217, 119, 6, 0.42) !important;
+}
+.wood-egg-counters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wood-egg-box-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 14px;
+}
+#woodEggCanvas {
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(217, 119, 6, 0.35);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#woodEggCanvas:active {
+  cursor: grabbing;
+}
+.wood-egg-top-wrap {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+}
+.wood-egg-top-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 8px;
+}
+.wood-egg-top-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+.wood-egg-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.82rem;
+}
+.wood-egg-top-row.me {
+  background: rgba(245, 197, 24, 0.1);
+  border-color: rgba(245, 197, 24, 0.35);
+}
+.wet-rank {
+  min-width: 28px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+.wet-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.wet-name small {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.wet-val {
+  font-size: 0.84rem;
+}
 .craft-drop-tile .craft-card-glare {
   opacity: 0.06;
 }

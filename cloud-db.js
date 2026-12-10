@@ -212,6 +212,7 @@
       flappyBest: Math.max(0, Math.round(Number(st.flappyBest) || 0)),
       towerBest: Math.max(0, Math.round(Number(st.towerBest) || 0)),
       panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
+      woodEggClicks: Math.max(0, Math.round(Number(st.woodEggClicks) || 0)),
       createdAt,
       updatedAt: ts
     };
