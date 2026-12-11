@@ -152,7 +152,7 @@
   function getSortedCatalog() {
     if (!window.CasinoNFTs || !Array.isArray(window.CasinoNFTs.catalog)) return [];
     return window.CasinoNFTs.catalog
-      .filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom)
+      .filter(n => n && !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted && !n.upgradedBronze)
       .sort((a, b) => a.price - b.price);
   }
 

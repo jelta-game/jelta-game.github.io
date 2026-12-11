@@ -72,7 +72,7 @@
 
   function pickNftForSector(sec) {
     const cat = (window.CasinoNFTs && Array.isArray(window.CasinoNFTs.catalog))
-      ? window.CasinoNFTs.catalog.filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted)
+      ? window.CasinoNFTs.catalog.filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted && !n.upgradedBronze)
       : [];
     if (!cat.length) return null;
     if (sec.id === 'nft_jack') {

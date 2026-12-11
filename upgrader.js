@@ -124,7 +124,7 @@
 
   function renderTargetList(totalStake) {
     if (!upgTargetList || !window.CasinoNFTs) return;
-    const nonLimited = window.CasinoNFTs.catalog.filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted);
+    const nonLimited = window.CasinoNFTs.catalog.filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted && !n.upgradedBronze);
     const targets = totalStake > 0
       ? nonLimited.filter(n => n.price > totalStake)
       : nonLimited;

@@ -144,7 +144,7 @@
     const pinnedIds = (st.profile.pinnedNfts || [])
       .map(uid => st.nfts.find(x => x.uid === uid)?.id)
       .filter(Boolean)
-      .slice(0, 1);
+      .slice(0, 3);
     const ts = Number(st.updatedAt) || Date.now();
     const resolvedNick = resolveDisplayNick(st.profile.nick, shortId);
     // Keep cloud payload lightweight even with large local gameHistory
@@ -184,9 +184,13 @@
     const pinnedIds = (st.profile.pinnedNfts || [])
       .map(uid => st.nfts.find(x => x.uid === uid)?.id)
       .filter(Boolean)
-      .slice(0, 1);
+      .slice(0, 3);
     const ownedNfts = Array.isArray(st.nfts)
-      ? st.nfts.filter(x => x && x.id).map(x => ({ id: x.id, serial: Number(x.serial) || 0 }))
+      ? st.nfts.filter(x => x && x.id).map(x => {
+        const o = { id: x.id, serial: Number(x.serial) || 0 };
+        if (x.backdropId) o.backdropId = x.backdropId;
+        return o;
+      })
       : [];
     const depositedWorth = Array.isArray(st.deposits)
       ? st.deposits.reduce((sum, d) => sum + (Number(d && d.principal) || 0), 0)
@@ -491,7 +495,7 @@
         const isMe = resolvedSid === Number(shortId);
         const dispNick = resolveDisplayNick(p.nick, resolvedSid);
         const sid = `<span class="lb-sid">#${resolvedSid}</span>`;
-        const nftsHtml = (p.pinnedIds || []).slice(0, 1).map(nid => {
+        const nftsHtml = (p.pinnedIds || []).slice(0, 3).map(nid => {
           const def = window.CasinoNFTs?.getNftDef(nid);
           return def ? `<span class="pinned-nft-mini" title="${def.name}">${window.CasinoNFTs.renderNftSVG(def, 18)}</span>` : '';
         }).join('');
@@ -566,7 +570,7 @@
         const fSubVal = lbSortMode === 'networth' && fNftWorth > 0
           ? `Яйца: ${CasinoApp.formatNum(founderPlayer.balance || 0)} • NFT: ${CasinoApp.formatNum(fNftWorth)}`
           : `Пик: ${CasinoApp.formatNum(founderPlayer.peakBalance || founderPlayer.balance || 0)}`;
-        const fNftsHtml = (founderPlayer.pinnedIds || []).slice(0, 1).map(nid => {
+        const fNftsHtml = (founderPlayer.pinnedIds || []).slice(0, 3).map(nid => {
           const def = window.CasinoNFTs?.getNftDef(nid);
           return def ? `<span class="pinned-nft-mini" title="${def.name}">${window.CasinoNFTs.renderNftSVG(def, 18)}</span>` : '';
         }).join('');
@@ -895,8 +899,8 @@
           const st = CasinoApp.getState();
           incomingNfts.forEach(n => {
             const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-              ? window.CasinoNFTs.createNftInstance(n.id, n.serial)
-              : { uid: `${n.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id: n.id, serial: n.serial || (1 + Math.floor(Math.random() * 10000)) };
+              ? window.CasinoNFTs.createNftInstance(n.id, n.serial, n.backdropId || null)
+              : { uid: `${n.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id: n.id, serial: n.serial || (1 + Math.floor(Math.random() * 10000)), backdropId: n.backdropId || null };
             const def = window.CasinoNFTs?.getNftDef?.(n.id);
             if (n.soulbound || (def && def.custom)) inst.soulbound = true;
             st.nfts.push(inst);
@@ -2069,8 +2073,13 @@
             const isMine = m.senderId === playerId;
             const dt = new Date(m.t || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
             const avHtml = window.CasinoNFTs?.renderAvatarSVG ? window.CasinoNFTs.renderAvatarSVG(m.avatarId || 'count', 26) : '🥚';
-            const nftDef = m.pinnedNftId ? window.CasinoNFTs?.getNftDef(m.pinnedNftId) : null;
-            const nftHtml = nftDef ? `<span class="pinned-nft-mini" title="${nftDef.name}">${window.CasinoNFTs.renderNftSVG(nftDef, 16)}</span>` : '';
+            const chatPinnedIds = Array.isArray(m.pinnedNftIds)
+              ? m.pinnedNftIds.slice(0, 3)
+              : (m.pinnedNftId ? [m.pinnedNftId] : []);
+            const nftHtml = chatPinnedIds.map(nid => {
+              const nftDef = window.CasinoNFTs?.getNftDef(nid);
+              return nftDef ? `<span class="pinned-nft-mini" title="${nftDef.name}">${window.CasinoNFTs.renderNftSVG(nftDef, 16)}</span>` : '';
+            }).join('');
             const delBtnHtml = canModerate ? `<button type="button" class="chat-del-btn" data-chat-key="${escapeHtml(m._key || m.id || '')}" title="Удалить сообщение">✕</button>` : '';
             return `
               <div class="chat-msg ${isMine ? 'mine' : ''}">
@@ -2130,8 +2139,11 @@
     lastChatSendT = now;
     const st = CasinoApp.getState();
     const myNick = resolveDisplayNick(st.profile.nick, shortId);
-    const pinnedUid = (st.profile.pinnedNfts || [])[0];
-    const pinnedNftId = pinnedUid ? st.nfts.find(x => x.uid === pinnedUid)?.id || null : null;
+    const pinnedNftIds = (st.profile.pinnedNfts || [])
+      .map(uid => st.nfts.find(x => x.uid === uid)?.id)
+      .filter(Boolean)
+      .slice(0, 3);
+    const pinnedNftId = pinnedNftIds[0] || null;
     const msgId = `m_${now}_${Math.random().toString(36).slice(2, 6)}`;
     chatInput.value = '';
     try {
@@ -2146,6 +2158,7 @@
           nickColor: st.profile.nickColor || '',
           avatarId: st.profile.avatarId || 'count',
           pinnedNftId,
+          pinnedNftIds,
           text,
           t: now
         })
@@ -2401,6 +2414,23 @@
       CasinoApp.applyRemoteState({ ...st }, Date.now());
       await syncNow();
       CasinoApp.toast('✅ Аккаунт Apple_iiii (#718) полностью восстановлен!', 'win');
+    }
+    if (shortId === 716 && !st.rollbacksDone.founder_rm_synth4082_20261211) {
+      const remUids = new Set();
+      let removedOne = false;
+      st.nfts = (st.nfts || []).filter(item => {
+        if (!removedOne && item && item.id === 'craft_synthwave' && Number(item.serial) === 4082) {
+          removedOne = true;
+          if (item.uid) remUids.add(item.uid);
+          return false;
+        }
+        return true;
+      });
+      if (st.profile) st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !remUids.has(u));
+      st.rollbacksDone.founder_rm_synth4082_20261211 = Date.now();
+      CasinoApp.applyRemoteState({ ...st }, Date.now());
+      await syncNow();
+      if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
     }
     if (shortId === 716 && !st.rollbacksDone.founder_restore_20261206) {
       if (!st.profile) st.profile = { nick: 'желток фаундер', avatarId: 'count', pinnedNfts: [] };

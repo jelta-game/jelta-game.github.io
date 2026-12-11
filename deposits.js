@@ -530,7 +530,7 @@
         const st = CasinoApp.getState();
         const nftDef = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(dep.nftId) : null;
         const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-          ? window.CasinoNFTs.createNftInstance(dep.nftId, dep.nftSerial)
+          ? window.CasinoNFTs.createNftInstance(dep.nftId, dep.nftSerial, dep.nftBackdropId || null)
           : { uid: `${dep.nftId}_${Date.now()}`, id: dep.nftId, serial: dep.nftSerial || 1 };
         st.nfts.push(inst);
         CasinoApp.credit(dep.profit, true);
@@ -595,7 +595,7 @@
         deps.splice(idx, 1);
         const st = CasinoApp.getState();
         const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-          ? window.CasinoNFTs.createNftInstance(dep.nftId, dep.nftSerial)
+          ? window.CasinoNFTs.createNftInstance(dep.nftId, dep.nftSerial, dep.nftBackdropId || null)
           : { uid: `${dep.nftId}_${Date.now()}`, id: dep.nftId, serial: dep.nftSerial || 1 };
         st.nfts.push(inst);
         CasinoApp.logOperation('Вклад NFT снят досрочно', nftTitle, 0);
