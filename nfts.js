@@ -2072,7 +2072,15 @@
         changed = true;
       }
       if (def && (def.crafted || def.upgradedBronze) && !item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.rollBackdrop) {
-        item.backdropId = window.CasinoNftBackdrops.rollBackdrop().id;
+        let adoptedBg = null;
+        const mySid = getMyShortId();
+        if (mySid && window.CasinoCloud && window.CasinoCloud.getLeaderboardPlayers) {
+          const meLb = window.CasinoCloud.getLeaderboardPlayers().find(p => p && Number(p.shortId) === mySid);
+          const lbOwned = meLb && Array.isArray(meLb.ownedNfts) ? meLb.ownedNfts : [];
+          const match = lbOwned.find(x => x && x.id === item.id && Number(x.serial) === Number(item.serial) && x.backdropId);
+          if (match) adoptedBg = match.backdropId;
+        }
+        item.backdropId = adoptedBg || window.CasinoNftBackdrops.rollBackdrop().id;
         changed = true;
       }
     });
@@ -3779,7 +3787,7 @@
       const ownerNick = (isMe ? (st.profile.nick || p.nick) : p.nick) || `Игрок ${pSid}`;
       let list = [];
       if (isMe) {
-        list = (st.nfts || []).map(x => ({ id: x.id, serial: Number(x.serial) || 0 }));
+        list = (st.nfts || []).map(x => ({ id: x.id, serial: Number(x.serial) || 0, backdropId: x.backdropId || null }));
       } else if (Array.isArray(p.ownedNfts)) {
         list = p.ownedNfts;
       } else if (p.ownedNfts && typeof p.ownedNfts === 'object') {
@@ -3791,7 +3799,7 @@
         if (!item || !item.id) return;
         const def = getNftDef(item.id);
         if (!def) return;
-        rows.push({ def, serial: Number(item.serial) || 0, ownerNick, ownerSid: pSid, isMe });
+        rows.push({ def, serial: Number(item.serial) || 0, backdropId: item.backdropId || null, ownerNick, ownerSid: pSid, isMe });
       });
     });
 
@@ -3800,7 +3808,7 @@
       st.nfts.forEach(item => {
         const def = getNftDef(item.id);
         if (!def) return;
-        rows.push({ def, serial: Number(item.serial) || 0, ownerNick, ownerSid: mySid, isMe: true });
+        rows.push({ def, serial: Number(item.serial) || 0, backdropId: item.backdropId || null, ownerNick, ownerSid: mySid, isMe: true });
       });
     }
 
@@ -3836,9 +3844,11 @@
 
     // Group regular NFTs by collection (putting ALL crafted mandarins inside "Новогодний мандарин"), and combine Studio custom NFTs into Founder Rewards!
     const grouped = [];
-    NFT_CATALOG.filter(def => !def.custom && !def.crafted).forEach(def => {
+    NFT_CATALOG.filter(def => !def.custom && !def.crafted && !def.upgradedBronze).forEach(def => {
       const items = filtered
-        .filter(r => r.def.id === def.id || (r.def.crafted && (r.def.craftBase || 'ny_blizzard') === def.id))
+        .filter(r => r.def.id === def.id
+          || (r.def.crafted && (r.def.craftBase || 'ny_blizzard') === def.id)
+          || (r.def.upgradedBronze && def.id === 'bronze_stripe'))
         .sort((a, b) => a.serial - b.serial);
       if (items.length > 0) grouped.push({ isCustomGroup: false, def, items });
     });
@@ -3884,12 +3894,17 @@
         const row = document.createElement('div');
         row.className = `nft-exp-row rarity-${r.def.rarity}`;
         row.style.setProperty('--nft-c1', r.def.c1);
+        const bgDef = (r.backdropId && window.CasinoNftBackdrops) ? window.CasinoNftBackdrops.getBackdrop(r.backdropId) : null;
+        const bgGrad = bgDef
+          ? (window.CasinoNftBackdrops.getBackdropGradient ? window.CasinoNftBackdrops.getBackdropGradient(bgDef) : `linear-gradient(145deg, ${bgDef.c1}, ${bgDef.c2})`)
+          : '';
         row.innerHTML = `
-          <div class="nft-exp-art">${renderNftSVG(r.def, 36)}</div>
+          <div class="nft-exp-art" ${bgDef ? `style="background:${bgGrad};border:1px solid ${bgDef.border};border-radius:10px;padding:3px"` : ''}>${renderNftSVG(r.def, 36)}</div>
           <div class="nft-exp-main">
             <div class="nft-exp-title">
               <strong>${r.def.name}</strong>
               <span class="nft-exp-serial">${r.serial > 0 ? `#${r.serial}` : '#—'}</span>
+              ${bgDef ? `<span class="nft-exp-serial" style="border-color:${bgDef.border};color:${bgDef.c1}">🎨 ${bgDef.name}</span>` : ''}
             </div>
             <div class="nft-exp-sub">
               <span>Владелец: <strong class="${r.isMe ? 'mono-gold' : ''}">${renderPlayerNickHTML(r.ownerNick, r.ownerSid)} #${r.ownerSid}</strong></span>
@@ -3906,7 +3921,7 @@
         row.addEventListener('click', e => {
           if (e.target.closest('button')) return;
           CasinoAudio.chip();
-          openHoloInspector(r.def, r.serial || null);
+          openHoloInspector(r.def, r.serial || null, r.backdropId || null);
         });
         if (!r.isMe && !r.def.custom) {
           row.querySelector('.offer-open-btn')?.addEventListener('click', e => {
