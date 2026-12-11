@@ -1,6 +1,6 @@
 // Cloud JSON Database (Firebase Realtime Database) — Leaderboard, 3-Digit IDs, Mail/Transfers (Eggs & NFTs), Bank Safe (4% RTP)
 (() => {
-  const CLOUD_JSON_DB_URL = 'https://jelta-ba289-default-rtdb.firebaseio.com';
+  const CLOUD_JSON_DB_URL = 'https://jelta-v2-default-rtdb.firebaseio.com';
   const cleanBaseUrl = () => CLOUD_JSON_DB_URL.replace(/\/+$/, '');
   const isCloudConfigured = () => Boolean(CLOUD_JSON_DB_URL && CLOUD_JSON_DB_URL.startsWith('http'));
 

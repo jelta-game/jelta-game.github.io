@@ -2264,7 +2264,7 @@
   function getDbBase() {
     return (window.CasinoCloud && window.CasinoCloud.getBaseUrl)
       ? window.CasinoCloud.getBaseUrl()
-      : 'https://jelta-ba289-default-rtdb.firebaseio.com';
+      : 'https://jelta-v2-default-rtdb.firebaseio.com';
   }
 
   async function fetchLimitedStock() {
