@@ -218,7 +218,7 @@
       panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
       woodEggClicksV2: Math.max(0, Math.round(Number(st.woodEggClicksV2) || 0)),
       woodEggBanUntil: Number(st.woodEggBanUntil) || 0,
-      recentOps: Array.isArray(st.gameHistory) ? st.gameHistory.slice(0, 40) : [],
+      recentOps: Array.isArray(st.gameHistory) ? st.gameHistory.slice(0, 25) : [],
       createdAt,
       updatedAt: ts
     };
@@ -244,11 +244,11 @@
     };
     try {
       await Promise.all([
-        fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, {
+        fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json?print=silent`, {
           ...reqOpts,
           body: JSON.stringify(buildPlayerPayload())
         }),
-        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
+        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           ...reqOpts,
           body: JSON.stringify(buildLeaderboardPayload())
         })
@@ -273,7 +273,7 @@
     hasPendingLocalSync = true;
     if (!initialPullDone) return;
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncNow(), 450);
+    syncTimer = setTimeout(() => syncNow(), 1500);
   }
 
   async function pullFromCloud(opts = {}) {
@@ -285,6 +285,18 @@
     isPulling = true;
     let appliedRemote = false;
     try {
+      const stCheck = CasinoApp.getState();
+      const localTsCheck = Number(stCheck.updatedAt) || 0;
+      // Lightweight 13-byte timestamp check on background polls so we don't redownload fullSave (~50-100KB) when unchanged
+      if (!isStartup) {
+        const tsRes = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}/updatedAt.json`, { cache: 'no-store' });
+        if (!tsRes.ok) return false;
+        const remoteTs = Number(await tsRes.json()) || 0;
+        if (!remoteTs || remoteTs <= localTsCheck + 1500) {
+          return false;
+        }
+      }
+
       const res = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, { cache: 'no-store' });
       const data = await res.json();
       // Re-check after network fetch: never overwrite a local sale/bet that happened while fetch was in flight!
@@ -332,7 +344,7 @@
         appliedRemote = true;
         initialPullDone = true;
         // Ensure public leaderboard card is populated for existing players without exposing playerId
-        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
+        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildLeaderboardPayload())
@@ -342,7 +354,7 @@
         if (localTs > cloudTs || hasPendingLocalSync) {
           await syncNow();
         } else if (isStartup) {
-          fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
+          fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(buildLeaderboardPayload())
@@ -839,23 +851,32 @@
   let isFetchingMail = false;
   let lastMailCreditAt = 0;
   let livePromosByCode = {};
-  async function fetchMail(markSeen = false) {
+  async function fetchMail(markSeen = false, opts = {}) {
     if (!isCloudConfigured() || isFetchingMail || !initialPullDone) return;
     isFetchingMail = true;
     try {
-      const [inRes, outRes, prRes] = await Promise.all([
-        fetch(`${cleanBaseUrl()}/mail/${shortId}/inbox.json`, { cache: 'no-store' }),
-        fetch(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' }),
-        fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).catch(() => null)
-      ]);
+      const mailModal = document.getElementById('mailModal');
+      const isMailOpen = Boolean(mailModal && !mailModal.classList.contains('hidden'));
+      const fetchFull = Boolean(markSeen || opts.full || isMailOpen);
+      const inboxUrl = fetchFull
+        ? `${cleanBaseUrl()}/mail/${shortId}/inbox.json`
+        : `${cleanBaseUrl()}/mail/${shortId}/inbox.json?orderBy=%22$key%22&limitToLast=20`;
+      const reqs = [fetch(inboxUrl, { cache: 'no-store' })];
+      if (fetchFull) {
+        reqs.push(fetch(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' }));
+        reqs.push(fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).catch(() => null));
+      }
+      const [inRes, outRes, prRes] = await Promise.all(reqs);
       const inData = await inRes.json();
-      const outData = await outRes.json();
-      const prData = (prRes && prRes.ok) ? await prRes.json().catch(() => null) : null;
-      if (prData && typeof prData === 'object' && !prData.error) {
-        livePromosByCode = prData;
+      if (fetchFull) {
+        const outData = outRes ? await outRes.json() : null;
+        const prData = (prRes && prRes.ok) ? await prRes.json().catch(() => null) : null;
+        if (prData && typeof prData === 'object' && !prData.error) {
+          livePromosByCode = prData;
+        }
+        cachedOutbox = outData ? Object.values(outData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
       }
       cachedInbox = inData ? Object.values(inData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
-      cachedOutbox = outData ? Object.values(outData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
 
       // Auto-credit any uncredited incoming transfer ONCE (locked in Firebase with credited: true so it can NEVER be double-claimed!)
       let autoCreditedAny = false;
@@ -2008,7 +2029,7 @@
   async function fetchLiveFeed() {
     if (!isCloudConfigured() || !liveFeedTrack) return;
     try {
-      const res = await fetch(`${cleanBaseUrl()}/live_feed.json?orderBy=%22$key%22&limitToLast=30`, { cache: 'no-store' });
+      const res = await fetch(`${cleanBaseUrl()}/live_feed.json?orderBy=%22$key%22&limitToLast=12`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok || (data && typeof data.error === 'string')) return;
       const items = data ? Object.values(data).filter(x => x && typeof x === 'object' && x.text).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
@@ -2026,7 +2047,10 @@
   async function fetchChat(markRead = false) {
     if (!isCloudConfigured()) return;
     try {
-      const res = await fetch(`${cleanBaseUrl()}/chat.json?orderBy=%22$key%22&limitToLast=45`, { cache: 'no-store' });
+      const chatModalCheck = document.getElementById('chatModal');
+      const isChatOpenNow = Boolean(chatModalCheck && !chatModalCheck.classList.contains('hidden'));
+      const chatLimit = (markRead || isChatOpenNow) ? 40 : 8;
+      const res = await fetch(`${cleanBaseUrl()}/chat.json?orderBy=%22$key%22&limitToLast=${chatLimit}`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok || (data && typeof data.error === 'string')) return;
       const msgs = data
@@ -2951,14 +2975,14 @@
   pullFromCloud({ isStartup: true }).then(async () => {
     await applyAccountRollbacks();
     await checkAdminActions();
-    await fetchMail(false);
+    await fetchMail(false, { full: true });
     refreshLeaderboard();
     if (window.__jeltaMigrated) {
       CasinoApp.toast(`✅ Аккаунт #${shortId} автоматически перенесён на новый сайт!`, 'win');
     }
   });
 
-  // Live multi-device sync every 5 seconds while tab is visible
+  // Live multi-device sync every 20 seconds (checks 13-byte updatedAt first before downloading fullSave)
   setInterval(async () => {
     if (document.visibilityState !== 'visible') return;
     const updated = await pullFromCloud();
@@ -2966,7 +2990,7 @@
       const lbModal = document.getElementById('leaderboardModal');
       if (lbModal && !lbModal.classList.contains('hidden')) refreshLeaderboard();
     }
-  }, 5000);
+  }, 20000);
 
   // Flush pending local changes when switching away / locking phone; pull latest when returning
   document.addEventListener('visibilitychange', () => {
@@ -2985,11 +3009,23 @@
 
   fetchLiveFeed();
   fetchChat(false);
+  // Fast chat refresh ONLY while the chat modal is open (8s)
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    const chatModalEl = document.getElementById('chatModal');
+    if (chatModalEl && !chatModalEl.classList.contains('hidden')) {
+      fetchChat(false);
+    }
+  }, 8000);
+  // Lightweight background polling every 30 seconds (inbox only, no outbox/promos; 12 feed items; 8 chat msgs when closed)
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     fetchLiveFeed();
-    fetchChat(false);
+    const chatModalEl = document.getElementById('chatModal');
+    if (!chatModalEl || chatModalEl.classList.contains('hidden')) {
+      fetchChat(false);
+    }
     fetchMail(false);
     checkAdminActions();
-  }, 6000);
+  }, 30000);
 })();

@@ -2286,9 +2286,10 @@
 
   function getLimitedGroupId(nftOrId) {
     const def = typeof nftOrId === 'string' ? getNftDef(nftOrId) : nftOrId;
-    if (!def) return null;
+    if (!def || def.custom) return null;
     if (def.crafted) return def.craftBase || 'ny_blizzard'; // Crafted NFTs share their parent limited collection's 10% cap!
-    if (def.maxSupply) return def.id;
+    if (def.upgradedBronze) return 'bronze_stripe'; // Upgraded bronze models share bronze_stripe's 10% cap!
+    if (def.maxSupply || def.serialCap) return def.id;
     return null;
   }
 
@@ -2296,8 +2297,10 @@
     const gid = getLimitedGroupId(nft);
     if (!gid) return null;
     const baseDef = getNftDef(gid);
-    if (!baseDef || !baseDef.maxSupply) return null;
-    return Math.max(1, Math.floor(baseDef.maxSupply * 0.1));
+    if (!baseDef) return null;
+    const supply = baseDef.maxSupply || baseDef.serialCap;
+    if (!supply) return null;
+    return Math.max(1, Math.floor(supply * 0.1));
   }
 
   function getLimitedAccountCount(nft) {
@@ -2398,16 +2401,18 @@
     const gid = getLimitedGroupId(nftId);
     if (!gid) return { ok: true };
     const baseDef = getNftDef(gid);
-    if (!baseDef || !baseDef.maxSupply) return { ok: true };
+    if (!baseDef || (!baseDef.maxSupply && !baseDef.serialCap)) return { ok: true };
     const sid = Number(targetSid) || getMyShortId();
     const cap = getLimitedPerAccountCap(baseDef);
     const h = await countLimitedHoldingsAsync(gid, sid);
     const projected = Math.max(0, h.total - outgoingCount) + incomingCount;
     if (projected > cap) {
       const who = sid === getMyShortId() ? 'на вашем аккаунте' : `у игрока #${sid}`;
-      const extra = (gid === 'ny_blizzard' || gid === 'ny_frozen_gem' || gid === 'ny_gudetama') ? ' (включая крафтовые)' : '';
+      const extra = (gid === 'ny_blizzard' || gid === 'ny_frozen_gem' || gid === 'ny_gudetama')
+        ? ' (включая крафтовые)'
+        : (gid === 'bronze_stripe' ? ' (включая улучшенные)' : '');
       CasinoApp.toast(
-        `🔒 Лимит «${baseDef.name}»${extra}: макс. ${cap} шт. на аккаунт (${who} уже учтено ${h.total}/${cap}: инвентарь, маркет, офферы и промокоды)!`,
+        `🔒 Лимит «${baseDef.name}»${extra}: макс. ${cap} шт. (10% тиража) на аккаунт (${who} уже учтено ${h.total}/${cap}: инвентарь, вклады, маркет, офферы, промо и почта)!`,
         'error'
       );
       return { ok: false, cap, holdings: h };
@@ -2434,9 +2439,21 @@
       card.style.setProperty('--nft-c1', nft.c1);
       card.style.setProperty('--nft-c2', nft.c2);
       const btnText = isSoldOut ? 'Раскуплено' : (isAtCap ? `Лимит ${myCnt}/${cap}` : 'Купить');
+      const byBalance = Math.floor(CasinoApp.getBalance() / Math.max(1, nft.price));
+      const byStock = rem !== null ? rem : (regRem !== null ? regRem : 10000);
+      const byCap = cap !== null ? Math.max(0, cap - myCnt) : 10000;
+      const maxBuy = isBlocked ? 1 : Math.max(1, Math.min(byBalance, byStock, byCap));
       const stockTagHtml = rem !== null
         ? `<span class="nft-stock-tag${isSoldOut ? ' out' : ''}">${isSoldOut ? 'Раскуплено' : `Осталось: ${rem}/${nft.maxSupply}`}</span>`
         : `<span class="nft-stock-tag${isSoldOut ? ' out' : ''}" title="Уникальные номера #1–#${CasinoApp.formatNum(regCap)} (освобождаются при моментальной продаже)">${isSoldOut ? `Раскуплено (0/${CasinoApp.formatNum(regCap)})` : `Осталось: ${CasinoApp.formatNum(regRem)}/${CasinoApp.formatNum(regCap)}`}</span>`;
+      const qtyControlsHtml = !isBlocked ? `
+        <div class="shop-qty-wrap">
+          <button type="button" class="shop-qty-step shop-qty-minus" ${maxBuy <= 1 ? 'disabled' : ''}>−</button>
+          <input type="range" class="shop-qty-slider" min="1" max="${maxBuy}" value="1" ${maxBuy <= 1 ? 'disabled' : ''} />
+          <button type="button" class="shop-qty-step shop-qty-plus" ${maxBuy <= 1 ? 'disabled' : ''}>+</button>
+          <span class="shop-qty-val">×1</span>
+        </div>
+      ` : '';
       card.innerHTML = `
         <span class="nft-rarity-tag">${RARITY_LABELS[nft.rarity]}</span>
         ${stockTagHtml}
@@ -2445,52 +2462,112 @@
         <div class="nft-name">${nft.name}</div>
         <div class="nft-price">${CasinoApp.formatNum(nft.price)}</div>
         ${cap !== null ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:-2px">Лимит: ${myCnt}/${cap} на акк</div>` : ''}
+        ${qtyControlsHtml}
         <div class="nft-card-actions">
           <button type="button" class="btn-primary btn-sm buy-btn" ${isBlocked ? 'disabled' : ''}>${btnText}</button>
         </div>
       `;
+
+      let selectedQty = 1;
+      const qtyWrap = card.querySelector('.shop-qty-wrap');
+      const qtySlider = card.querySelector('.shop-qty-slider');
+      const qtyMinus = card.querySelector('.shop-qty-minus');
+      const qtyPlus = card.querySelector('.shop-qty-plus');
+      const qtyValEl = card.querySelector('.shop-qty-val');
+      const buyBtnEl = card.querySelector('.buy-btn');
+
+      const setSelectedQty = next => {
+        selectedQty = Math.max(1, Math.min(maxBuy, Math.floor(Number(next) || 1)));
+        if (qtySlider) qtySlider.value = String(selectedQty);
+        if (qtyValEl) qtyValEl.textContent = `×${selectedQty}`;
+        if (buyBtnEl && !isBlocked) {
+          buyBtnEl.textContent = selectedQty > 1
+            ? `Купить ×${selectedQty} (${CasinoApp.formatNum(selectedQty * nft.price)})`
+            : 'Купить';
+        }
+      };
+      if (qtyWrap) {
+        qtyWrap.addEventListener('click', e => e.stopPropagation());
+        qtyWrap.addEventListener('pointerdown', e => e.stopPropagation());
+      }
+      qtySlider?.addEventListener('input', () => setSelectedQty(qtySlider.value));
+      qtyMinus?.addEventListener('click', e => {
+        e.stopPropagation();
+        if (selectedQty > 1) { CasinoAudio.tick(); setSelectedQty(selectedQty - 1); }
+      });
+      qtyPlus?.addEventListener('click', e => {
+        e.stopPropagation();
+        if (selectedQty < maxBuy) { CasinoAudio.tick(); setSelectedQty(selectedQty + 1); }
+      });
+
       card.addEventListener('click', e => {
-        if (e.target.closest('.buy-btn:not(:disabled)')) return;
+        if (e.target.closest('.buy-btn:not(:disabled)') || e.target.closest('.shop-qty-wrap')) return;
         CasinoAudio.chip();
         openHoloInspector(nft);
       });
-      card.querySelector('.buy-btn').addEventListener('click', async e => {
+      buyBtnEl.addEventListener('click', async e => {
         e.stopPropagation();
         const btn = e.currentTarget;
         if (btn.disabled) return;
-        if (cap !== null && getLimitedAccountCount(nft) >= cap) {
+        const qty = Math.max(1, Math.min(maxBuy, selectedQty));
+        const totalCost = qty * nft.price;
+        if (cap !== null && getLimitedAccountCount(nft) + qty > cap) {
           CasinoApp.toast(`🔒 Лимит покупки «${nft.name}»: максимум ${cap} шт. на аккаунт (10% тиража)`, 'error');
           renderShop();
           return;
         }
         btn.disabled = true;
         try {
-          if (nft.maxSupply) {
-            const capCheck = await checkLimitedCapAsync(nft.id, 1, 0);
+          if (cap !== null) {
+            const capCheck = await checkLimitedCapAsync(nft.id, qty, 0);
             if (!capCheck.ok) {
               renderShop();
               return;
             }
+          }
+          if (nft.maxSupply) {
             await fetchLimitedStock();
             const freshRem = getLimitedRemaining(nft);
-            if (freshRem <= 0) {
-              CasinoApp.toast('Лимитное NFT-яйцо уже распродано!', 'error');
+            if (freshRem < qty) {
+              CasinoApp.toast(freshRem <= 0 ? 'Лимитное NFT-яйцо уже распродано!' : `Осталось всего ${freshRem} шт.!`, 'error');
               renderShop();
               return;
             }
           }
-          if (CasinoApp.getBalance() < nft.price) {
-            CasinoApp.toast('Недостаточно золотых яиц', 'error');
+          if (CasinoApp.getBalance() < totalCost) {
+            CasinoApp.toast(`Недостаточно золотых яиц (нужно ${CasinoApp.formatNum(totalCost)} 🥚)`, 'error');
             return;
           }
-          let assignedLimitedSerial = null;
+          const assignedSerials = [];
           if (!nft.maxSupply) {
-            const freeSerial = generateUniqueSerial(nft.id);
-            if (freeSerial === null) {
-              CasinoApp.toast(`Все ${CasinoApp.formatNum(getSerialCap(nft))} номеров «${nft.name}» сейчас на руках у игроков — дождитесь, пока кто-то продаст!`, 'error');
+            const maxN = getSerialCap(nft);
+            const usedSet = getGlobalUsedSerials(nft.id);
+            const avail = Math.max(0, maxN - Math.max(usedSet.size, usedSet.totalActive || 0));
+            if (avail < qty) {
+              CasinoApp.toast(`Свободно только ${CasinoApp.formatNum(avail)} шт. «${nft.name}»!`, 'error');
+              renderShop();
               return;
             }
-            assignedLimitedSerial = freeSerial;
+            for (let k = 0; k < qty; k++) {
+              let chosen = null;
+              for (let t = 0; t < 80; t++) {
+                const cand = 1 + Math.floor(Math.random() * maxN);
+                if (!usedSet.has(cand)) { chosen = cand; break; }
+              }
+              if (chosen === null) {
+                for (let s = 1; s <= maxN; s++) {
+                  if (!usedSet.has(s)) { chosen = s; break; }
+                }
+              }
+              if (chosen === null) break;
+              usedSet.add(chosen);
+              assignedSerials.push(chosen);
+            }
+            if (assignedSerials.length < qty) {
+              CasinoApp.toast(`Недостаточно свободных номеров «${nft.name}»!`, 'error');
+              renderShop();
+              return;
+            }
           } else if (nft.maxSupply) {
             const rec = limitedStockCache[nft.id] || {};
             const curSold = Number(rec.sold) || 0;
@@ -2502,14 +2579,18 @@
             for (let s = 1; s <= nft.maxSupply; s++) {
               if (!usedSet.has(s)) pool.push(s);
             }
-            if (pool.length === 0) {
-              CasinoApp.toast('Лимитное NFT-яйцо уже распродано!', 'error');
+            if (pool.length < qty) {
+              CasinoApp.toast(pool.length === 0 ? 'Лимитное NFT-яйцо уже распродано!' : `Осталось всего ${pool.length} шт.!`, 'error');
               renderShop();
               return;
             }
-            assignedLimitedSerial = pool[Math.floor(Math.random() * pool.length)];
-            usedArr.push(assignedLimitedSerial);
-            const nextSold = Math.max(curSold + 1, usedArr.length);
+            for (let k = 0; k < qty; k++) {
+              const pIdx = Math.floor(Math.random() * pool.length);
+              const ser = pool.splice(pIdx, 1)[0];
+              assignedSerials.push(ser);
+              usedArr.push(ser);
+            }
+            const nextSold = Math.max(curSold + qty, usedArr.length);
             const putRes = await fetch(`${getDbBase()}/limited_stock/${encodeURIComponent(nft.id)}.json`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
@@ -2521,27 +2602,42 @@
             }
             limitedStockCache[nft.id] = { sold: nextSold, maxSupply: nft.maxSupply, usedSerials: usedArr };
           }
-          // Spend + push NFT synchronously with ZERO awaits in between so cloud sync can NEVER upload -price without the NFT!
-          if (!CasinoApp.spend(nft.price)) {
+          // Spend + push NFTs synchronously with ZERO awaits in between so cloud sync can NEVER upload -price without the NFTs!
+          if (!CasinoApp.spend(totalCost)) {
             CasinoApp.toast('Недостаточно золотых яиц', 'error');
             return;
           }
           const st = CasinoApp.getState();
-          const inst = createNftInstance(nft.id, assignedLimitedSerial);
-          st.nfts.push(inst);
+          const created = [];
+          assignedSerials.forEach(ser => {
+            const inst = createNftInstance(nft.id, ser);
+            st.nfts.push(inst);
+            created.push(inst);
+          });
           if (nft.maxSupply) {
             if (!st.limitedBought || typeof st.limitedBought !== 'object') st.limitedBought = {};
             const ownedAfter = (st.nfts || []).filter(x => x && x.id === nft.id).length;
-            st.limitedBought[nft.id] = Math.max((Number(st.limitedBought[nft.id]) || 0) + 1, ownedAfter);
+            st.limitedBought[nft.id] = Math.max((Number(st.limitedBought[nft.id]) || 0) + qty, ownedAfter);
           }
-          CasinoApp.logOperation('Покупка NFT', `${nft.name} #${inst.serial}`, -nft.price);
+          const opDetail = qty === 1 ? `${nft.name} #${created[0].serial}` : `${nft.name} ×${qty}`;
+          CasinoApp.logOperation('Покупка NFT', opDetail, -totalCost);
           CasinoApp.saveState();
           if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
           CasinoAudio.winTier(nft.maxSupply ? 10 : 30);
           if (nft.maxSupply && window.CasinoCloud && window.CasinoCloud.postFeed) {
-            window.CasinoCloud.postFeed(`❄️ купил лимитное NFT «${nft.name}» #${inst.serial}!`, 'nft');
+            window.CasinoCloud.postFeed(
+              qty === 1
+                ? `❄️ купил лимитное NFT «${nft.name}» #${created[0].serial}!`
+                : `❄️ купил ${qty}× лимитных NFT «${nft.name}»!`,
+              'nft'
+            );
           }
-          CasinoApp.toast(`Куплено NFT: ${nft.name} #${inst.serial}`, 'win');
+          CasinoApp.toast(
+            qty === 1
+              ? `Куплено NFT: ${nft.name} #${created[0].serial}`
+              : `Куплено ${qty}× «${nft.name}» за ${CasinoApp.formatNum(totalCost)} 🥚!`,
+            'win'
+          );
           renderShop();
           renderInventory();
           renderExplorer();
@@ -3582,13 +3678,17 @@
       row.className = `nft-exp-row rarity-${def.rarity}`;
       row.style.setProperty('--nft-c1', def.c1);
       const bgDef = (m.backdropId && window.CasinoNftBackdrops) ? window.CasinoNftBackdrops.getBackdrop(m.backdropId) : null;
+      const bgGrad = bgDef
+        ? (window.CasinoNftBackdrops.getBackdropGradient ? window.CasinoNftBackdrops.getBackdropGradient(bgDef) : `linear-gradient(145deg, ${bgDef.c1}, ${bgDef.c2})`)
+        : '';
+      const bgPillStyle = bgDef ? `background:${bgGrad};border-color:${bgDef.border};color:${bgDef.lightText ? '#ffffff' : '#1b1410'}` : '';
       row.innerHTML = `
-        <div class="nft-exp-art" ${bgDef ? `style="background:radial-gradient(circle at 50% 42%,${bgDef.c1},${bgDef.c2});border-radius:10px;padding:3px"` : ''}>${renderNftSVG(def, 42)}</div>
+        <div class="nft-exp-art" ${bgDef ? `style="background:${bgGrad};border:1px solid ${bgDef.border};border-radius:10px;padding:3px"` : ''}>${renderNftSVG(def, 42)}</div>
         <div class="nft-exp-main">
           <div class="nft-exp-title">
             <strong>${def.name}</strong>
             <span class="nft-exp-serial">#${m.serial || '—'}</span>
-            ${bgDef ? `<span class="nft-exp-serial" style="border-color:${bgDef.border};color:${bgDef.c1}">🎨 ${bgDef.name}</span>` : ''}
+            ${bgDef ? `<span class="nft-exp-serial" style="${bgPillStyle}">🎨 ${bgDef.name}</span>` : ''}
           </div>
           <div class="nft-exp-sub">
             <span style="color:${def.c1}">${getRarityLabel(def)}</span>
@@ -3898,13 +3998,14 @@
         const bgGrad = bgDef
           ? (window.CasinoNftBackdrops.getBackdropGradient ? window.CasinoNftBackdrops.getBackdropGradient(bgDef) : `linear-gradient(145deg, ${bgDef.c1}, ${bgDef.c2})`)
           : '';
+        const bgPillStyle = bgDef ? `background:${bgGrad};border-color:${bgDef.border};color:${bgDef.lightText ? '#ffffff' : '#1b1410'}` : '';
         row.innerHTML = `
           <div class="nft-exp-art" ${bgDef ? `style="background:${bgGrad};border:1px solid ${bgDef.border};border-radius:10px;padding:3px"` : ''}>${renderNftSVG(r.def, 36)}</div>
           <div class="nft-exp-main">
             <div class="nft-exp-title">
               <strong>${r.def.name}</strong>
               <span class="nft-exp-serial">${r.serial > 0 ? `#${r.serial}` : '#—'}</span>
-              ${bgDef ? `<span class="nft-exp-serial" style="border-color:${bgDef.border};color:${bgDef.c1}">🎨 ${bgDef.name}</span>` : ''}
+              ${bgDef ? `<span class="nft-exp-serial" style="${bgPillStyle}">🎨 ${bgDef.name}</span>` : ''}
             </div>
             <div class="nft-exp-sub">
               <span>Владелец: <strong class="${r.isMe ? 'mono-gold' : ''}">${renderPlayerNickHTML(r.ownerNick, r.ownerSid)} #${r.ownerSid}</strong></span>

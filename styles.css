@@ -1223,8 +1223,50 @@ body {
   white-space: nowrap;
 }
 .nft-card-actions .buy-btn {
-  max-width: 156px;
+  max-width: 100%;
   margin: 0 auto;
+}
+.shop-qty-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 2px 0;
+}
+.shop-qty-step {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.shop-qty-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.shop-qty-step:disabled { opacity: 0.35; cursor: not-allowed; }
+.shop-qty-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+  height: 4px;
+  cursor: pointer;
+}
+.shop-qty-slider:disabled { opacity: 0.35; cursor: not-allowed; }
+.shop-qty-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent);
+  min-width: 26px;
+  text-align: right;
+  flex-shrink: 0;
 }
 .nft-card-actions .buy-btn:disabled {
   pointer-events: none;

@@ -1,9 +1,8 @@
 // JELTA — Flappy Gudetama ("Флэппи Гудетама") Skill Farm Mini-Game
-// Progressive reward: 50 golden eggs for the 1st pipe, +5 more for every next pipe (50, 55, 60, 65...). Frame-rate independent.
+// Progressive reward: 50 golden eggs for the 1st pipe, +3 more for every next pipe (50, 53, 56, 59...) with no cap. Frame-rate independent.
 (() => {
   const BASE_REWARD = 50;
-  const REWARD_STEP = 5;
-  const MAX_REWARD = 300;
+  const REWARD_STEP = 3;
 
   const canvas = document.getElementById('flappyCanvas');
   const statusEl = document.getElementById('flappyStatus');
@@ -80,7 +79,7 @@
       CasinoAudio.chip();
       if (statusEl) {
         statusEl.className = 'match3-status';
-        statusEl.textContent = 'Летим! 1-я труба +50 🥚, каждая следующая на +5 больше (55, 60, 65…)';
+        statusEl.textContent = 'Летим! 1-я труба +50 🥚, каждая следующая на +3 больше (53, 56, 59…)';
       }
       return;
     }
@@ -89,7 +88,7 @@
       phase = 'playing';
       if (statusEl) {
         statusEl.className = 'match3-status';
-        statusEl.textContent = 'Летим! 1-я труба +50 🥚, каждая следующая на +5 больше (55, 60, 65…)';
+        statusEl.textContent = 'Летим! 1-я труба +50 🥚, каждая следующая на +3 больше (53, 56, 59…)';
       }
     }
     bird.vy = FLAP_VEL;
@@ -175,7 +174,7 @@
       if (!p.passed && p.x + PIPE_W < bird.x) {
         p.passed = true;
         score++;
-        const gain = Math.min(MAX_REWARD, BASE_REWARD + (score - 1) * REWARD_STEP);
+        const gain = BASE_REWARD + (score - 1) * REWARD_STEP;
 
         runEarned += gain;
         const st = CasinoApp.getState();
