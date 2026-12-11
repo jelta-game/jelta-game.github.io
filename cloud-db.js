@@ -646,6 +646,11 @@
         activeList.push(p);
       }
       cachedPlayers = activeList;
+      if (window.CasinoNFTs && window.CasinoNFTs.ensureAllSerials) {
+        if (window.CasinoNFTs.ensureAllSerials() && window.CasinoNFTs.refresh) {
+          window.CasinoNFTs.refresh();
+        }
+      }
       renderLeaderboardRows(cachedPlayers, lbPage);
       renderArcadeTop3(cachedPlayers);
       updateTransferRecipientPreview();

@@ -434,7 +434,7 @@
     { id: 'jelta_omniverse',  name: 'just an egg',           rarity: 'secret',    price: 99700000, serialCap: 3,     c1: '#ffffff', c2: '#ded8cc', pat: 'plain_white', patCol: '#ffffff' }
   ];
 
-  const BRONZE_UPGRADE_ENABLED = false;
+  const BRONZE_UPGRADE_ENABLED = true;
 
   if (window.CasinoBronzeUpgrades && Array.isArray(window.CasinoBronzeUpgrades.CATALOG_ENTRIES)) {
     NFT_CATALOG.push(...window.CasinoBronzeUpgrades.CATALOG_ENTRIES);
@@ -2073,15 +2073,23 @@
       }
       if (def && (def.crafted || def.upgradedBronze) && !item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.rollBackdrop) {
         let adoptedBg = null;
+        let lbReady = true;
         const mySid = getMyShortId();
         if (mySid && window.CasinoCloud && window.CasinoCloud.getLeaderboardPlayers) {
-          const meLb = window.CasinoCloud.getLeaderboardPlayers().find(p => p && Number(p.shortId) === mySid);
-          const lbOwned = meLb && Array.isArray(meLb.ownedNfts) ? meLb.ownedNfts : [];
-          const match = lbOwned.find(x => x && x.id === item.id && Number(x.serial) === Number(item.serial) && x.backdropId);
-          if (match) adoptedBg = match.backdropId;
+          const allLb = window.CasinoCloud.getLeaderboardPlayers();
+          if (!allLb || allLb.length === 0) {
+            lbReady = false;
+          } else {
+            const meLb = allLb.find(p => p && Number(p.shortId) === mySid);
+            const lbOwned = meLb && Array.isArray(meLb.ownedNfts) ? meLb.ownedNfts : [];
+            const match = lbOwned.find(x => x && x.id === item.id && Number(x.serial) === Number(item.serial) && x.backdropId);
+            if (match) adoptedBg = match.backdropId;
+          }
         }
-        item.backdropId = adoptedBg || window.CasinoNftBackdrops.rollBackdrop().id;
-        changed = true;
+        if (lbReady) {
+          item.backdropId = adoptedBg || window.CasinoNftBackdrops.rollBackdrop().id;
+          changed = true;
+        }
       }
     });
     if (changed) CasinoApp.saveState();
