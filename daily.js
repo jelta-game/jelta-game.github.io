@@ -415,9 +415,9 @@
     updateUI();
   }, 700);
 
+  const dailyModalEl = document.getElementById('dailyModal');
   function idleSparkleLoop(nowTs) {
-    const modal = document.getElementById('dailyModal');
-    if (modal && !modal.classList.contains('hidden') && !spinning) {
+    if (dailyModalEl && !dailyModalEl.classList.contains('hidden') && !spinning && !document.hidden) {
       drawWheel(nowTs);
     }
     requestAnimationFrame(idleSparkleLoop);
@@ -487,7 +487,7 @@
       }, 250);
     }, { passive: true });
 
-    const flakeCount = isMobile ? 12 : 34;
+    const flakeCount = isMobile ? 10 : 22;
     const flakes = Array.from({ length: flakeCount }, () => ({
       x: Math.random() * W,
       y: Math.random() * H,
@@ -499,13 +499,13 @@
 
     let lastDraw = 0;
     function tick(t) {
-      const frameGap = isMobile ? 42 : 24; // ~24fps on mobile, ~40fps on desktop
-      if (!document.hidden && (t - lastDraw) >= frameGap) {
+      const frameGap = isMobile ? 55 : 40; // ~18fps on mobile, ~25fps on desktop for zero game lag
+      if (!document.hidden && !document.body.classList.contains('has-farm-fs') && (t - lastDraw) >= frameGap) {
         lastDraw = t;
         sctx.clearRect(0, 0, W, H);
-        sctx.fillStyle = 'rgba(241, 245, 249, 0.5)';
+        sctx.fillStyle = 'rgba(241, 245, 249, 0.46)';
         sctx.beginPath();
-        const step = isMobile ? 1.5 : 1;
+        const step = isMobile ? 1.8 : 1.4;
         for (const f of flakes) {
           f.y += f.vy * step;
           f.x += (f.vx + Math.sin(t * 0.0008 + f.phase) * 0.24) * step;

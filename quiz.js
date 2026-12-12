@@ -40,11 +40,21 @@
     if (catalog.length < CHOICES_COUNT) return;
 
     locked = false;
-    const pool = catalog.filter(n => n.id !== lastNftId);
-    currentNft = pool[Math.floor(Math.random() * pool.length)] || catalog[0];
+    const isBronze = n => Boolean(n.upgradedBronze || n.id === 'bronze_stripe');
+    const nonBronze = catalog.filter(n => !isBronze(n));
+    const bronzePool = catalog.filter(isBronze);
+    const balancedPool = nonBronze.slice();
+    if (bronzePool.length > 0) {
+      const freshBronze = bronzePool.filter(n => n.id !== lastNftId);
+      const bSrc = freshBronze.length > 0 ? freshBronze : bronzePool;
+      balancedPool.push(bSrc[Math.floor(Math.random() * bSrc.length)]);
+    }
+    const qPool = balancedPool.filter(n => n.id !== lastNftId);
+    currentNft = qPool[Math.floor(Math.random() * qPool.length)] || balancedPool[0];
     lastNftId = currentNft.id;
 
-    const distractors = shuffle(catalog.filter(n => n.id !== currentNft.id)).slice(0, CHOICES_COUNT - 1);
+    // At most 1 bronze model across the entire question + 5 choices
+    const distractors = shuffle(balancedPool.filter(n => n.id !== currentNft.id)).slice(0, CHOICES_COUNT - 1);
     const choices = shuffle([currentNft, ...distractors]);
 
     artStageEl.innerHTML = `<div class="quiz-egg-card">${window.CasinoNFTs.renderNftSVG(currentNft, 126)}</div>`;

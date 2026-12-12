@@ -51,9 +51,18 @@
     if (allCatalog.length < ROUND_PAIRS) {
       return Object.keys(WIRE_STYLES).slice(0, ROUND_PAIRS).map(id => ({ id, ...WIRE_STYLES[id] }));
     }
-    // Prefer eggs that weren't in the immediately preceding round for maximum variety
-    const fresh = shuffle(allCatalog.filter(n => !lastRoundIds.has(n.id)));
-    const prev = shuffle(allCatalog.filter(n => lastRoundIds.has(n.id)));
+    const isBronze = n => Boolean(n.upgradedBronze || n.id === 'bronze_stripe');
+    const nonBronze = allCatalog.filter(n => !isBronze(n));
+    const bronzePool = allCatalog.filter(isBronze);
+    const balancedCatalog = nonBronze.slice();
+    if (bronzePool.length > 0) {
+      const freshBronze = bronzePool.filter(n => !lastRoundIds.has(n.id));
+      const bSrc = freshBronze.length > 0 ? freshBronze : bronzePool;
+      balancedCatalog.push(bSrc[Math.floor(Math.random() * bSrc.length)]);
+    }
+    // Prefer eggs that weren't in the immediately preceding round for maximum variety (max 1 bronze per round)
+    const fresh = shuffle(balancedCatalog.filter(n => !lastRoundIds.has(n.id)));
+    const prev = shuffle(balancedCatalog.filter(n => lastRoundIds.has(n.id)));
     const chosen = [...fresh, ...prev].slice(0, ROUND_PAIRS);
     lastRoundIds = new Set(chosen.map(n => n.id));
     return chosen.map(getWirePairForDef);

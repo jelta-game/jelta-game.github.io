@@ -61,6 +61,12 @@
 
   if (!canvas || !actionBtn) return;
   const ctx = canvas.getContext('2d');
+  const LOGICAL_W = canvas.width;
+  const LOGICAL_H = canvas.height;
+  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  canvas.width = Math.round(LOGICAL_W * DPR);
+  canvas.height = Math.round(LOGICAL_H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
   let phase = 'idle'; // 'idle' | 'running' | 'crashed' | 'cashed' | 'watching'
   const selectedNftUids = new Set();
@@ -283,8 +289,8 @@
 
   // ==================== SPACE EGG-ROCKET & FRIED EGG CRASH RENDERER ====================
   function drawScene() {
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = LOGICAL_W;
+    const h = LOGICAL_H;
     const nowTs = performance.now();
     ctx.clearRect(0, 0, w, h);
 
@@ -682,7 +688,7 @@
       eggAngle += 0.08 + Math.min(0.28, elapsedSec * 0.025);
 
       if (sparks.length < 10 && Math.random() < 0.35) {
-        const w = canvas.width, h = canvas.height;
+        const w = LOGICAL_W, h = LOGICAL_H;
         const prog = Math.min(0.88, Math.log(Math.max(1, currentMult)) / Math.log(12) + 0.08);
         sparks.push({
           x: 36 + (w - 92) * prog - 8,

@@ -34,6 +34,10 @@
 
   const W = canvas.width;
   const H = canvas.height;
+  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
   function getLayout() {
     const topY = 48;
@@ -171,12 +175,22 @@
   }
 
   const plinkoPanelEl = document.getElementById('panel-plinko');
+  let plinkoDirty = true;
 
   function draw(now) {
     if (document.hidden || (balls.length === 0 && plinkoPanelEl && !plinkoPanelEl.classList.contains('active'))) {
       requestAnimationFrame(draw);
       return;
     }
+    const hasFlashes = pegFlashes.size > 0 || bucketFlashes.size > 0;
+    if (!plinkoDirty && balls.length === 0 && !hasFlashes) {
+      requestAnimationFrame(draw);
+      return;
+    }
+    plinkoDirty = false;
+    // Prune expired flashes so idle board stops redrawing
+    for (const [k, ft] of pegFlashes) { if (now - ft >= 240) pegFlashes.delete(k); }
+    for (const [k, ft] of bucketFlashes) { if (now - ft >= 420) bucketFlashes.delete(k); }
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#12100E';
     ctx.fillRect(0, 0, W, H);
@@ -282,6 +296,7 @@
       if (balls.length > 0) return;
       CasinoAudio.chip();
       risk = btn.dataset.risk;
+      plinkoDirty = true;
       document.querySelectorAll('#plinkoRiskRow .btn-preset').forEach(b => b.classList.toggle('active', b === btn));
     });
   });
@@ -291,6 +306,7 @@
       if (balls.length > 0) return;
       CasinoAudio.chip();
       rows = Number(btn.dataset.rows);
+      plinkoDirty = true;
       document.querySelectorAll('#plinkoRowsRow .btn-preset').forEach(b => b.classList.toggle('active', b === btn));
     });
   });

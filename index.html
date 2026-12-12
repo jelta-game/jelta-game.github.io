@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261212v1" />
+  <link rel="stylesheet" href="styles.css?v=20261212v22" />
   <script>
     (function () {
       try {
@@ -152,8 +152,8 @@
       </div>
 
       <div class="top-bar-right">
-        <!-- Collapsed Aquarium Trigger -->
-        <button type="button" class="bonus-pill" id="aquariumToggleBtn" title="Открыть аквариум с рыбками">
+        <!-- Collapsed Aquarium Trigger (hidden per user request) -->
+        <button type="button" class="bonus-pill hidden" id="aquariumToggleBtn" title="Открыть аквариум с рыбками">
           <span class="bonus-icon">🐟</span>
           <span class="bonus-copy">
             <span class="bonus-title" id="bonusBtnTitle">Аквариум</span>
@@ -2096,7 +2096,35 @@
         </details>
         <div class="nft-grid" id="nftShopGrid"></div>
       </div>
-      <div class="nft-subpanel" id="nft-sub-inventory"><div class="nft-grid" id="nftInventoryGrid"></div></div>
+      <div class="nft-subpanel" id="nft-sub-inventory">
+        <div class="inv-toolbar" id="invToolbar">
+          <div class="inv-filter-pills" id="invUpgradeFilter">
+            <button type="button" class="btn-secondary btn-sm inv-pill active" data-inv-upg="all">Все</button>
+            <button type="button" class="btn-secondary btn-sm inv-pill" data-inv-upg="upgraded">✨ Улучшенные</button>
+            <button type="button" class="btn-secondary btn-sm inv-pill" data-inv-upg="regular">🥚 Обычные</button>
+          </div>
+          <select id="invCollectionFilter" class="inv-filter-select" aria-label="Фильтр по коллекции">
+            <option value="all">Все коллекции</option>
+          </select>
+          <select id="invBackdropFilter" class="inv-filter-select" aria-label="Фильтр по фону">
+            <option value="all">Все фоны</option>
+          </select>
+          <button type="button" class="btn-secondary btn-sm inv-select-toggle" id="invSelectModeBtn">☑ Выбрать</button>
+        </div>
+        <div class="inv-bulk-bar hidden" id="invBulkBar">
+          <div class="inv-bulk-left">
+            <span class="inv-bulk-count" id="invBulkCount">Выбрано: 0</span>
+            <button type="button" class="btn-secondary btn-sm" id="invBulkSelectAllBtn">Выбрать все</button>
+            <button type="button" class="btn-secondary btn-sm" id="invBulkClearBtn">Снять все</button>
+          </div>
+          <div class="inv-bulk-actions">
+            <button type="button" class="btn-primary btn-sm hidden" id="invBulkUpgradeBtn">⚒️ Улучшить (0)</button>
+            <button type="button" class="btn-secondary btn-sm" id="invBulkMarketBtn">На маркет</button>
+            <button type="button" class="btn-secondary btn-sm" id="invBulkSellBtn">Продать сразу</button>
+          </div>
+        </div>
+        <div class="nft-grid" id="nftInventoryGrid"></div>
+      </div>
       <div class="nft-subpanel" id="nft-sub-market">
         <div class="nft-exp-toolbar">
           <input type="text" id="nftMarketSearch" placeholder="Поиск на маркете по названию, #номеру или продавцу…" />
@@ -2328,6 +2356,44 @@
     </div>
   </div>
 
+  <!-- NFT Market Buy Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="nftMarketBuyConfirmModal" role="dialog" aria-modal="true" aria-label="Подтверждение покупки NFT на маркете">
+    <div class="surface-card modal-box modal-sm">
+      <div class="card-header">
+        <h3>Купить NFT на маркете?</h3>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftMarketBuyConfirmModal">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;background:rgba(255,255,255,0.035);border:1px solid var(--border);margin-bottom:12px">
+        <div id="nftMarketBuyConfirmArt" style="flex-shrink:0"></div>
+        <div style="min-width:0">
+          <div id="nftMarketBuyConfirmName" style="font-weight:800;font-size:1rem;color:#fef3c7">—</div>
+          <div id="nftMarketBuyConfirmPrice" style="margin-top:4px;font-size:0.9rem;color:#fde047;font-weight:700">—</div>
+          <div id="nftMarketBuyConfirmSeller" class="subtle-hint" style="margin:3px 0 0;font-size:0.78rem">—</div>
+        </div>
+      </div>
+      <p class="subtle-hint" style="margin:0 0 14px">Золотые яйца спишутся с баланса, а NFT-яйцо сразу появится в «Мои NFT».</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn-secondary btn-sm" id="nftMarketBuyCancelBtn" data-close="nftMarketBuyConfirmModal">Отмена</button>
+        <button type="button" class="btn-primary btn-sm" id="nftMarketBuyConfirmBtn">Купить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NFT Bulk Action Modal (Multi-Sell / Multi-Market / Multi-Upgrade) -->
+  <div class="modal-backdrop hidden" id="nftBulkActionModal" role="dialog" aria-modal="true" aria-label="Массовое действие с NFT">
+    <div class="surface-card modal-box modal-sm" id="nftBulkActionBox">
+      <div class="card-header">
+        <h3 id="nftBulkActionTitle" style="margin:0">Массовое действие</h3>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftBulkActionModal">✕</button>
+      </div>
+      <div id="nftBulkActionBody"></div>
+      <div id="nftBulkActionFooter" style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button type="button" class="btn-secondary btn-sm" id="nftBulkActionCancelBtn" data-close="nftBulkActionModal">Отмена</button>
+        <button type="button" class="btn-primary btn-sm" id="nftBulkActionConfirmBtn">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Bronze Stripe 100-Model Upgrade Modal -->
   <div class="modal-backdrop hidden" id="bronzeUpgradeModal" role="dialog" aria-modal="true" aria-label="Улучшение Бронзовой полоски">
     <div class="surface-card modal-box modal-sm" id="bronzeUpgModalBox">
@@ -2348,7 +2414,7 @@
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
           <button type="button" class="btn-secondary btn-sm" id="bronzeUpgCancelBtn">Отмена</button>
-          <button type="button" class="btn-primary btn-sm" id="bronzeUpgRollBtn">⚒️ Улучшить (16 650 🥚)</button>
+          <button type="button" class="btn-primary btn-sm" id="bronzeUpgRollBtn">⚒️ Улучшить (10 000 🥚)</button>
         </div>
       </div>
 
@@ -2524,32 +2590,32 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=20261208v9"></script>
-  <script src="bronze-upgrades.js?v=20261211v4"></script>
-  <script src="nfts.js?v=20261212v1"></script>
+  <script src="app.js?v=20261212v7"></script>
+  <script src="bronze-upgrades.js?v=20261212v3"></script>
+  <script src="nfts.js?v=20261212v7"></script>
   <script src="aquarium.js?v=20261208v9"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>
   <script src="upgrader.js?v=20261211v1"></script>
-  <script src="egg-crash.js?v=20261211v2"></script>
+  <script src="egg-crash.js?v=20261212v2"></script>
   <script src="mines.js?v=20261208v9"></script>
-  <script src="plinko.js?v=20261208v9"></script>
+  <script src="plinko.js?v=20261212v2"></script>
   <script src="dice.js?v=20261208v9"></script>
-  <script src="gram.js?v=20261208v9"></script>
+  <script src="gram.js?v=20261212v2"></script>
   <script src="clicker.js?v=20261208v9"></script>
-  <script src="match3.js?v=20261208v9"></script>
+  <script src="match3.js?v=20261212v1"></script>
   <script src="gudetama.js?v=20261208v9"></script>
-  <script src="wires.js?v=20261208v9"></script>
-  <script src="quiz.js?v=20261208v9"></script>
+  <script src="wires.js?v=20261212v1"></script>
+  <script src="quiz.js?v=20261212v1"></script>
   <script src="cups.js?v=20261208v9"></script>
   <script src="coinflip.js?v=20261208v9"></script>
-  <script src="simon.js?v=20261210v1"></script>
-  <script src="flappy.js?v=20261211v1"></script>
-  <script src="tower.js?v=20261208v9"></script>
-  <script src="panflip.js?v=20261210v1"></script>
+  <script src="simon.js?v=20261212v1"></script>
+  <script src="flappy.js?v=20261212v2"></script>
+  <script src="tower.js?v=20261212v2"></script>
+  <script src="panflip.js?v=20261212v3"></script>
   <script src="deposits.js?v=20261211v1"></script>
-  <script src="progress.js?v=20261208v9"></script>
-  <script src="daily.js?v=20261211v1"></script>
-  <script src="cloud-db.js?v=20261211v7"></script>
+  <script src="progress.js?v=20261212v1"></script>
+  <script src="daily.js?v=20261212v1"></script>
+  <script src="cloud-db.js?v=20261212v2"></script>
 </body>
 </html>

@@ -1606,6 +1606,73 @@ const CasinoApp = (() => {
     ctx.restore();
   }
 
+  // Per-game subtle Fullscreen button on Farm mini-games (except Gudetama polish; placed cleanly inline in header so it never overlaps text!)
+  (() => {
+    const FARM_PANEL_IDS = [
+      'panel-flappy', 'panel-tower', 'panel-panflip', 'panel-simon',
+      'panel-quiz', 'panel-wires', 'panel-clicker', 'panel-match3'
+    ];
+    const EXPAND_ICO = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+    const COMPRESS_ICO = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+
+    let activeFsCard = null;
+    let activeFsBtn = null;
+    let activeFsHomeParent = null;
+
+    function exitFarmFullscreen() {
+      if (!activeFsCard) return;
+      activeFsCard.classList.remove('farm-game-fullscreen');
+      document.body.classList.remove('has-farm-fs');
+      if (activeFsBtn) {
+        activeFsBtn.classList.remove('active');
+        activeFsBtn.innerHTML = EXPAND_ICO;
+        activeFsBtn.title = 'Развернуть игру на весь экран';
+        if (activeFsHomeParent) activeFsHomeParent.appendChild(activeFsBtn);
+      }
+      activeFsCard = null;
+      activeFsBtn = null;
+      activeFsHomeParent = null;
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+    }
+
+    FARM_PANEL_IDS.forEach(pid => {
+      const panel = document.getElementById(pid);
+      const card = panel ? panel.querySelector('.surface-card') : null;
+      if (!card || card.querySelector('.farm-fs-btn')) return;
+      card.classList.add('has-farm-fs-btn');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'farm-fs-btn';
+      btn.title = 'Развернуть игру на весь экран';
+      btn.setAttribute('aria-label', 'Развернуть игру на весь экран');
+      btn.innerHTML = EXPAND_ICO;
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        CasinoAudio.chip();
+        if (activeFsCard === card) {
+          exitFarmFullscreen();
+        } else {
+          exitFarmFullscreen();
+          activeFsCard = card;
+          activeFsBtn = btn;
+          activeFsHomeParent = card;
+          card.classList.add('farm-game-fullscreen');
+          document.body.classList.add('has-farm-fs');
+          card.appendChild(btn);
+          btn.classList.add('active');
+          btn.innerHTML = COMPRESS_ICO;
+          btn.title = 'Свернуть игру';
+          setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+        }
+      });
+      card.appendChild(btn);
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && activeFsCard) exitFarmFullscreen();
+    });
+  })();
+
   checkBalanceAchievements();
   renderWallet();
   renderGameHistory(1);

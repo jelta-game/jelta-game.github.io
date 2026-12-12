@@ -14,6 +14,10 @@
   const ctx = canvas.getContext('2d');
   const W = canvas.width;   // 360
   const H = canvas.height;  // 420
+  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
   // Same warm omelette shades as Tower (every session gets a fresh random omelette color!)
   const OMELETTE_PALETTE = [
@@ -669,9 +673,9 @@
       ctx.globalAlpha = Math.max(0, f.life);
       ctx.font = '800 16px Inter, system-ui, sans-serif';
       ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillText(f.text, f.x + 1, f.y + 1.5);
       ctx.fillStyle = f.col;
-      ctx.shadowColor = 'rgba(0,0,0,0.85)';
-      ctx.shadowBlur = 4;
       ctx.fillText(f.text, f.x, f.y);
       ctx.restore();
     }
@@ -700,21 +704,34 @@
 
     // Moving pointer needle
     const px = barX + cursorPos * barW;
-    ctx.shadowColor = 'rgba(255,255,255,0.75)';
-    ctx.shadowBlur = 8;
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.roundRect(px - 3, barY - 5, 6, barH + 10, 3); ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(px - 3, barY - 5, 6, barH + 10, 3); ctx.fill(); ctx.stroke();
     ctx.restore();
 
     // Next reward hint below timing bar
     if (phase === 'playing') {
       const nextReward = BASE_REWARD + streak * REWARD_STEP;
+      const label = `Следующий бросок: +${nextReward} 🥚`;
       ctx.save();
+      ctx.font = '800 12.5px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const pillW = tw + 24;
+      const pillH = 24;
+      const pillX = W / 2 - pillW / 2;
+      const pillY = barY + barH + 10;
+      ctx.fillStyle = 'rgba(15, 12, 10, 0.78)';
+      ctx.strokeStyle = 'rgba(245, 197, 24, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+      ctx.fill();
+      ctx.stroke();
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
-      ctx.font = '700 12px Inter, system-ui, sans-serif';
-      ctx.fillText(`Следующий бросок: +${nextReward} 🥚`, W / 2, barY + barH + 26);
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(label, W / 2, pillY + pillH / 2 + 0.5);
       ctx.restore();
     }
 
@@ -722,8 +739,8 @@
     ctx.save();
     ctx.font = '900 34px JetBrains Mono, monospace';
     ctx.textAlign = 'center';
-    ctx.shadowColor = 'rgba(0,0,0,0.85)';
-    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillText(String(streak), W / 2 + 1.5, 50);
     ctx.fillStyle = '#ffffff';
     ctx.fillText(String(streak), W / 2, 48);
     ctx.restore();
@@ -737,14 +754,11 @@
         const cardW = 248, cardH = 82;
         const cardX = W / 2 - cardW / 2;
         const cardY = 82;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-        ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
         const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-        cardGrad.addColorStop(0, 'rgba(28, 24, 20, 0.92)');
-        cardGrad.addColorStop(1, 'rgba(14, 12, 10, 0.95)');
+        cardGrad.addColorStop(0, 'rgba(28, 24, 20, 0.94)');
+        cardGrad.addColorStop(1, 'rgba(14, 12, 10, 0.96)');
         ctx.fillStyle = cardGrad;
         ctx.beginPath(); ctx.roundRect(cardX, cardY, cardW, cardH, 16); ctx.fill();
-        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         ctx.strokeStyle = 'rgba(245, 197, 24, 0.42)';
         ctx.lineWidth = 1.5; ctx.stroke();
 
@@ -762,29 +776,26 @@
         ctx.fillText(`+${CasinoApp.formatNum(runEarned)} 🥚`, cardX + cardW * 0.75, cardY + 61);
       }
 
-      const btnW = 224, btnH = 46;
+      const btnW = 224, btnH = 42;
       const btnX = W / 2 - btnW / 2;
-      const btnY = isIdle ? 298 : 302;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-      ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+      const btnY = 352;
       ctx.fillStyle = '#f5c518';
       ctx.beginPath(); ctx.roundRect(btnX, btnY, btnW, btnH, 10); ctx.fill();
-      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#12100e'; ctx.font = '800 14.5px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#12100e'; ctx.font = '800 14px Inter, system-ui, sans-serif';
       ctx.fillText(isIdle ? 'НАЧАТЬ ИГРАТЬ' : 'РЕСТАРТ', W / 2, btnY + btnH / 2 + 0.5);
 
       ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.72)'; ctx.font = '600 11px Inter, system-ui, sans-serif';
-      ctx.fillText('Тап по экрану или Пробел', W / 2, btnY + btnH + 20);
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.78)'; ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+      ctx.fillText('Тап по экрану или Пробел', W / 2, btnY + btnH + 15);
       ctx.restore();
     }
   }
 
+  const panflipPanelEl = document.getElementById('panel-panflip');
   function loop(ts) {
-    const panel = document.getElementById('panel-panflip');
-    const isActive = panel && panel.classList.contains('active') && !document.hidden;
+    const isActive = panflipPanelEl && panflipPanelEl.classList.contains('active') && !document.hidden;
     if (isActive) {
       const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;

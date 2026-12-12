@@ -18,7 +18,13 @@
       NFT_PADS = FALLBACK_PADS.slice();
       return;
     }
-    const pool = cat.slice();
+    const isBronze = n => Boolean(n.upgradedBronze || n.id === 'bronze_stripe');
+    const nonBronze = cat.filter(n => !isBronze(n));
+    const bronzePool = cat.filter(isBronze);
+    const pool = nonBronze.slice();
+    if (bronzePool.length > 0) {
+      pool.push(bronzePool[Math.floor(Math.random() * bronzePool.length)]);
+    }
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];

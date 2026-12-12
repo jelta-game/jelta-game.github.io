@@ -14,6 +14,12 @@
 
   const canvas = document.getElementById('gramChartCanvas');
   const ctx = canvas.getContext('2d');
+  const LOGICAL_W = canvas.width;
+  const LOGICAL_H = canvas.height;
+  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  canvas.width = Math.round(LOGICAL_W * DPR);
+  canvas.height = Math.round(LOGICAL_H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const priceDisplay = document.getElementById('gramPriceDisplay');
   const changePill = document.getElementById('gramChangePill');
   const posBar = document.getElementById('gramPosBar');
@@ -261,8 +267,8 @@
   }
 
   function drawChart() {
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = LOGICAL_W;
+    const h = LOGICAL_H;
     const padL = 14;
     const padR = 72;
     const padT = 22;

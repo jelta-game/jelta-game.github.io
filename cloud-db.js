@@ -25,7 +25,7 @@
     localStorage.setItem(CREATED_AT_KEY, String(createdAt));
   }
 
-  // Deterministic 3-digit ID (100..999) derived from playerId so EVERY player (even old ones) has a consistent #ID
+  // Deterministic initial ID (100..999) derived from playerId; collisions are resolved against Firebase /leaderboard
   function deriveShortId(pid) {
     let h = 2166136261;
     const s = String(pid || 'JLT-000');
@@ -36,10 +36,84 @@
     return 100 + (Math.abs(h) % 900);
   }
 
+  // Non-reversible short hash of playerId stored in /leaderboard/{shortId} to detect #ID collisions without exposing playerId
+  function computeOwnerHash(pid) {
+    let h1 = 2166136261, h2 = 0x9e3779b9;
+    const s = 'jelta_oh_v1:' + String(pid || '');
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 16777619);
+      h2 = Math.imul(h2 ^ (c + i), 2246822519);
+    }
+    return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).slice(0, 12);
+  }
+
   let shortId = Number(localStorage.getItem(SHORT_ID_KEY));
-  if (!shortId || shortId < 100 || shortId > 999) {
+  if (!shortId || shortId < 100 || shortId > 9999) {
     shortId = deriveShortId(playerId);
     localStorage.setItem(SHORT_ID_KEY, String(shortId));
+  }
+
+  let uniqueIdChecked = false;
+  async function ensureUniqueShortId(isNewAccount = false) {
+    if (!isCloudConfigured() || uniqueIdChecked) return false;
+    uniqueIdChecked = true;
+    try {
+      const myHash = computeOwnerHash(playerId);
+      const isFounderAcc = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
+      let needNewId = (!isFounderAcc && shortId === 716);
+
+      if (!needNewId) {
+        const res = await fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, { cache: 'no-store' });
+        const existing = res.ok ? await res.json().catch(() => null) : null;
+        if (existing && typeof existing === 'object' && !existing.error) {
+          if (isNewAccount) {
+            needNewId = true;
+          } else if (existing.ownerHash && existing.ownerHash !== myHash) {
+            needNewId = true;
+          } else if (!existing.ownerHash && existing.createdAt && createdAt) {
+            const exCreated = Number(existing.createdAt) || 0;
+            if (exCreated > 0 && Math.abs(exCreated - createdAt) > 60000 && exCreated < createdAt) {
+              needNewId = true;
+            }
+          }
+        }
+      }
+
+      if (!needNewId) return false;
+
+      // Pick a guaranteed-free #ID using lightweight shallow keys read
+      const keysRes = await fetch(`${cleanBaseUrl()}/leaderboard.json?shallow=true`, { cache: 'no-store' });
+      const keysObj = keysRes.ok ? await keysRes.json().catch(() => null) : null;
+      const used = new Set([716]);
+      if (keysObj && typeof keysObj === 'object') {
+        Object.keys(keysObj).forEach(k => {
+          const n = Number(k);
+          if (Number.isFinite(n)) used.add(n);
+        });
+      }
+      const free3 = [];
+      for (let i = 100; i <= 999; i++) {
+        if (!used.has(i)) free3.push(i);
+      }
+      let nextSid = null;
+      if (free3.length > 0) {
+        nextSid = free3[Math.floor(Math.random() * free3.length)];
+      } else {
+        for (let tries = 0; tries < 200; tries++) {
+          const cand = 1000 + Math.floor(Math.random() * 9000);
+          if (!used.has(cand)) { nextSid = cand; break; }
+        }
+      }
+      if (!nextSid) return false;
+
+      shortId = nextSid;
+      localStorage.setItem(SHORT_ID_KEY, String(shortId));
+      updateShortIdDisplays();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   let claimedMail = new Set();
@@ -200,6 +274,7 @@
     const resolvedNick = resolveDisplayNick(st.profile.nick, shortId);
     return {
       shortId,
+      ownerHash: computeOwnerHash(playerId),
       nick: resolvedNick,
       nickColor: st.profile.nickColor || '',
       avatarId: st.profile.avatarId || 'count',
@@ -305,9 +380,16 @@
       const localTs = Number(st.updatedAt) || 0;
 
       if (!data) {
+        await ensureUniqueShortId(true);
         initialPullDone = true;
         await syncNow();
         return false;
+      }
+
+      // Adopt canonical createdAt from cloud player record if present
+      if (data.createdAt && Number(data.createdAt) > 0 && Number(data.createdAt) < createdAt) {
+        createdAt = Number(data.createdAt);
+        localStorage.setItem(CREATED_AT_KEY, String(createdAt));
       }
 
       // If this transfer code was rotated/revoked on another device, immediately kick this session out!
@@ -335,23 +417,29 @@
         if (typeof data.peakBalance === 'number' && data.peakBalance !== merged.peakBalance) {
           merged.peakBalance = data.peakBalance;
         }
-        if (data.shortId && data.shortId >= 100 && data.shortId <= 999 && data.shortId !== shortId) {
+        if (data.shortId && data.shortId >= 100 && data.shortId <= 9999 && data.shortId !== shortId) {
           shortId = Number(data.shortId);
           localStorage.setItem(SHORT_ID_KEY, String(shortId));
           updateShortIdDisplays();
         }
+        const reassignedId = isStartup ? await ensureUniqueShortId(false) : false;
         CasinoApp.applyRemoteState(merged, cloudTs || Date.now());
         appliedRemote = true;
         initialPullDone = true;
-        // Ensure public leaderboard card is populated for existing players without exposing playerId
-        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildLeaderboardPayload())
-        }).catch(() => {});
+        if (reassignedId) {
+          await syncNow();
+        } else {
+          // Ensure public leaderboard card is populated for existing players without exposing playerId
+          fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildLeaderboardPayload())
+          }).catch(() => {});
+        }
       } else {
+        const reassignedId = isStartup ? await ensureUniqueShortId(false) : false;
         initialPullDone = true;
-        if (localTs > cloudTs || hasPendingLocalSync) {
+        if (reassignedId || localTs > cloudTs || hasPendingLocalSync) {
           await syncNow();
         } else if (isStartup) {
           fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
@@ -503,7 +591,7 @@
       lbListEl.innerHTML = slice.map((p, idx) => {
         const rank = startIdx + idx + 1;
         const rankCls = rank === 1 ? 'top-1' : rank === 2 ? 'top-2' : rank === 3 ? 'top-3' : '';
-        const resolvedSid = (p.shortId && p.shortId >= 100 && p.shortId <= 999) ? Number(p.shortId) : deriveShortId(p.id);
+        const resolvedSid = (p.shortId && p.shortId >= 100 && p.shortId <= 9999) ? Number(p.shortId) : deriveShortId(p.id);
         const isMe = resolvedSid === Number(shortId);
         const dispNick = resolveDisplayNick(p.nick, resolvedSid);
         const sid = `<span class="lb-sid">#${resolvedSid}</span>`;
@@ -1000,7 +1088,7 @@
 
   function findPlayerByShortId(sid) {
     return cachedPlayers.find(p => {
-      const pSid = (p.shortId && p.shortId >= 100 && p.shortId <= 999) ? Number(p.shortId) : deriveShortId(p.id);
+      const pSid = (p.shortId && p.shortId >= 100 && p.shortId <= 9999) ? Number(p.shortId) : deriveShortId(p.id);
       return pSid === Number(sid);
     }) || null;
   }
@@ -1015,8 +1103,8 @@
       return;
     }
     const sid = parseInt(raw, 10);
-    if (!sid || sid < 100 || sid > 999) {
-      previewEl.textContent = 'Введите 3 цифры (100–999)';
+    if (!sid || sid < 100 || sid > 9999) {
+      previewEl.textContent = 'Введите #ID (100–9999)';
       previewEl.style.color = '#F87171';
       return;
     }
@@ -1057,8 +1145,8 @@
       if (!checkTradeUnlock('Отправка переводов по почте')) return;
       const rawTo = (transferToInput?.value || '').replace('#', '').trim();
       const targetShort = parseInt(rawTo, 10);
-      if (!targetShort || targetShort < 100 || targetShort > 999) {
-        CasinoApp.toast('Введите корректный 3-значный ID получателя (100–999)', 'error');
+      if (!targetShort || targetShort < 100 || targetShort > 9999) {
+        CasinoApp.toast('Введите корректный #ID получателя (100–9999)', 'error');
         return;
       }
       if (targetShort === shortId) {
@@ -1502,7 +1590,7 @@
           return;
         }
         localStorage.setItem(ID_KEY, targetId);
-        const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 999) ? data.shortId : deriveShortId(targetId);
+        const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 9999) ? data.shortId : deriveShortId(targetId);
         localStorage.setItem(SHORT_ID_KEY, String(resolvedSid));
         const saveToStore = { ...data.fullSave, updatedAt: Number(data.updatedAt) || Number(data.fullSave.updatedAt) || Date.now() };
         if (typeof data.balance === 'number') saveToStore.balance = data.balance;
@@ -2589,6 +2677,62 @@
           CasinoApp.toast('🪵 Администратор обнулил ваши клики в деревянном яйце', 'info');
           if (window.CasinoWoodEgg && window.CasinoWoodEgg.refresh) window.CasinoWoodEgg.refresh();
           changed = true;
+        } else if (act.type === 'set_nft_backdrop') {
+          const targetId = String(act.nftId || '');
+          const targetSerial = Number(act.serial) || 0;
+          const newBg = String(act.backdropId || '');
+          if (targetId && newBg) {
+            (st.nfts || []).forEach(it => {
+              if (it && it.id === targetId && (!targetSerial || Number(it.serial) === targetSerial)) {
+                it.backdropId = newBg;
+                changed = true;
+              }
+            });
+            (st.deposits || []).forEach(d => {
+              if (d && d.isNft && d.nftId === targetId && (!targetSerial || Number(d.nftSerial) === targetSerial)) {
+                d.nftBackdropId = newBg;
+                changed = true;
+              }
+            });
+            if (changed && act.note) CasinoApp.toast(`🎨 ${act.note}`, 'win');
+          }
+        } else if (act.type === 'restore_nft') {
+          const targetId = String(act.nftId || '');
+          const replaceId = String(act.replaceNftId || '');
+          const targetSerial = Number(act.serial) || 0;
+          const newBg = act.backdropId ? String(act.backdropId) : null;
+          if (targetId) {
+            if (!Array.isArray(st.nfts)) st.nfts = [];
+            let found = false;
+            st.nfts.forEach(it => {
+              if (!found && it && (it.id === targetId || (replaceId && it.id === replaceId)) && Number(it.serial) === targetSerial) {
+                it.id = targetId;
+                if (newBg) it.backdropId = newBg;
+                found = true;
+              }
+            });
+            if (!found) {
+              (st.deposits || []).forEach(d => {
+                if (!found && d && d.isNft && (d.nftId === targetId || (replaceId && d.nftId === replaceId)) && Number(d.nftSerial) === targetSerial) {
+                  d.nftId = targetId;
+                  if (newBg) d.nftBackdropId = newBg;
+                  found = true;
+                }
+              });
+            }
+            if (!found) {
+              const inst = {
+                uid: `nft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                id: targetId,
+                serial: targetSerial,
+                obtainedAt: Date.now()
+              };
+              if (newBg) inst.backdropId = newBg;
+              st.nfts.push(inst);
+            }
+            if (act.note) CasinoApp.toast(`🎁 ${act.note}`, 'win');
+            changed = true;
+          }
         }
         st.appliedAdminActions[actId] = Date.now();
       }
@@ -2653,8 +2797,8 @@
     async function loadTarget(sid) {
       if (!assertFounder()) return;
       const num = parseInt(sid, 10);
-      if (!num || num < 100 || num > 999 || num === 716) {
-        CasinoApp.toast('Введите корректный #ID игрока (100–999, кроме 716)', 'error');
+      if (!num || num < 100 || num > 9999 || num === 716) {
+        CasinoApp.toast('Введите корректный #ID игрока (100–9999, кроме 716)', 'error');
         return;
       }
       try {

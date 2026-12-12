@@ -13,6 +13,10 @@
   const ctx = canvas.getContext('2d');
   const W = canvas.width;   // 360
   const H = canvas.height;  // 460
+  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const GROUND_H = 42;
   const PLAY_H = H - GROUND_H;
 
@@ -391,9 +395,9 @@
       ctx.globalAlpha = Math.max(0, f.life);
       ctx.font = '800 15px Inter, system-ui, sans-serif';
       ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillText(f.text, f.x + 1, f.y + 1.5);
       ctx.fillStyle = f.col;
-      ctx.shadowColor = 'rgba(0,0,0,0.85)';
-      ctx.shadowBlur = 4;
       ctx.fillText(f.text, f.x, f.y);
       ctx.restore();
     }
@@ -402,8 +406,8 @@
     ctx.save();
     ctx.font = '900 34px JetBrains Mono, monospace';
     ctx.textAlign = 'center';
-    ctx.shadowColor = 'rgba(0,0,0,0.85)';
-    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillText(String(score), W / 2 + 1.5, 50);
     ctx.fillStyle = '#ffffff';
     ctx.fillText(String(score), W / 2, 48);
     ctx.restore();
@@ -421,18 +425,13 @@
         const cardX = W / 2 - cardW / 2;
         const cardY = PLAY_H / 2 - 48;
 
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-        ctx.shadowBlur = 18;
-        ctx.shadowOffsetY = 8;
         const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-        cardGrad.addColorStop(0, 'rgba(28, 24, 20, 0.92)');
-        cardGrad.addColorStop(1, 'rgba(14, 12, 10, 0.94)');
+        cardGrad.addColorStop(0, 'rgba(28, 24, 20, 0.94)');
+        cardGrad.addColorStop(1, 'rgba(14, 12, 10, 0.96)');
         ctx.fillStyle = cardGrad;
         ctx.beginPath();
         ctx.roundRect(cardX, cardY, cardW, cardH, 16);
         ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
 
         ctx.strokeStyle = 'rgba(245, 197, 24, 0.42)';
         ctx.lineWidth = 1.5;
@@ -467,16 +466,10 @@
       const btnX = W / 2 - btnW / 2;
       const btnY = isIdle ? PLAY_H / 2 + 44 : PLAY_H / 2 + 52;
 
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
-
       ctx.fillStyle = '#f5c518';
       ctx.beginPath();
       ctx.roundRect(btnX, btnY, btnW, btnH, 10);
       ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
 
       // Button label
       ctx.textAlign = 'center';
@@ -495,9 +488,9 @@
     }
   }
 
+  const flappyPanelEl = document.getElementById('panel-flappy');
   function loop(ts) {
-    const panel = document.getElementById('panel-flappy');
-    const isActive = panel && panel.classList.contains('active') && !document.hidden;
+    const isActive = flappyPanelEl && flappyPanelEl.classList.contains('active') && !document.hidden;
     if (isActive) {
       const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;

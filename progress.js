@@ -58,12 +58,7 @@
     kpiPoints.textContent = CasinoApp.formatNum(CasinoApp.getTotalOperations ? CasinoApp.getTotalOperations() : hist.length);
 
     const w = canvas.width, h = canvas.height;
-    const padL = 62, padR = 24, padT = 22, padB = 30;
-    const plotW = w - padL - padR, plotH = h - padT - padB;
-
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#12100E';
-    ctx.fillRect(0, 0, w, h);
+    const padR = 24, padT = 22, padB = 30;
 
     let minV = Math.min(...vals);
     let maxV = Math.max(...vals);
@@ -75,6 +70,19 @@
       minV = Math.max(0, minV - margin);
       maxV += margin;
     }
+
+    ctx.font = '600 11px "JetBrains Mono", monospace';
+    let maxLabelW = 44;
+    for (let i = 0; i <= 4; i++) {
+      const v = maxV - ((maxV - minV) * i) / 4;
+      maxLabelW = Math.max(maxLabelW, ctx.measureText(CasinoApp.formatNum(v)).width);
+    }
+    const padL = Math.min(Math.round(w * 0.35), Math.max(62, Math.ceil(maxLabelW) + 18));
+    const plotW = w - padL - padR, plotH = h - padT - padB;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#12100E';
+    ctx.fillRect(0, 0, w, h);
 
     const toX = i => hist.length <= 1 ? padL + plotW / 2 : padL + (i / (hist.length - 1)) * plotW;
     const toY = v => padT + (1 - (v - minV) / (maxV - minV)) * plotH;
