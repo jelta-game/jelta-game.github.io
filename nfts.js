@@ -3572,9 +3572,14 @@
   async function confirmListNftOnMarket(item, nft, rawPrice) {
     if (!checkTradeUnlock('Выставление NFT на маркет')) return false;
     if (busyTxIds.has(item.uid)) return false;
+    const MAX_MARKET_PRICE = 1000000000;
     const price = Math.floor(Number(String(rawPrice).replace(/\s+/g, '')) || 0);
-    if (price < 10) {
+    if (!Number.isFinite(price) || price < 10) {
       CasinoApp.toast('Минимальная цена на маркете — 10 золотых яиц', 'error');
+      return false;
+    }
+    if (price > MAX_MARKET_PRICE) {
+      CasinoApp.toast('Максимальная цена на маркете — 1 000 000 000 золотых яиц', 'error');
       return false;
     }
     const st = CasinoApp.getState();
@@ -3690,6 +3695,13 @@
         ? (window.CasinoNftBackdrops.getBackdropGradient ? window.CasinoNftBackdrops.getBackdropGradient(bgDef) : `linear-gradient(145deg, ${bgDef.c1}, ${bgDef.c2})`)
         : '';
       const bgPillStyle = bgDef ? `background:${bgGrad};border-color:${bgDef.border};color:${bgDef.lightText ? '#ffffff' : '#1b1410'}` : '';
+      const rawPriceNum = Number(m.price) || 0;
+      const fullPriceStr = Number.isFinite(rawPriceNum) ? CasinoApp.formatNum(rawPriceNum) : String(m.price);
+      const dispPriceStr = !Number.isFinite(rawPriceNum) || rawPriceNum >= 1e12
+        ? '>1 трлн'
+        : rawPriceNum > 1e9
+          ? `${(rawPriceNum / 1e9).toFixed(1)} млрд`
+          : fullPriceStr;
       row.innerHTML = `
         <div class="nft-exp-art" ${bgDef ? `style="background:${bgGrad};border:1px solid ${bgDef.border};border-radius:10px;padding:3px"` : ''}>${renderNftSVG(def, 42)}</div>
         <div class="nft-exp-main">
@@ -3705,7 +3717,7 @@
           </div>
         </div>
         <div class="nft-exp-actions">
-          <strong class="mono-gold" style="font-size:0.86rem">${CasinoApp.formatNum(m.price)} 🥚</strong>
+          <strong class="mono-gold mkt-price-tag" title="${fullPriceStr} 🥚">${dispPriceStr} 🥚</strong>
           ${isMine
             ? `<button type="button" class="btn-secondary btn-sm mkt-cancel-btn">Снять</button>`
             : `<button type="button" class="btn-secondary btn-sm mkt-offer-btn">Оффер</button>
