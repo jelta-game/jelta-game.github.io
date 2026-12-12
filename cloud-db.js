@@ -212,6 +212,11 @@
   let hasPendingLocalSync = false;
   let isPulling = false;
   let syncTimer = null;
+  let startupRetryTimer = null;
+  const _bootSt = CasinoApp.getState();
+  const bootLocalTs = Number(_bootSt && _bootSt.updatedAt) || 0;
+  const bootLocalGames = Number(_bootSt && _bootSt.stats && _bootSt.stats.gamesPlayed) || 0;
+  const bootLocalClicks = Number(_bootSt && _bootSt.clicker && _bootSt.clicker.totalClicks) || 0;
 
   function buildPlayerPayload() {
     const st = CasinoApp.getState();
@@ -305,6 +310,10 @@
 
   async function syncNow(opts = {}) {
     if (!isCloudConfigured()) return;
+    if (!initialPullDone && !opts.force) {
+      hasPendingLocalSync = true;
+      return;
+    }
     if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
     if (isSyncingNow && !opts.keepalive) {
       queuedSync = true;
@@ -373,16 +382,23 @@
       }
 
       const res = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, { cache: 'no-store' });
+      if (!res.ok) {
+        if (isStartup && !initialPullDone) {
+          clearTimeout(startupRetryTimer);
+          startupRetryTimer = setTimeout(() => pullFromCloud({ isStartup: true }), 3000);
+        }
+        return false;
+      }
       const data = await res.json();
       // Re-check after network fetch: never overwrite a local sale/bet that happened while fetch was in flight!
       if (!isStartup && hasPendingLocalSync) return false;
       const st = CasinoApp.getState();
-      const localTs = Number(st.updatedAt) || 0;
+      const localTs = isStartup ? bootLocalTs : (Number(st.updatedAt) || 0);
 
       if (!data) {
         await ensureUniqueShortId(true);
         initialPullDone = true;
-        await syncNow();
+        await syncNow({ force: true });
         return false;
       }
 
@@ -403,8 +419,11 @@
       }
 
       const cloudTs = Number(data.updatedAt) || Number(data.fullSave?.updatedAt) || 0;
+      const cloudGames = Number(data.fullSave?.stats?.gamesPlayed) || 0;
+      const cloudClicks = Number(data.fullSave?.clicker?.totalClicks) || 0;
+      const cloudHasMoreProgress = isStartup && (cloudGames > bootLocalGames || cloudClicks > bootLocalClicks);
       const shouldAdoptCloud = Boolean(data.fullSave) && (
-        (isStartup && (window.__jeltaMigrated || cloudTs > localTs || localTs === 0)) ||
+        (isStartup && (window.__jeltaMigrated || cloudTs >= localTs || localTs === 0 || cloudHasMoreProgress)) ||
         (!isStartup && cloudTs > localTs + 1500)
       );
 
@@ -426,6 +445,7 @@
         CasinoApp.applyRemoteState(merged, cloudTs || Date.now());
         appliedRemote = true;
         initialPullDone = true;
+        hasPendingLocalSync = false;
         if (reassignedId) {
           await syncNow();
         } else {
@@ -450,7 +470,11 @@
         }
       }
     } catch (_) {
-      initialPullDone = true;
+      // NEVER mark initialPullDone=true on startup network error — otherwise stale localStorage could overwrite newer cloud!
+      if (isStartup && !initialPullDone) {
+        clearTimeout(startupRetryTimer);
+        startupRetryTimer = setTimeout(() => pullFromCloud({ isStartup: true }), 3000);
+      }
     } finally {
       isPulling = false;
     }
@@ -2733,6 +2757,45 @@
             if (act.note) CasinoApp.toast(`🎁 ${act.note}`, 'win');
             changed = true;
           }
+        } else if (act.type === 'restore_account_patch') {
+          if (typeof act.setBalance === 'number' && act.setBalance >= 0) {
+            st.balance = Math.max(Number(st.balance) || 0, Math.floor(act.setBalance));
+            st.peakBalance = Math.max(Number(st.peakBalance) || 0, st.balance);
+            changed = true;
+          }
+          if (!Array.isArray(st.nfts)) st.nfts = [];
+          if (Array.isArray(act.removeNfts)) {
+            act.removeNfts.forEach(rem => {
+              let done = false;
+              st.nfts = st.nfts.filter(it => {
+                if (!done && it && it.id === rem.id && Number(it.serial) === Number(rem.serial)) {
+                  done = true;
+                  return false;
+                }
+                return true;
+              });
+            });
+            changed = true;
+          }
+          if (Array.isArray(act.restoreNfts)) {
+            act.restoreNfts.forEach(rn => {
+              const existing = st.nfts.find(it => it && it.id === rn.id && Number(it.serial) === Number(rn.serial));
+              if (existing) {
+                if (rn.backdropId) existing.backdropId = rn.backdropId;
+              } else {
+                const inst = {
+                  uid: `nft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                  id: rn.id,
+                  serial: Number(rn.serial) || 0,
+                  obtainedAt: Date.now()
+                };
+                if (rn.backdropId) inst.backdropId = rn.backdropId;
+                st.nfts.push(inst);
+              }
+            });
+            changed = true;
+          }
+          if (act.note) CasinoApp.toast(`🛡️ ${act.note}`, 'win');
         }
         st.appliedAdminActions[actId] = Date.now();
       }
