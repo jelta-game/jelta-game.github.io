@@ -33,11 +33,29 @@ body {
   background-color: var(--bg);
   color: var(--text);
   min-height: 100%;
-  overflow-x: clip;
+  max-width: 100vw;
+  overflow-x: hidden !important;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   -webkit-font-smoothing: antialiased;
   touch-action: manipulation;
+}
+/* Hide any horizontal scrollbars site-wide while keeping touch swipe smooth */
+.nav-tabs,
+.top-bar-right,
+.live-feed-strip,
+.inv-toolbar,
+.nft-subtabs {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.nav-tabs::-webkit-scrollbar,
+.top-bar-right::-webkit-scrollbar,
+.live-feed-strip::-webkit-scrollbar,
+.inv-toolbar::-webkit-scrollbar,
+.nft-subtabs::-webkit-scrollbar {
+  display: none;
+  height: 0;
 }
 
 button,
@@ -65,8 +83,9 @@ body::before {
   contain: strict;
 }
 body.has-farm-fs #snowCanvas,
+body.has-farm-fs #nyGarland,
 body.has-farm-fs::before {
-  display: none;
+  display: none !important;
 }
 
 .app-shell {
@@ -5899,7 +5918,26 @@ body.has-farm-fs {
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  overflow: auto !important;
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+}
+.surface-card.farm-game-fullscreen::-webkit-scrollbar {
+  display: none !important;
+}
+.surface-card.farm-game-fullscreen .quiz-stage {
+  max-height: 36dvh !important;
+  padding: 10px !important;
+  margin-bottom: 10px !important;
+}
+.surface-card.farm-game-fullscreen .quiz-stage svg {
+  max-height: 30dvh !important;
+  width: auto !important;
+}
+.surface-card.farm-game-fullscreen .quiz-options {
+  gap: 7px !important;
+}
+.surface-card.farm-game-fullscreen .quiz-opt-btn {
+  padding: 10px 12px !important;
 }
 /* Hide header, hints, and top-3 records so ONLY the playable game fills the screen */
 .surface-card.farm-game-fullscreen > .card-header,
@@ -6254,4 +6292,748 @@ body.has-farm-fs {
   flex-direction: column;
   gap: 6px;
   padding: 0 10px 10px;
+}
+
+
+/* ==================== KANEKI-GUDETAMA DAILY 12:00 MSK EVENT ==================== */
+.kaneki-event-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 2px 10px 2px 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 38, 38, 0.58);
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.45), rgba(20, 14, 14, 0.92));
+  color: #f5f3ef;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.22);
+}
+.kaneki-event-btn:hover {
+  border-color: #ef4444;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.38);
+  transform: translateY(-1px);
+}
+.kaneki-btn-art {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid rgba(239, 68, 68, 0.6);
+  flex-shrink: 0;
+}
+.kaneki-btn-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+.kaneki-btn-title {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #fca5a5;
+  letter-spacing: 0.04em;
+}
+.kaneki-btn-timer {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fde047;
+}
+
+.kaneki-modal-box {
+  position: relative;
+  max-width: 980px !important;
+  width: min(96vw, 980px) !important;
+  max-height: 92dvh !important;
+  background:
+    linear-gradient(180deg, rgba(16, 11, 12, 0.72) 0%, rgba(14, 10, 11, 0.84) 52%, rgba(12, 9, 10, 0.92) 100%),
+    url('kaneki-gudetama.jpg') center 22% / cover no-repeat !important;
+  border: 1px solid rgba(220, 38, 38, 0.42) !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.kaneki-modal-header {
+  position: relative;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  padding: 16px 56px 14px 18px !important;
+  background: linear-gradient(180deg, rgba(16, 10, 11, 0.72), rgba(16, 10, 11, 0.35));
+  border-bottom: 1px solid rgba(220, 38, 38, 0.25) !important;
+}
+.kaneki-close-btn {
+  position: absolute !important;
+  top: 14px;
+  right: 14px;
+  z-index: 10;
+  background: rgba(18, 12, 13, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+.kaneki-wheel-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(14, 10, 11, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kaneki-bet-panel,
+.kaneki-side-box,
+.kaneki-history-section {
+  background: rgba(16, 11, 12, 0.76) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+}
+.kaneki-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+.kaneki-hero-img {
+  width: 82px;
+  height: 82px;
+  border-radius: 16px;
+  object-fit: cover;
+  border: 2px solid rgba(239, 68, 68, 0.75);
+  box-shadow: 0 0 22px rgba(220, 38, 38, 0.42);
+  flex-shrink: 0;
+}
+.kaneki-hero-copy {
+  min-width: 0;
+  flex: 1;
+}
+.kaneki-hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kaneki-hero-title-row h3 {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #f5f3ef;
+  margin: 0;
+}
+.kaneki-pill-1000 {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.24);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+.kaneki-hero-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 3px 0 8px;
+}
+.kaneki-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kaneki-stat-chip {
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.kaneki-stat-chip span {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+.kaneki-stat-chip strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.86rem;
+  color: #f5f3ef;
+}
+.kaneki-stat-chip.gold {
+  border-color: rgba(245, 197, 24, 0.4);
+  background: rgba(245, 197, 24, 0.08);
+}
+.kaneki-stat-chip.gold strong {
+  color: #fde047;
+}
+
+.kaneki-modal-body {
+  padding: 16px 18px 20px !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.kaneki-replay-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.kaneki-winner-banner {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.18), rgba(220, 38, 38, 0.18));
+  border: 1px solid rgba(245, 197, 24, 0.55);
+  color: #f5f3ef;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.kaneki-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.kaneki-left-col,
+.kaneki-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.kaneki-wheel-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 16px;
+  background: radial-gradient(circle at center, rgba(220, 38, 38, 0.12), rgba(14, 11, 11, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+#kanekiWheelCanvas {
+  width: min(100%, 340px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  display: block;
+}
+
+.kaneki-bet-panel {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kaneki-bet-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #f5f3ef;
+}
+.kaneki-eggs-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.kaneki-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.kaneki-nft-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kaneki-nft-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 5px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f5f3ef;
+  cursor: pointer;
+  text-align: center;
+}
+.kaneki-nft-opt.selected {
+  outline: 2px solid #f5c518;
+  box-shadow: 0 0 12px rgba(245, 197, 24, 0.35);
+}
+.kaneki-nft-opt-name {
+  font-size: 0.69rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.kaneki-nft-opt-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: #fde047;
+}
+
+.kaneki-side-box {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kaneki-side-head {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #f5f3ef;
+}
+.kaneki-chances-list,
+.kaneki-bets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 215px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.kaneki-chance-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.kaneki-chance-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+.kaneki-chance-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kaneki-chance-who small {
+  color: var(--text-muted);
+}
+.kaneki-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.kaneki-chance-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: #fde047;
+  white-space: nowrap;
+}
+.kaneki-chance-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.kaneki-chance-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.kaneki-bet-item {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.76rem;
+}
+.kaneki-bet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.kaneki-bet-head small {
+  color: var(--text-muted);
+}
+.kaneki-bet-sum {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  color: #4ade80;
+}
+.kaneki-bet-detail {
+  margin-top: 4px;
+  color: #d6d1c9;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kaneki-bet-nft-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(245, 197, 24, 0.14);
+  border: 1px solid rgba(245, 197, 24, 0.3);
+  color: #fef08a;
+  font-size: 0.7rem;
+}
+
+.kaneki-history-section {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kaneki-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kaneki-hist-card {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kaneki-hist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kaneki-hist-date {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.kaneki-hist-win {
+  font-size: 0.83rem;
+  color: #f5f3ef;
+  margin-top: 2px;
+}
+.kaneki-hist-details {
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.kaneki-hist-details summary {
+  cursor: pointer;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.kaneki-hist-bets-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(220, 38, 38, 0.45);
+}
+.kaneki-hist-bet {
+  font-size: 0.74rem;
+  color: #e2e8f0;
+}
+
+@media (max-width: 780px) {
+  .kaneki-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .kaneki-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .kaneki-hero-img {
+    width: 64px;
+    height: 64px;
+  }
+  .kaneki-eggs-row {
+    flex-direction: column;
+  }
+}
+
+
+/* Kaneki Wheel v2: Clickable Pot + Compact NFT Chips + Unified Top Bets + Pot Modal */
+.kaneki-pot-btn {
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.kaneki-pot-btn:hover {
+  border-color: #f5c518 !important;
+  background: rgba(245, 197, 24, 0.16) !important;
+  transform: translateY(-1px);
+}
+.kaneki-pot-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kaneki-pot-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.kaneki-mini-nft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  vertical-align: middle;
+}
+.kaneki-mini-nft-ico {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.kaneki-upg-arrow {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+.kaneki-chip-mult {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #fde047;
+  margin-left: 2px;
+}
+.kaneki-picker-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.kaneki-top-box {
+  height: 100%;
+}
+.kaneki-chances-tall {
+  max-height: 500px !important;
+}
+.kaneki-chance-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.kaneki-chance-total {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  color: #fde047;
+  font-weight: 700;
+}
+.kaneki-chance-pct {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 197, 24, 0.16);
+  border: 1px solid rgba(245, 197, 24, 0.42);
+  color: #fef08a;
+}
+.kaneki-stake-breakdown {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 2px 0 3px;
+  font-size: 0.75rem;
+}
+.kaneki-stake-eggs {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+  color: #f5f3ef;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.kaneki-plus {
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+.kaneki-pot-modal-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.kaneki-pot-sum-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.kaneki-pot-sum-card span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.kaneki-pot-sum-card strong {
+  font-size: 1rem;
+}
+.kaneki-pot-cards-grid {
+  max-height: 55dvh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+
+/* ==================== ROTATING EVENT WHEEL THEMES (NATSUKI / KANEKI / BATEMAN) + SUBMODALS ==================== */
+.kaneki-event-btn.theme-natsuki {
+  border-color: rgba(244, 114, 182, 0.65);
+  background: linear-gradient(135deg, rgba(157, 23, 77, 0.48), rgba(24, 13, 22, 0.94));
+  box-shadow: 0 0 14px rgba(244, 114, 182, 0.28);
+}
+.kaneki-event-btn.theme-natsuki .kaneki-btn-title { color: #fbcfe8; }
+.kaneki-event-btn.theme-natsuki .kaneki-btn-art { border-color: rgba(244, 114, 182, 0.7); }
+
+.kaneki-event-btn.theme-bateman {
+  border-color: rgba(148, 163, 184, 0.58);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.72), rgba(11, 14, 20, 0.96));
+  box-shadow: 0 0 14px rgba(148, 163, 184, 0.22);
+}
+.kaneki-event-btn.theme-bateman .kaneki-btn-title { color: #e2e8f0; }
+.kaneki-event-btn.theme-bateman .kaneki-btn-art { border-color: rgba(220, 38, 38, 0.7); }
+
+.kaneki-modal-box.theme-natsuki {
+  background:
+    linear-gradient(180deg, rgba(28, 14, 26, 0.68) 0%, rgba(20, 11, 20, 0.84) 55%, rgba(16, 10, 16, 0.92) 100%),
+    url('natsuki-gudetama.jpg') center 24% / cover no-repeat !important;
+  border-color: rgba(244, 114, 182, 0.52) !important;
+}
+.kaneki-modal-box.theme-natsuki .kaneki-modal-header {
+  border-bottom-color: rgba(244, 114, 182, 0.28) !important;
+}
+.kaneki-modal-box.theme-natsuki .kaneki-pill-1000 {
+  background: rgba(244, 114, 182, 0.25);
+  border-color: rgba(244, 114, 182, 0.6);
+  color: #fbcfe8;
+}
+
+.kaneki-modal-box.theme-bateman {
+  background:
+    linear-gradient(180deg, rgba(12, 16, 22, 0.68) 0%, rgba(10, 13, 18, 0.85) 55%, rgba(8, 11, 16, 0.94) 100%),
+    url('bateman-gudetama.jpg') center 22% / cover no-repeat !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+.kaneki-modal-box.theme-bateman .kaneki-modal-header {
+  border-bottom-color: rgba(148, 163, 184, 0.25) !important;
+}
+.kaneki-modal-box.theme-bateman .kaneki-pill-1000 {
+  background: rgba(220, 38, 38, 0.22);
+  border-color: rgba(148, 163, 184, 0.5);
+  color: #e2e8f0;
+}
+
+.kaneki-submodal-box {
+  position: relative !important;
+  background: #171314 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 88dvh;
+}
+.kaneki-submodal-header {
+  padding: 16px 56px 14px 18px !important;
+  border-bottom: 1px solid var(--border);
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+}
+.kaneki-submodal-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.kaneki-close-btn {
+  position: absolute !important;
+  top: 12px !important;
+  right: 12px !important;
+  z-index: 30 !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 9px !important;
+  background: rgba(18, 12, 13, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #f5f3ef !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+.kaneki-close-btn:hover {
+  border-color: #f5c518 !important;
+  color: #fde047 !important;
+}
+#kanekiPotModal,
+#kanekiReplayModal {
+  z-index: 150 !important;
+}
+
+#kanekiConfirmModal {
+  z-index: 160 !important;
+}
+.kaneki-confirm-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.86rem;
+  margin-bottom: 10px;
+}
+.kaneki-confirm-nfts {
+  max-height: 240px;
+  overflow-y: auto;
 }

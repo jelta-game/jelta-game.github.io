@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261212v22" />
+  <link rel="stylesheet" href="styles.css?v=20261212v27" />
   <script>
     (function () {
       try {
@@ -188,6 +188,15 @@
           <span class="ny-wh-ico">🎄</span>
           <span class="ny-wh-txt">Колесо</span>
           <span class="icon-counter hidden" id="dailyReadyBadge">!</span>
+        </button>
+
+        <!-- Daily 12:00 MSK Rotating Event Wheel Button (Natsuki -> Kaneki -> Bateman) -->
+        <button type="button" class="kaneki-event-btn theme-natsuki" id="kanekiEventBtn" title="Ежедневный ивент-розыгрыш в 12:00 МСК" aria-label="Колесо Ивента 12:00 МСК">
+          <img class="kaneki-btn-art" id="kanekiBtnArt" src="natsuki-gudetama.jpg" alt="" />
+          <span class="kaneki-btn-copy">
+            <span class="kaneki-btn-title" id="kanekiBtnTitle">DDLC 🧁</span>
+            <span class="kaneki-btn-timer" id="kanekiHeaderTimer">00:00:00</span>
+          </span>
         </button>
 
         <!-- Utility Icons -->
@@ -2585,6 +2594,168 @@
     </div>
   </div>
 
+  <!-- ==================== DAILY 12:00 MSK ROTATING EVENT WHEEL MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="kanekiWheelModal" role="dialog" aria-modal="true" aria-label="Ежедневное Колесо Ивента">
+    <div class="modal-box modal-xl kaneki-modal-box theme-natsuki" id="kanekiModalBox">
+      <button type="button" class="icon-btn kaneki-close-btn" id="kanekiCloseBtn" aria-label="Закрыть">✕</button>
+      <div class="modal-header kaneki-modal-header">
+        <div class="kaneki-hero">
+          <div class="kaneki-hero-copy">
+            <div class="kaneki-hero-title-row">
+              <h3 id="kanekiModalTitle">🧁 Колесо Нацуки-Гудетамы</h3>
+              <span class="kaneki-pill-1000" id="kanekiModalBadge">DDLC 🧁</span>
+            </div>
+            <p class="kaneki-hero-sub" id="kanekiRoundLabel">Ежедневный джекпот ровно в 12:00 по МСК • Победитель забирает весь банк</p>
+            <div class="kaneki-stats-strip">
+              <div class="kaneki-stat-chip">
+                <span>До прокрута (12:00 МСК)</span>
+                <strong id="kanekiCountdown">00:00:00</strong>
+              </div>
+              <button type="button" class="kaneki-stat-chip gold kaneki-pot-btn" id="kanekiPotBtn" title="Нажмите, чтобы посмотреть все NFT и яйца в банке">
+                <span>Общий банк (нажмите)</span>
+                <div class="kaneki-pot-btn-row">
+                  <strong id="kanekiPotVal">0 🥚</strong>
+                  <span class="kaneki-pot-icons" id="kanekiPotIcons"></span>
+                </div>
+              </button>
+              <div class="kaneki-stat-chip">
+                <span>Участников</span>
+                <strong id="kanekiPlayersCount">0</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-body kaneki-modal-body">
+        <div class="kaneki-winner-banner hidden" id="kanekiWinnerBanner"></div>
+
+        <div class="kaneki-main-grid">
+          <!-- Left: Wheel + Deposit Controls -->
+          <div class="kaneki-left-col">
+            <div class="kaneki-wheel-stage">
+              <canvas id="kanekiWheelCanvas" width="340" height="340"></canvas>
+            </div>
+
+            <div class="kaneki-bet-panel">
+              <div class="kaneki-bet-title">Сделать ставку в общий банк</div>
+              <div class="kaneki-eggs-row">
+                <div class="input-currency-row" style="flex:1">
+                  <svg width="16" height="16"><use href="#icon-crystal"/></svg>
+                  <input type="number" id="kanekiEggsInput" value="1000" min="100" step="100" inputmode="numeric" />
+                </div>
+                <button type="button" class="btn-primary btn-sm" id="kanekiBetEggsBtn">🎡 Закинуть яйца</button>
+              </div>
+              <div class="kaneki-quick-row">
+                <button type="button" class="btn-mini" data-kaneki-add="1000">+1K</button>
+                <button type="button" class="btn-mini" data-kaneki-add="10000">+10K</button>
+                <button type="button" class="btn-mini" data-kaneki-add="100000">+100K</button>
+                <button type="button" class="btn-mini" data-kaneki-add="all">ALL</button>
+                <button type="button" class="btn-secondary btn-sm" id="kanekiToggleNftPickerBtn" style="margin-left:auto">🥚 Добавить NFT / Улучш.</button>
+              </div>
+
+              <div class="kaneki-nft-picker-wrap hidden" id="kanekiNftPickerWrap">
+                <div class="kaneki-picker-bar">
+                  <span class="subtle-hint" style="margin:0;font-size:0.74rem">Учитывается бонус Монохром (+25%) и Чёрный (×3)</span>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="btn-secondary btn-sm" id="kanekiNftSelectAllBtn">Выбрать все</button>
+                    <button type="button" class="btn-secondary btn-sm" id="kanekiNftClearAllBtn">Снять все</button>
+                  </div>
+                </div>
+                <div class="kaneki-nft-picker" id="kanekiNftPicker"></div>
+                <button type="button" class="btn-primary btn-sm" id="kanekiBetNftsBtn" style="width:100%;margin-top:8px" disabled>Выберите NFT выше</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Unified Top Player Bets & Win Chances -->
+          <div class="kaneki-right-col">
+            <div class="kaneki-side-box kaneki-top-box">
+              <div class="kaneki-side-head">🏆 Топ ставок игроков</div>
+              <div class="kaneki-chances-list kaneki-chances-tall" id="kanekiTopChances"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom: Full Provably-Fair History with Replay -->
+        <div class="kaneki-history-section">
+          <div class="kaneki-side-head">📜 История игр и повтор прокрутов (честная проверка)</div>
+          <div class="kaneki-history-list" id="kanekiHistoryList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pot Contents Modal (Eggs + NFT Cards Grid) -->
+  <div class="modal-backdrop hidden" id="kanekiPotModal" role="dialog" aria-modal="true" aria-label="Содержимое банка">
+    <div class="modal-box modal-lg kaneki-submodal-box">
+      <button type="button" class="icon-btn kaneki-close-btn" id="kanekiPotCloseBtn" aria-label="Закрыть">✕</button>
+      <div class="modal-header kaneki-submodal-header">
+        <h3>🏦 Содержимое общего банка</h3>
+      </div>
+      <div class="modal-body">
+        <div class="kaneki-pot-modal-summary" id="kanekiPotModalSummary"></div>
+        <div class="nft-grid kaneki-pot-cards-grid" id="kanekiPotModalGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bet Confirmation Modal (Shows Eggs + All Selected NFTs) -->
+  <div class="modal-backdrop hidden" id="kanekiConfirmModal" role="dialog" aria-modal="true" aria-label="Подтверждение ставки">
+    <div class="modal-box modal-md kaneki-submodal-box">
+      <button type="button" class="icon-btn kaneki-close-btn" id="kanekiConfirmCloseBtn" aria-label="Закрыть">✕</button>
+      <div class="modal-header kaneki-submodal-header">
+        <h3>⚠️ Подтверждение ставки в колесо</h3>
+      </div>
+      <div class="modal-body">
+        <div class="kaneki-confirm-summary" id="kanekiConfirmSummary"></div>
+        <div class="bulk-sell-list kaneki-confirm-nfts" id="kanekiConfirmNfts"></div>
+        <p class="subtle-hint" style="margin:10px 0 0;font-size:0.76rem">
+          🔒 После подтверждения ставку <strong>нельзя отменить</strong>. Ровно в 12:00 по МСК колесо выберет одного победителя, который заберёт весь банк.
+        </p>
+      </div>
+      <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--border)">
+        <button type="button" class="btn-secondary btn-sm" id="kanekiConfirmCancelBtn">Отмена</button>
+        <button type="button" class="btn-primary btn-sm" id="kanekiConfirmOkBtn">✅ Подтвердить ставку</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Spin Replay Mini-Modal -->
+  <div class="modal-backdrop hidden" id="kanekiReplayModal" role="dialog" aria-modal="true" aria-label="Просмотр прокрута">
+    <div class="modal-box modal-xl kaneki-modal-box kaneki-replay-modal-box" id="kanekiReplayModalBox">
+      <button type="button" class="icon-btn kaneki-close-btn" id="kanekiReplayCloseBtn" aria-label="Закрыть">✕</button>
+      <div class="modal-header kaneki-modal-header">
+        <div class="kaneki-hero">
+          <div class="kaneki-hero-copy">
+            <div class="kaneki-hero-title-row">
+              <h3 id="kanekiReplayTitle">🎬 Повтор прокрута</h3>
+              <span class="kaneki-pill-1000" id="kanekiReplayBadge">История</span>
+            </div>
+            <p class="kaneki-hero-sub" id="kanekiReplaySub">Честная проверка розыгрыша</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-body kaneki-modal-body">
+        <div class="kaneki-winner-banner hidden" id="kanekiReplayWinnerBanner"></div>
+        <div class="kaneki-main-grid">
+          <div class="kaneki-left-col">
+            <div class="kaneki-wheel-stage">
+              <canvas id="kanekiReplayCanvas" width="340" height="340"></canvas>
+            </div>
+            <button type="button" class="btn-primary btn-large" id="kanekiReplaySpinBtn" style="width:100%">🎡 Посмотреть прокрут</button>
+          </div>
+          <div class="kaneki-right-col">
+            <div class="kaneki-side-box kaneki-top-box">
+              <div class="kaneki-side-head">🏆 Топ ставок раунда</div>
+              <div class="kaneki-chances-list kaneki-chances-tall" id="kanekiReplayTopChances"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="jackpot-banner hidden" id="jackpotBanner"></div>
   <div id="toastContainer" class="toast-container"></div>
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
@@ -2616,6 +2787,7 @@
   <script src="deposits.js?v=20261211v1"></script>
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=20261212v1"></script>
+  <script src="kaneki-wheel.js?v=20261212v4"></script>
   <script src="cloud-db.js?v=20261212v3"></script>
 </body>
 </html>
