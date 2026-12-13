@@ -182,20 +182,29 @@
 
   let serverTimeOffsetMs = 0;
   let serverTimeSynced = false;
+  let lastClockSyncAt = 0;
   function getServerNow() {
     return Date.now() + serverTimeOffsetMs;
   }
-  function syncServerClockFromResponse(res) {
+  async function syncServerClock(force = false) {
+    if (!force && serverTimeSynced && (Date.now() - lastClockSyncAt < 60000)) return true;
     try {
-      const hdr = res && res.headers && res.headers.get('date');
-      if (hdr) {
-        const srv = new Date(hdr).getTime();
+      const res = await fetch(`${ROOT_PATH}/_clock.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ '.sv': 'timestamp' })
+      });
+      if (res.ok) {
+        const srv = Number(await res.json());
         if (Number.isFinite(srv) && srv > 1700000000000) {
           serverTimeOffsetMs = srv - Date.now();
           serverTimeSynced = true;
+          lastClockSyncAt = Date.now();
+          return true;
         }
       }
     } catch (_) {}
+    return serverTimeSynced;
   }
 
   let currentRound = getRoundInfo(getServerNow());
@@ -749,8 +758,8 @@
     const prevRoundId = currentRound.roundId;
 
     try {
+      await syncServerClock(false);
       const res = await fetch(`${ROOT_PATH}.json`, { cache: 'no-store' });
-      syncServerClockFromResponse(res);
       const now = getServerNow();
       currentRound = getRoundInfo(now);
       applyCurrentThemeUI();
@@ -1133,11 +1142,11 @@
         await window.CasinoCloud.pullFromCloud().catch(() => {});
       }
 
-      // 2. Sync server clock & verify round is still open and not yet settled!
-      const checkRes = await fetch(`${ROOT_PATH}/history/${encodeURIComponent(currentRound.roundId)}.json`, { cache: 'no-store' });
-      syncServerClockFromResponse(checkRes);
+      // 2. Sync real Firebase server clock & verify round is still open and not yet settled!
+      await syncServerClock(true);
       const now = getServerNow();
       currentRound = getRoundInfo(now);
+      const checkRes = await fetch(`${ROOT_PATH}/history/${encodeURIComponent(currentRound.roundId)}.json`, { cache: 'no-store' });
       if (currentRound.spinAtMs - now <= 5000) {
         CasinoApp.toast('Приём ставок закрыт — начинается прокрут в 12:00 МСК!', 'info');
         return false;
