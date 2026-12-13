@@ -6521,8 +6521,10 @@ body.has-farm-fs {
   background: radial-gradient(circle at center, rgba(220, 38, 38, 0.12), rgba(14, 11, 11, 0.92));
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
-#kanekiWheelCanvas {
+#kanekiWheelCanvas,
+#kanekiReplayCanvas {
   width: min(100%, 340px);
+  max-width: 100%;
   height: auto;
   aspect-ratio: 1 / 1;
   display: block;
@@ -6763,6 +6765,10 @@ body.has-farm-fs {
 @media (max-width: 780px) {
   .kaneki-main-grid {
     grid-template-columns: 1fr;
+  }
+  #kanekiWheelCanvas,
+  #kanekiReplayCanvas {
+    width: min(76vw, 250px);
   }
   .kaneki-hero {
     flex-direction: column;
