@@ -682,8 +682,13 @@
       }
     }
 
-    // Separate special row below leaderboard for Founder ("Желток живёт тут")
+    // Founder #716 is completely hidden from the leaderboard per user request
     if (founderBoxEl) {
+      founderBoxEl.classList.add('hidden');
+      founderBoxEl.innerHTML = '';
+    }
+    /* legacy founder row removed */
+    if (false && founderBoxEl) {
       if (!founderPlayer) {
         founderBoxEl.classList.add('hidden');
         founderBoxEl.innerHTML = '';

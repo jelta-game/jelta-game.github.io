@@ -1040,6 +1040,7 @@ const CasinoApp = (() => {
     document.querySelectorAll('.game-panel').forEach(p => {
       p.classList.toggle('active', p.id === `panel-${target}`);
     });
+    window.dispatchEvent(new CustomEvent('jelta:tabchange', { detail: { tab: target } }));
     if (target === 'wires' && window.CasinoWires && window.CasinoWires.refresh) {
       setTimeout(() => window.CasinoWires.refresh(), 35);
     }

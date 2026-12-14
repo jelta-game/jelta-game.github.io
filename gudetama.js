@@ -397,10 +397,11 @@
   }
 
   const gudePanelEl = document.getElementById('panel-gudetama');
+  let gudeRafId = null;
 
   function draw(nowTs) {
     if (document.hidden || (gudePanelEl && !gudePanelEl.classList.contains('active'))) {
-      requestAnimationFrame(draw);
+      gudeRafId = null;
       return;
     }
     ctx.clearRect(0, 0, W, H);
@@ -616,8 +617,20 @@
       }
     }
 
-    requestAnimationFrame(draw);
+    gudeRafId = requestAnimationFrame(draw);
   }
+
+  function syncGudeLoop() {
+    const active = gudePanelEl && gudePanelEl.classList.contains('active') && !document.hidden;
+    if (active && !gudeRafId) {
+      gudeRafId = requestAnimationFrame(draw);
+    } else if (!active && gudeRafId) {
+      cancelAnimationFrame(gudeRafId);
+      gudeRafId = null;
+    }
+  }
+  window.addEventListener('jelta:tabchange', syncGudeLoop);
+  document.addEventListener('visibilitychange', syncGudeLoop);
 
   let wasCooling = isOnCooldown();
   setInterval(() => {
@@ -641,5 +654,5 @@
 
   renderTools();
   updateUI();
-  requestAnimationFrame(draw);
+  syncGudeLoop();
 })();

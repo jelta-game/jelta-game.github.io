@@ -794,18 +794,32 @@
   }
 
   const panflipPanelEl = document.getElementById('panel-panflip');
+  let rafId = null;
   function loop(ts) {
-    const isActive = panflipPanelEl && panflipPanelEl.classList.contains('active') && !document.hidden;
-    if (isActive) {
-      const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
-      lastTs = ts;
-      update(dt);
-      draw(ts);
-    } else {
+    if (!panflipPanelEl || !panflipPanelEl.classList.contains('active') || document.hidden) {
+      rafId = null;
+      lastTs = 0;
+      return;
+    }
+    const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    update(dt);
+    draw(ts);
+    rafId = requestAnimationFrame(loop);
+  }
+  function syncPanflipLoop() {
+    const active = panflipPanelEl && panflipPanelEl.classList.contains('active') && !document.hidden;
+    if (active && !rafId) {
+      lastTs = 0;
+      rafId = requestAnimationFrame(loop);
+    } else if (!active && rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
       lastTs = 0;
     }
-    requestAnimationFrame(loop);
   }
+  window.addEventListener('jelta:tabchange', syncPanflipLoop);
+  document.addEventListener('visibilitychange', syncPanflipLoop);
 
   canvas.addEventListener('touchstart', e => { e.preventDefault(); }, { passive: false });
   canvas.addEventListener('touchend', e => { e.preventDefault(); }, { passive: false });
@@ -828,5 +842,5 @@
   window.CasinoPanFlip = { refresh: updateStatsUI };
   updateStatsUI();
   resetRun();
-  requestAnimationFrame(loop);
+  syncPanflipLoop();
 })();

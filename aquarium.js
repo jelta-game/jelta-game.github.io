@@ -440,7 +440,6 @@
 
   function render(t) {
     if (document.hidden || (drawerEl && drawerEl.classList.contains('hidden'))) {
-      requestAnimationFrame(render);
       return;
     }
     const isParty = t < partyUntil;
@@ -636,5 +635,5 @@
   }
 
   updateHungerUI();
-  requestAnimationFrame(render);
+  // Aquarium loop stays stopped while drawer is hidden (zero idle CPU!)
 })();

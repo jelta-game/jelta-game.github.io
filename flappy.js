@@ -489,18 +489,32 @@
   }
 
   const flappyPanelEl = document.getElementById('panel-flappy');
+  let rafId = null;
   function loop(ts) {
-    const isActive = flappyPanelEl && flappyPanelEl.classList.contains('active') && !document.hidden;
-    if (isActive) {
-      const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
-      lastTs = ts;
-      update(dt);
-      draw(ts);
-    } else {
+    if (!flappyPanelEl || !flappyPanelEl.classList.contains('active') || document.hidden) {
+      rafId = null;
+      lastTs = 0;
+      return;
+    }
+    const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    update(dt);
+    draw(ts);
+    rafId = requestAnimationFrame(loop);
+  }
+  function syncFlappyLoop() {
+    const active = flappyPanelEl && flappyPanelEl.classList.contains('active') && !document.hidden;
+    if (active && !rafId) {
+      lastTs = 0;
+      rafId = requestAnimationFrame(loop);
+    } else if (!active && rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
       lastTs = 0;
     }
-    requestAnimationFrame(loop);
   }
+  window.addEventListener('jelta:tabchange', syncFlappyLoop);
+  document.addEventListener('visibilitychange', syncFlappyLoop);
 
   // Controls: pointerdown + iOS touchstart/touchend/dblclick preventDefault (stops iPhone scroll/zoom on rapid taps!)
   canvas.addEventListener('touchstart', e => { e.preventDefault(); }, { passive: false });
@@ -524,5 +538,5 @@
   window.CasinoFlappy = { refresh: updateStatsUI };
   updateStatsUI();
   resetRun();
-  requestAnimationFrame(loop);
+  syncFlappyLoop();
 })();

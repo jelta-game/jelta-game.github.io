@@ -176,15 +176,16 @@
 
   const plinkoPanelEl = document.getElementById('panel-plinko');
   let plinkoDirty = true;
+  let plinkoRafId = null;
 
   function draw(now) {
     if (document.hidden || (balls.length === 0 && plinkoPanelEl && !plinkoPanelEl.classList.contains('active'))) {
-      requestAnimationFrame(draw);
+      plinkoRafId = null;
       return;
     }
     const hasFlashes = pegFlashes.size > 0 || bucketFlashes.size > 0;
     if (!plinkoDirty && balls.length === 0 && !hasFlashes) {
-      requestAnimationFrame(draw);
+      plinkoRafId = null;
       return;
     }
     plinkoDirty = false;
@@ -286,17 +287,32 @@
       CasinoApp.setGameActive('plinko', false);
     }
 
-    requestAnimationFrame(draw);
+    if (balls.length > 0 || pegFlashes.size > 0 || bucketFlashes.size > 0) {
+      plinkoRafId = requestAnimationFrame(draw);
+    } else {
+      plinkoRafId = null;
+    }
   }
 
-  dropBtn.addEventListener('click', dropEgg);
+  function wakePlinko() {
+    plinkoDirty = true;
+    if (!plinkoRafId) plinkoRafId = requestAnimationFrame(draw);
+  }
+  window.addEventListener('jelta:tabchange', e => {
+    if (e.detail && e.detail.tab === 'plinko') wakePlinko();
+  });
+
+  dropBtn.addEventListener('click', () => {
+    dropEgg();
+    wakePlinko();
+  });
 
   document.querySelectorAll('#plinkoRiskRow .btn-preset').forEach(btn => {
     btn.addEventListener('click', () => {
       if (balls.length > 0) return;
       CasinoAudio.chip();
       risk = btn.dataset.risk;
-      plinkoDirty = true;
+      wakePlinko();
       document.querySelectorAll('#plinkoRiskRow .btn-preset').forEach(b => b.classList.toggle('active', b === btn));
     });
   });
@@ -306,7 +322,7 @@
       if (balls.length > 0) return;
       CasinoAudio.chip();
       rows = Number(btn.dataset.rows);
-      plinkoDirty = true;
+      wakePlinko();
       document.querySelectorAll('#plinkoRowsRow .btn-preset').forEach(b => b.classList.toggle('active', b === btn));
     });
   });
@@ -323,5 +339,5 @@
     });
   });
 
-  requestAnimationFrame(draw);
+  wakePlinko();
 })();

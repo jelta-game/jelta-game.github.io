@@ -416,13 +416,22 @@
   }, 700);
 
   const dailyModalEl = document.getElementById('dailyModal');
+  const dailyOpenBtnEl = document.getElementById('dailyOpenBtn');
+  let dailyRafId = null;
   function idleSparkleLoop(nowTs) {
-    if (dailyModalEl && !dailyModalEl.classList.contains('hidden') && !spinning && !document.hidden) {
-      drawWheel(nowTs);
+    if (!dailyModalEl || dailyModalEl.classList.contains('hidden') || document.hidden) {
+      dailyRafId = null;
+      return;
     }
-    requestAnimationFrame(idleSparkleLoop);
+    if (!spinning) drawWheel(nowTs);
+    dailyRafId = requestAnimationFrame(idleSparkleLoop);
   }
-  requestAnimationFrame(idleSparkleLoop);
+  function wakeDailyLoop() {
+    if (!dailyRafId && dailyModalEl && !dailyModalEl.classList.contains('hidden')) {
+      dailyRafId = requestAnimationFrame(idleSparkleLoop);
+    }
+  }
+  dailyOpenBtnEl?.addEventListener('click', () => setTimeout(wakeDailyLoop, 40));
 
   renderLegend();
   drawWheel();
@@ -487,11 +496,11 @@
       }, 250);
     }, { passive: true });
 
-    const flakeCount = isMobile ? 10 : 22;
+    const flakeCount = isMobile ? 8 : 16;
     const flakes = Array.from({ length: flakeCount }, () => ({
       x: Math.random() * W,
       y: Math.random() * H,
-      r: 1.2 + Math.random() * 2.2,
+      r: 1.2 + Math.random() * 2.1,
       vy: 0.4 + Math.random() * 0.7,
       vx: (Math.random() - 0.5) * 0.3,
       phase: Math.random() * Math.PI * 2
@@ -499,13 +508,14 @@
 
     let lastDraw = 0;
     function tick(t) {
-      const frameGap = isMobile ? 55 : 40; // ~18fps on mobile, ~25fps on desktop for zero game lag
-      if (!document.hidden && !document.body.classList.contains('has-farm-fs') && (t - lastDraw) >= frameGap) {
+      const frameGap = isMobile ? 70 : 56; // ~14-18fps ultra-light snow so games & modals stay buttery smooth
+      const anyModalOpen = Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
+      if (!document.hidden && !anyModalOpen && !document.body.classList.contains('has-farm-fs') && (t - lastDraw) >= frameGap) {
         lastDraw = t;
         sctx.clearRect(0, 0, W, H);
-        sctx.fillStyle = 'rgba(241, 245, 249, 0.46)';
+        sctx.fillStyle = 'rgba(241, 245, 249, 0.42)';
         sctx.beginPath();
-        const step = isMobile ? 1.8 : 1.4;
+        const step = isMobile ? 2.2 : 1.8;
         for (const f of flakes) {
           f.y += f.vy * step;
           f.x += (f.vx + Math.sin(t * 0.0008 + f.phase) * 0.24) * step;

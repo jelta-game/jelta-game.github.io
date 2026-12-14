@@ -5,9 +5,12 @@
   const DB_BASE = 'https://jelta-v2-default-rtdb.firebaseio.com';
   const ROOT_PATH = `${DB_BASE}/bank/kaneki_wheel`;
   const MSK_OFFSET_MS = 3 * 60 * 60 * 1000; // UTC+3
-  // Epoch day: 2026-12-13 12:00 MSK = index 0 (Natsuki), 14.12 = 1 (Kaneki), 15.12 = 2 (Bateman), then repeating!
+  // Epoch day: 2026-12-13 12:00 MSK = index 0 (Natsuki), 14.12 = 1 (Kaneki), 15.12 = 2 (Bateman), then Gojo, Naruto, Joker, Gosling, Steve, Makima, Shelby!
   const ROTATION_EPOCH_UTC_MS = Date.UTC(2026, 11, 13, 9, 0, 0);
-  const ROTATION_ORDER = ['natsuki', 'kaneki', 'bateman'];
+  const ROTATION_ORDER = [
+    'natsuki', 'kaneki', 'bateman', 'gojo', 'naruto', 'heisenberg',
+    'joker', 'gosling', 'steve', 'makima', 'shelby'
+  ];
 
   // 30 curated sector colors tailored to each theme's aesthetic
   const WHEEL_THEMES = {
@@ -93,6 +96,230 @@
         '#0F766E', '#115E59', '#065F46', '#166534', '#14532D',
         '#374151', '#4B5563', '#27303F', '#3B4859', '#526071',
         '#881337', '#78350F', '#92400E', '#1E40AF', '#155E75'
+      ]
+    },
+    gojo: {
+      key: 'gojo',
+      cssClass: 'theme-gojo',
+      art: 'gojo-gudetama.jpg',
+      btnTitle: 'GOJO ♾️',
+      title: '♾️ Колесо Годжо Сатору',
+      badge: 'БЕСКОНЕЧНОСТЬ',
+      subPrefix: 'Расширение территории • Розыгрыш',
+      betBtnLabel: '♾️ Закинуть яйца',
+      mailSender: '♾️ Колесо Годжо Сатору',
+      feedLabel: 'Колесо Годжо Сатору',
+      ringBg: '#0b1020',
+      ringStroke: 'rgba(56, 189, 248, 0.72)',
+      hubBg: '#0f172a',
+      hubStroke: '#38bdf8',
+      hubMode: 'emoji',
+      hubEmoji: '♾️',
+      pointerFill: '#38bdf8',
+      pointerStroke: '#1e1b4b',
+      colors: [
+        '#38BDF8', '#0EA5E9', '#0284C7', '#0369A1', '#7DD3FC',
+        '#818CF8', '#6366F1', '#4F46E5', '#4338CA', '#A78BFA',
+        '#8B5CF6', '#7C3AED', '#6D28D9', '#C084FC', '#A855F7',
+        '#22D3EE', '#06B6D4', '#0891B2', '#0E7490', '#60A5FA',
+        '#3B82F6', '#2563EB', '#1D4ED8', '#1E40AF', '#312E81',
+        '#1E1B4B', '#4C1D95', '#5B21B6', '#0F172A', '#1E293B'
+      ]
+    },
+    naruto: {
+      key: 'naruto',
+      cssClass: 'theme-naruto',
+      art: 'naruto-gudetama.jpg',
+      btnTitle: 'NARUTO 🍥',
+      title: '🍥 Колесо Наруто-Гудетамы',
+      badge: 'РАСЕНГАН 🍥',
+      subPrefix: 'Даттебайо! Стану Хокаге! • Розыгрыш',
+      betBtnLabel: '🍥 Закинуть яйца',
+      mailSender: '🍥 Колесо Наруто-Гудетамы',
+      feedLabel: 'Колесо Наруто-Гудетамы',
+      ringBg: '#1c1108',
+      ringStroke: 'rgba(249, 115, 22, 0.75)',
+      hubBg: '#1a1109',
+      hubStroke: '#f97316',
+      hubMode: 'emoji',
+      hubEmoji: '🍥',
+      pointerFill: '#38bdf8',
+      pointerStroke: '#7c2d12',
+      colors: [
+        '#F97316', '#EA580C', '#C2410C', '#FB923C', '#FDBA74',
+        '#F59E0B', '#D97706', '#B45309', '#FBBF24', '#FACC15',
+        '#38BDF8', '#0EA5E9', '#0284C7', '#7DD3FC', '#06B6D4',
+        '#EF4444', '#DC2626', '#B91C1C', '#E11D48', '#9A3412',
+        '#7C2D12', '#78350F', '#854D0E', '#CA8A04', '#EAB308',
+        '#2563EB', '#1D4ED8', '#334155', '#1E293B', '#475569'
+      ]
+    },
+    joker: {
+      key: 'joker',
+      cssClass: 'theme-joker',
+      art: 'joker-gudetama.jpg',
+      btnTitle: 'JOKER 🃏',
+      title: '🃏 Колесо Джокера-Гудетамы',
+      badge: 'HA-HA-HA 🃏',
+      subPrefix: 'Чего такой серьёзный? • Розыгрыш',
+      betBtnLabel: '🃏 Закинуть яйца',
+      mailSender: '🃏 Колесо Джокера-Гудетамы',
+      feedLabel: 'Колесо Джокера-Гудетамы',
+      ringBg: '#160b1c',
+      ringStroke: 'rgba(168, 85, 247, 0.72)',
+      hubBg: '#1a0b22',
+      hubStroke: '#22c55e',
+      hubMode: 'emoji',
+      hubEmoji: '🃏',
+      pointerFill: '#22c55e',
+      pointerStroke: '#3b0764',
+      colors: [
+        '#9333EA', '#7E22CE', '#6B21A8', '#A855F7', '#C084FC',
+        '#22C55E', '#16A34A', '#15803D', '#4ADE80', '#10B981',
+        '#DC2626', '#B91C1C', '#EF4444', '#E11D48', '#BE123C',
+        '#F5C518', '#EAB308', '#CA8A04', '#D97706', '#FBBF24',
+        '#581C87', '#4C1D95', '#3B0764', '#059669', '#047857',
+        '#065F46', '#7C3AED', '#6D28D9', '#86198F', '#701A75'
+      ]
+    },
+    gosling: {
+      key: 'gosling',
+      cssClass: 'theme-gosling',
+      art: 'gosling-gudetama.jpg',
+      btnTitle: 'DRIVE 🦂',
+      title: '🦂 Колесо Райана Гослинга',
+      badge: 'SYNTHWAVE 🦂',
+      subPrefix: 'Я просто кручу… • Розыгрыш',
+      betBtnLabel: '🦂 Закинуть яйца',
+      mailSender: '🦂 Колесо Райана Гослинга',
+      feedLabel: 'Колесо Райана Гослинга',
+      ringBg: '#120a1f',
+      ringStroke: 'rgba(236, 72, 153, 0.72)',
+      hubBg: '#140c24',
+      hubStroke: '#06b6d4',
+      hubMode: 'emoji',
+      hubEmoji: '🦂',
+      pointerFill: '#f5c518',
+      pointerStroke: '#831843',
+      colors: [
+        '#EC4899', '#DB2777', '#F472B6', '#06B6D4', '#22D3EE',
+        '#0891B2', '#A855F7', '#9333EA', '#C084FC', '#6366F1',
+        '#4F46E5', '#818CF8', '#F59E0B', '#FBBF24', '#F43F5E',
+        '#E11D48', '#D946EF', '#C026D3', '#38BDF8', '#0EA5E9',
+        '#7C3AED', '#6D28D9', '#BE185D', '#9D174D', '#0E7490',
+        '#155E75', '#3B0764', '#1E1B4B', '#312E81', '#831843'
+      ]
+    },
+    steve: {
+      key: 'steve',
+      cssClass: 'theme-steve',
+      art: 'steve-gudetama.jpg',
+      btnTitle: 'CRAFT ⛏️',
+      title: '⛏️ Колесо Стива-Гудетамы',
+      badge: 'MINECRAFT ⛏️',
+      subPrefix: 'Алмазная кирка и джекпот • Розыгрыш',
+      betBtnLabel: '⛏️ Закинуть яйца',
+      mailSender: '⛏️ Колесо Стива-Гудетамы',
+      feedLabel: 'Колесо Стива-Гудетамы',
+      ringBg: '#0b161a',
+      ringStroke: 'rgba(34, 211, 238, 0.7)',
+      hubBg: '#0c1a1e',
+      hubStroke: '#22d3ee',
+      hubMode: 'emoji',
+      hubEmoji: '⛏️',
+      pointerFill: '#22d3ee',
+      pointerStroke: '#064e3b',
+      colors: [
+        '#22D3EE', '#06B6D4', '#0891B2', '#67E8F9', '#0E7490',
+        '#22C55E', '#16A34A', '#15803D', '#4ADE80', '#10B981',
+        '#059669', '#84CC16', '#65A30D', '#A16207', '#854D0E',
+        '#78350F', '#92400E', '#B45309', '#D97706', '#F59E0B',
+        '#6366F1', '#4F46E5', '#3B82F6', '#2563EB', '#475569',
+        '#334155', '#1E293B', '#52525B', '#71717A', '#0F766E'
+      ]
+    },
+    makima: {
+      key: 'makima',
+      cssClass: 'theme-makima',
+      art: 'makima-gudetama.jpg',
+      btnTitle: 'MAKIMA ⛓️',
+      title: '⛓️ Колесо Макимы-Гудетамы',
+      badge: 'БЭНГ ⛓️',
+      subPrefix: 'Контракт на весь банк • Розыгрыш',
+      betBtnLabel: '⛓️ Закинуть яйца',
+      mailSender: '⛓️ Колесо Макимы-Гудетамы',
+      feedLabel: 'Колесо Макимы-Гудетамы',
+      ringBg: '#190a0d',
+      ringStroke: 'rgba(245, 158, 11, 0.68)',
+      hubBg: '#1a0a0d',
+      hubStroke: '#f59e0b',
+      hubMode: 'emoji',
+      hubEmoji: '⛓️',
+      pointerFill: '#f59e0b',
+      pointerStroke: '#7f1d1d',
+      colors: [
+        '#DC2626', '#B91C1C', '#991B1B', '#7F1D1D', '#EF4444',
+        '#F59E0B', '#D97706', '#B45309', '#FBBF24', '#F5C518',
+        '#EA580C', '#C2410C', '#9A3412', '#F97316', '#E11D48',
+        '#BE123C', '#9F1239', '#881337', '#450A0A', '#78350F',
+        '#92400E', '#A16207', '#CA8A04', '#27272A', '#3F3F46',
+        '#52525B', '#18181B', '#7C2D12', '#B81D3A', '#692517'
+      ]
+    },
+    shelby: {
+      key: 'shelby',
+      cssClass: 'theme-shelby',
+      art: 'shelby-gudetama.jpg',
+      btnTitle: 'SHELBY 🎩',
+      title: '🎩 Колесо Томаса Шелби',
+      badge: 'PEAKY 🎩',
+      subPrefix: 'По приказу Острых Козырьков • Розыгрыш',
+      betBtnLabel: '🎩 Закинуть яйца',
+      mailSender: '🎩 Колесо Томаса Шелби',
+      feedLabel: 'Колесо Томаса Шелби',
+      ringBg: '#14110d',
+      ringStroke: 'rgba(217, 119, 6, 0.68)',
+      hubBg: '#181410',
+      hubStroke: '#d97706',
+      hubMode: 'emoji',
+      hubEmoji: '🎩',
+      pointerFill: '#f59e0b',
+      pointerStroke: '#292524',
+      colors: [
+        '#78716C', '#57534E', '#44403C', '#292524', '#A8A29E',
+        '#D97706', '#B45309', '#92400E', '#78350F', '#F59E0B',
+        '#A16207', '#854D0E', '#CA8A04', '#7C533D', '#593A2E',
+        '#B86B35', '#5C2C0E', '#3F3F46', '#52525B', '#27272A',
+        '#334155', '#475569', '#1E293B', '#7F1D1D', '#991B1B',
+        '#692517', '#4B5563', '#374151', '#6B4C2A', '#8F5910'
+      ]
+    },
+    heisenberg: {
+      key: 'heisenberg',
+      cssClass: 'theme-heisenberg',
+      art: 'heisenberg-gudetama.jpg',
+      btnTitle: 'COOK 🧪',
+      title: '🧪 Колесо Хайзенберга',
+      badge: '99.1% 🧪',
+      subPrefix: 'Скажи моё имя! • Розыгрыш',
+      betBtnLabel: '🧪 Закинуть яйца',
+      mailSender: '🧪 Колесо Хайзенберга',
+      feedLabel: 'Колесо Хайзенберга',
+      ringBg: '#0a1417',
+      ringStroke: 'rgba(56, 189, 248, 0.72)',
+      hubBg: '#0c181c',
+      hubStroke: '#38bdf8',
+      hubMode: 'emoji',
+      hubEmoji: '🧪',
+      pointerFill: '#facc15',
+      pointerStroke: '#0e7490',
+      colors: [
+        '#38BDF8', '#0EA5E9', '#0284C7', '#22D3EE', '#06B6D4',
+        '#0891B2', '#0E7490', '#155E75', '#FACC15', '#EAB308',
+        '#CA8A04', '#F59E0B', '#D97706', '#22C55E', '#16A34A',
+        '#15803D', '#10B981', '#059669', '#047857', '#0F766E',
+        '#115E59', '#134E4A', '#1E293B', '#334155', '#475569',
+        '#0369A1', '#075985', '#78350F', '#854D0E', '#14532D'
       ]
     }
   };
@@ -272,9 +499,10 @@
     return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
 
+  const ALL_THEME_CLASSES = Object.values(WHEEL_THEMES).map(t => t.cssClass);
   function applyThemeToElement(el, theme) {
     if (!el || !theme) return;
-    el.classList.remove('theme-natsuki', 'theme-kaneki', 'theme-bateman');
+    el.classList.remove(...ALL_THEME_CLASSES);
     el.classList.add(theme.cssClass);
   }
 
