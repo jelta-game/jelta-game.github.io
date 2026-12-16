@@ -3988,7 +3988,9 @@
   const explorerListEl = document.getElementById('nftExplorerList');
   const explorerSearchEl = document.getElementById('nftExplorerSearch');
   const collectionFilterEl = document.getElementById('nftCollectionFilter');
+  const explorerBlackFilterBtn = document.getElementById('nftExplorerBlackFilterBtn');
   const explorerRefreshBtn = document.getElementById('nftExplorerRefreshBtn');
+  let explorerBlackOnly = false;
 
   const marketListEl = document.getElementById('nftMarketList');
   const marketSearchEl = document.getElementById('nftMarketSearch');
@@ -4544,7 +4546,15 @@
 
     const q = (explorerSearchEl ? explorerSearchEl.value : '').trim().toLowerCase();
     const colId = collectionFilterEl ? collectionFilterEl.value : 'all';
+    const isBlackBg = (bgId) => {
+      if (!bgId) return false;
+      if (window.BronzeUpgrades && typeof window.BronzeUpgrades.isBlackBackdrop === 'function') {
+        return window.BronzeUpgrades.isBlackBackdrop(bgId);
+      }
+      return bgId === 'bg_50';
+    };
     const filtered = rows.filter(r => {
+      if (explorerBlackOnly && !isBlackBg(r.backdropId)) return false;
       if (colId !== 'all') {
         const isInCraftGroup = r.def.crafted && (r.def.craftBase || 'ny_blizzard') === colId;
         const isInBronzeGroup = r.def.upgradedBronze && colId === 'bronze_stripe';
@@ -4561,7 +4571,7 @@
     const totalCountEl = document.getElementById('nftExplorerTotalCount');
     if (totalCountEl) {
       const totalAll = rows.length;
-      const isFiltered = Boolean(q || colId !== 'all');
+      const isFiltered = Boolean(q || colId !== 'all' || explorerBlackOnly);
       totalCountEl.innerHTML = isFiltered
         ? `<span>Всего NFT на сайте: <strong class="mono-gold">${CasinoApp.formatNum(totalAll)}</strong> шт.</span><span>Найдено: <strong class="mono-gold">${CasinoApp.formatNum(filtered.length)}</strong> шт.</span>`
         : `<span>Всего существующих NFT на сайте: <strong class="mono-gold">${CasinoApp.formatNum(totalAll)}</strong> шт.</span>`;
@@ -4598,7 +4608,7 @@
       grouped.push({ isCustomGroup: true, def: null, items: customItems });
     }
 
-    const autoExpand = Boolean(q || colId !== 'all');
+    const autoExpand = Boolean(q || colId !== 'all' || explorerBlackOnly);
 
     const founderGudetamaSVG = `
       <svg viewBox="0 0 64 64" width="30" height="30" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
@@ -5122,6 +5132,13 @@
 
   offersRefreshBtn?.addEventListener('click', () => { CasinoAudio.chip(); fetchOffers(); });
   explorerSearchEl?.addEventListener('input', renderExplorer);
+  explorerBlackFilterBtn?.addEventListener('click', () => {
+    CasinoAudio.chip();
+    explorerBlackOnly = !explorerBlackOnly;
+    explorerBlackFilterBtn.classList.toggle('active', explorerBlackOnly);
+    explorerBlackFilterBtn.setAttribute('aria-pressed', explorerBlackOnly ? 'true' : 'false');
+    renderExplorer();
+  });
   explorerRefreshBtn?.addEventListener('click', async () => {
     CasinoAudio.chip();
     if (window.CasinoCloud && window.CasinoCloud.refresh) await window.CasinoCloud.refresh();
