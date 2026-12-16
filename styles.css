@@ -7116,3 +7116,9 @@ body.has-farm-fs {
   justify-content: center;
   padding: 10px 0 4px;
 }
+
+/* Telegram Mini App (@jelta_game_bot) safe-area & chrome polish */
+body.is-tg-miniapp {
+  padding-top: var(--tg-top-inset, 0px);
+  overscroll-behavior-y: none;
+}

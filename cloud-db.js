@@ -14,10 +14,61 @@
   const SEEN_MAIL_KEY = 'jelta_seen_mail_v1';
   const LOCAL_BANK_KEY = 'jelta_bank_local_v1';
 
+  const tgId = (window.CasinoTelegram && window.CasinoTelegram.isMiniApp && window.CasinoTelegram.tgId)
+    ? String(window.CasinoTelegram.tgId)
+    : null;
+
   let playerId = localStorage.getItem(ID_KEY);
   if (!playerId) {
-    playerId = 'JLT-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+    playerId = tgId
+      ? ('JLT-TG' + tgId)
+      : ('JLT-' + Math.random().toString(36).slice(2, 8).toUpperCase());
     localStorage.setItem(ID_KEY, playerId);
+  }
+
+  async function saveTelegramLink(pid, sid) {
+    if (!tgId || !isCloudConfigured() || !pid) return;
+    try {
+      await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: String(pid), shortId: Number(sid) || 0, updatedAt: Date.now() })
+      });
+    } catch (_) {}
+  }
+
+  // On Telegram Mini App launch, check if this Telegram user already linked an existing JELTA account on another device
+  if (tgId && isCloudConfigured()) {
+    (async () => {
+      try {
+        const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, { cache: 'no-store' });
+        const link = res.ok ? await res.json().catch(() => null) : null;
+        if (link && link.playerId && link.playerId !== playerId) {
+          const accRes = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(link.playerId)}.json`, { cache: 'no-store' });
+          const data = accRes.ok ? await accRes.json().catch(() => null) : null;
+          if (data && data.revoked !== true && data.fullSave) {
+            localStorage.setItem(ID_KEY, link.playerId);
+            const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 9999) ? data.shortId : deriveShortId(link.playerId);
+            localStorage.setItem(SHORT_ID_KEY, String(resolvedSid));
+            const saveToStore = { ...data.fullSave, updatedAt: Number(data.updatedAt) || Number(data.fullSave.updatedAt) || Date.now() };
+            if (typeof data.balance === 'number') saveToStore.balance = data.balance;
+            localStorage.setItem('jelta_casino_v3', JSON.stringify(saveToStore));
+            location.reload();
+            return;
+          }
+        }
+        // Auto-fill Telegram name for brand-new users still on default nick
+        if (window.CasinoTelegram && window.CasinoTelegram.displayName) {
+          const st = CasinoApp.getState();
+          const curNick = String((st.profile && st.profile.nick) || '');
+          if (!curNick || /^Игрок\s*\d*$/i.test(curNick)) {
+            st.profile.nick = window.CasinoTelegram.displayName;
+            CasinoApp.saveState();
+            if (window.CasinoNfts && window.CasinoNfts.refreshProfile) window.CasinoNfts.refreshProfile();
+          }
+        }
+      } catch (_) {}
+    })();
   }
   let createdAt = Number(localStorage.getItem(CREATED_AT_KEY));
   if (!createdAt) {
@@ -1621,6 +1672,7 @@
         localStorage.setItem(ID_KEY, targetId);
         const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 9999) ? data.shortId : deriveShortId(targetId);
         localStorage.setItem(SHORT_ID_KEY, String(resolvedSid));
+        await saveTelegramLink(targetId, resolvedSid);
         const saveToStore = { ...data.fullSave, updatedAt: Number(data.updatedAt) || Number(data.fullSave.updatedAt) || Date.now() };
         if (typeof data.balance === 'number') saveToStore.balance = data.balance;
         localStorage.setItem('jelta_casino_v3', JSON.stringify(saveToStore));
