@@ -87,6 +87,16 @@ body.has-farm-fs #nyGarland,
 body.has-farm-fs::before {
   display: none !important;
 }
+/* On mobile phones (especially Android WebView / Telegram in-app browser), disable heavy fixed SVG tiling & animated bulb glows so canvas games run at 60fps */
+@media (max-width: 768px) {
+  body::before {
+    display: none !important;
+  }
+  .ny-bulb {
+    animation: none !important;
+    box-shadow: none !important;
+  }
+}
 
 .app-shell {
   position: relative;
@@ -363,8 +373,8 @@ body.has-farm-fs::before {
   padding: 20px 0 24px;
 }
 
-.game-panel { display: none; content-visibility: hidden; contain: layout style; }
-.game-panel.active { display: block; content-visibility: visible; contain: layout style; }
+.game-panel { display: none; content-visibility: hidden; }
+.game-panel.active { display: block; content-visibility: visible; contain: none; }
 
 .surface-card {
   background: var(--surface);
@@ -7089,4 +7099,20 @@ body.has-farm-fs {
   border-color: #f5c518 !important;
   color: #fde047 !important;
   box-shadow: 0 0 0 1px rgba(245, 197, 24, 0.35), 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* Inventory & Pin Picker Virtualized Scroll Performance */
+#nftInventoryGrid .nft-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 185px 255px;
+}
+#nftPinPickerGrid .avatar-option {
+  content-visibility: auto;
+  contain-intrinsic-size: 110px 104px;
+}
+.inv-load-more-wrap {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
 }

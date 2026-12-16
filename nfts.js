@@ -1615,11 +1615,15 @@
   const nftPinPickerGrid = document.getElementById('nftPinPickerGrid');
   const pinnedNftCountLabel = document.getElementById('pinnedNftCountLabel');
 
-  function renderPinnedNftPicker() {
+  const PIN_PAGE_SIZE = 48;
+  function renderPinnedNftPicker(force = false) {
     if (!nftPinPickerGrid) return;
+    const profileModalEl = document.getElementById('profileModal');
+    if (!force && (!profileModalEl || !profileModalEl.classList.contains('open'))) return;
     const st = CasinoApp.getState();
     const ownedNfts = Array.isArray(st.nfts) ? st.nfts : [];
-    const validPinned = (st.profile.pinnedNfts || []).filter(u => ownedNfts.some(x => x.uid === u)).slice(0, 3);
+    const ownedSet = new Set(ownedNfts.map(x => x && x.uid));
+    const validPinned = (st.profile.pinnedNfts || []).filter(u => ownedSet.has(u)).slice(0, 3);
     if (pinnedNftCountLabel) {
       pinnedNftCountLabel.textContent = `(${validPinned.length} / 3 • видны в шапке, топе и чате)`;
     }
@@ -1630,46 +1634,77 @@
       return;
     }
 
-    ownedNfts.forEach(item => {
-      if (!item) return;
-      const def = getNftDef(item.id);
-      if (!def) return;
-      const pinIdx = validPinned.indexOf(item.uid);
-      const isPinned = pinIdx !== -1;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `avatar-option${isPinned ? ' active' : ''}`;
-      const tagHtml = isPinned
-        ? `<span class="avatar-price-tag">📌 #${pinIdx + 1}</span>`
-        : `<span class="avatar-price-tag" style="opacity:0.7">#${item.serial}</span>`;
-      const pinAvKey = item.backdropId ? `nft:${def.id}:${item.backdropId}` : `nft:${def.id}`;
-      btn.innerHTML = `${renderAvatarSVG(pinAvKey, 52)}<span>${def.name}</span>${tagHtml}`;
-      btn.title = isPinned ? `Снять с закрепления: ${def.name} #${item.serial}` : `Закрепить: ${def.name} #${item.serial}`;
-      btn.addEventListener('click', async () => {
-        const curSt = CasinoApp.getState();
-        const curValid = (curSt.profile.pinnedNfts || []).filter(u => (curSt.nfts || []).some(x => x.uid === u)).slice(0, 3);
-        CasinoAudio.chip();
-        if (curValid.includes(item.uid)) {
-          curSt.profile.pinnedNfts = curValid.filter(u => u !== item.uid);
-          CasinoApp.toast(`Снято с закрепления: «${def.name}» #${item.serial}`, 'info');
-        } else {
-          if (curValid.length >= 3) {
-            CasinoApp.toast('Можно закрепить максимум 3 NFT — сначала снимите одно!', 'error');
-            return;
-          }
-          curSt.profile.pinnedNfts = [...curValid, item.uid];
-          CasinoApp.toast(`Закреплено NFT «${def.name}» #${item.serial} (${curSt.profile.pinnedNfts.length}/3)`, 'win');
-        }
-        CasinoApp.saveState();
-        renderProfileHeader();
-        renderPinnedNftPicker();
-        if (window.CasinoCloud && window.CasinoCloud.syncNow) {
-          await window.CasinoCloud.syncNow();
-          if (window.CasinoCloud.refresh) window.CasinoCloud.refresh();
-        }
-      });
-      nftPinPickerGrid.appendChild(btn);
+    // Show pinned items first so players with 1000+ NFTs can unpin instantly
+    const pinRank = new Map(validPinned.map((u, i) => [u, i]));
+    const ordered = ownedNfts.filter(Boolean).slice().sort((a, b) => {
+      const ra = pinRank.has(a.uid) ? pinRank.get(a.uid) : 9999;
+      const rb = pinRank.has(b.uid) ? pinRank.get(b.uid) : 9999;
+      return ra - rb;
     });
+
+    let cursor = 0;
+    const appendBatch = () => {
+      const oldMore = nftPinPickerGrid.querySelector('.inv-load-more-wrap');
+      if (oldMore) oldMore.remove();
+      const frag = document.createDocumentFragment();
+      const end = Math.min(cursor + PIN_PAGE_SIZE, ordered.length);
+      for (let i = cursor; i < end; i++) {
+        const item = ordered[i];
+        const def = getNftDef(item.id);
+        if (!def) continue;
+        const pinIdx = validPinned.indexOf(item.uid);
+        const isPinned = pinIdx !== -1;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `avatar-option${isPinned ? ' active' : ''}`;
+        const tagHtml = isPinned
+          ? `<span class="avatar-price-tag">📌 #${pinIdx + 1}</span>`
+          : `<span class="avatar-price-tag" style="opacity:0.7">#${item.serial}</span>`;
+        const pinAvKey = item.backdropId ? `nft:${def.id}:${item.backdropId}` : `nft:${def.id}`;
+        btn.innerHTML = `${renderAvatarSVG(pinAvKey, 52)}<span>${def.name}</span>${tagHtml}`;
+        btn.title = isPinned ? `Снять с закрепления: ${def.name} #${item.serial}` : `Закрепить: ${def.name} #${item.serial}`;
+        btn.addEventListener('click', async () => {
+          const curSt = CasinoApp.getState();
+          const curSet = new Set((curSt.nfts || []).map(x => x && x.uid));
+          const curValid = (curSt.profile.pinnedNfts || []).filter(u => curSet.has(u)).slice(0, 3);
+          CasinoAudio.chip();
+          if (curValid.includes(item.uid)) {
+            curSt.profile.pinnedNfts = curValid.filter(u => u !== item.uid);
+            CasinoApp.toast(`Снято с закрепления: «${def.name}» #${item.serial}`, 'info');
+          } else {
+            if (curValid.length >= 3) {
+              CasinoApp.toast('Можно закрепить максимум 3 NFT — сначала снимите одно!', 'error');
+              return;
+            }
+            curSt.profile.pinnedNfts = [...curValid, item.uid];
+            CasinoApp.toast(`Закреплено NFT «${def.name}» #${item.serial} (${curSt.profile.pinnedNfts.length}/3)`, 'win');
+          }
+          CasinoApp.saveState();
+          renderProfileHeader();
+          renderPinnedNftPicker(true);
+          if (window.CasinoCloud && window.CasinoCloud.syncNow) {
+            await window.CasinoCloud.syncNow();
+            if (window.CasinoCloud.refresh) window.CasinoCloud.refresh();
+          }
+        });
+        frag.appendChild(btn);
+      }
+      cursor = end;
+      if (cursor < ordered.length) {
+        const rem = ordered.length - cursor;
+        const wrap = document.createElement('div');
+        wrap.className = 'inv-load-more-wrap';
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'btn-secondary btn-sm';
+        moreBtn.textContent = `Показать ещё (${Math.min(PIN_PAGE_SIZE, rem)} из ${rem})`;
+        moreBtn.addEventListener('click', () => { CasinoAudio.chip(); appendBatch(); });
+        wrap.appendChild(moreBtn);
+        frag.appendChild(wrap);
+      }
+      nftPinPickerGrid.appendChild(frag);
+    };
+    appendBatch();
   }
 
   function renderAvatarPicker() {
@@ -1757,7 +1792,7 @@
         });
       }
     }
-    renderPinnedNftPicker();
+    renderPinnedNftPicker(true);
   }
 
   saveNickBtn.addEventListener('click', async () => {
@@ -2804,19 +2839,224 @@
   invBulkSelectAllBtn?.addEventListener('click', () => {
     CasinoAudio.chip();
     lastFilteredInvItems.forEach(it => selectedInvUids.add(it.uid));
-    renderInventory();
+    invGrid.querySelectorAll('.nft-card[data-uid]').forEach(card => {
+      const sel = selectedInvUids.has(card.dataset.uid);
+      card.classList.toggle('inv-selected', sel);
+      const badge = card.querySelector('.inv-check-badge');
+      if (badge) badge.textContent = sel ? '✓' : '';
+    });
+    updateInvBulkBar();
   });
   invBulkClearBtn?.addEventListener('click', () => {
     CasinoAudio.chip();
     selectedInvUids.clear();
-    renderInventory();
+    invGrid.querySelectorAll('.nft-card.inv-selected').forEach(card => {
+      card.classList.remove('inv-selected');
+      const badge = card.querySelector('.inv-check-badge');
+      if (badge) badge.textContent = '';
+    });
+    updateInvBulkBar();
   });
+
+  const INV_PAGE_SIZE = 48;
+  let invRenderCursor = 0;
+  let invScrollObserver = null;
+
+  function buildInvCard(item, isFounder) {
+    const nft = getNftDef(item.id);
+    if (!nft) return null;
+    const quote = getInstantSellQuote(item, nft);
+    const { sellPrice, bgBonus } = quote;
+    const isSelected = invSelectMode && selectedInvUids.has(item.uid);
+
+    const card = document.createElement('div');
+    card.dataset.uid = item.uid;
+    card.className = `nft-card rarity-${nft.rarity}${nft.crafted ? ' is-crafted-ultra craft-theme-' + nft.pat : (nft.upgradedBronze ? ' is-crafted-ultra' : '')}${invSelectMode ? ' inv-selectable' : ''}${isSelected ? ' inv-selected' : ''}`;
+    card.style.setProperty('--nft-c1', nft.c1);
+    card.style.setProperty('--nft-c2', nft.c2);
+    if (nft.cardBg) card.style.background = `linear-gradient(160deg, ${nft.cardBg}, ${nft.cardBg2 || '#12100e'})`;
+    const isCustom = Boolean(nft.custom);
+    if (isCustom) card.style.setProperty('--custom-border', nft.borderColor || '#e2e8f0');
+    if (nft.crafted && nft.borderColor) {
+      card.style.borderColor = nft.borderColor;
+      card.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.35)';
+    } else if (nft.upgradedBronze && nft.borderColor) {
+      card.style.borderColor = nft.borderColor;
+      card.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.32)';
+    }
+    const itemBackdrop = (item.backdropId && window.CasinoNftBackdrops)
+      ? window.CasinoNftBackdrops.applyBackdropToElement(card, item.backdropId)
+      : null;
+    const isLimited = Boolean(nft.maxSupply || nft.rarity === 'limited' || nft.crafted);
+    const rarityCol = isCustom ? (nft.rarityColor || nft.textColor || '') : '';
+    const nameCol = isCustom ? (nft.nameColor || nft.textColor || '') : '';
+    const subCol = isCustom ? (nft.subColor || nft.textColor || '') : '';
+    const bgBonusTag = bgBonus.pct > 0 ? ` <span class="bg-bonus-tag">${bgBonus.tag}</span>` : '';
+    card.innerHTML = `
+      ${invSelectMode ? `<span class="inv-check-badge">${isSelected ? '✓' : ''}</span>` : ''}
+      <span class="nft-rarity-tag" ${rarityCol ? `style="color:${rarityCol}"` : ''}>${getRarityLabel(nft)}</span>
+      <span class="nft-serial-tag">#${item.serial}</span>
+      ${renderNftSVG(nft, 72)}
+      <div class="nft-name" ${nameCol ? `style="color:${nameCol}"` : ''}>${nft.name}</div>
+      ${itemBackdrop ? `<div class="nft-backdrop-pill">🎨 ${itemBackdrop.name}${bgBonusTag}</div>` : ''}
+      <div class="nft-price" ${subCol ? `style="color:${subCol}"` : ''}>${isCustom ? 'Эксклюзив' : (nft.crafted ? `+${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день` : CasinoApp.formatNum(bgBonus.pct > 0 ? quote.grossPrice : nft.price))}</div>
+      <div class="nft-card-actions">
+        ${isCustom
+          ? (isFounder ? `<button type="button" class="btn-secondary btn-sm delete-custom-btn" style="color:#fca5a5;border-color:rgba(248,113,113,0.45)">Удалить</button>` : '')
+          : `
+          ${BRONZE_UPGRADE_ENABLED && item.id === 'bronze_stripe' && window.CasinoBronzeUpgrades ? `<button type="button" class="btn-primary btn-sm bronze-upg-btn" title="Улучшить Бронзовую полоску в одну из 100 уникальных бронзовых моделей">⚒️ Улучшить</button>` : ''}
+          <button type="button" class="btn-secondary btn-sm market-list-btn" title="Выставить на маркет игроков">На маркет</button>
+          ${isLimited
+            ? ''
+            : `<button type="button" class="btn-secondary btn-sm sell-btn" title="Продать за ${CasinoApp.formatNum(sellPrice)} (комиссия 1% в Банк${bgBonus.pct > 0 ? `, наценка за фон ${bgBonus.tag}` : ''})">Продать сразу</button>`}
+        `}
+      </div>
+    `;
+
+    card.addEventListener('click', e => {
+      if (invSelectMode) {
+        e.stopPropagation();
+        CasinoAudio.chip();
+        if (selectedInvUids.has(item.uid)) selectedInvUids.delete(item.uid);
+        else selectedInvUids.add(item.uid);
+        const nowSel = selectedInvUids.has(item.uid);
+        card.classList.toggle('inv-selected', nowSel);
+        const badge = card.querySelector('.inv-check-badge');
+        if (badge) badge.textContent = nowSel ? '✓' : '';
+        updateInvBulkBar();
+        return;
+      }
+      if (e.target.closest('button')) return;
+      CasinoAudio.chip();
+      openHoloInspector(nft, item.serial, item.backdropId || null);
+    });
+
+    // Attach 3D tilt hover FX lazily only when the user actually hovers this card
+    if (nft.crafted || nft.upgradedBronze) {
+      card.addEventListener('mouseenter', () => attachUltraCardFX(card, nft), { once: true });
+    }
+
+    const bronzeUpgBtn = card.querySelector('.bronze-upg-btn');
+    bronzeUpgBtn?.addEventListener('click', e => {
+      if (invSelectMode) return;
+      e.stopPropagation();
+      CasinoAudio.chip();
+      openBronzeUpgradeModal(item);
+    });
+
+    const delCustomBtn = card.querySelector('.delete-custom-btn');
+    delCustomBtn?.addEventListener('click', async e => {
+      if (invSelectMode) return;
+      e.stopPropagation();
+      if (!(CasinoApp.isFounder && CasinoApp.isFounder())) return;
+      if (!confirm(`Удалить кастомное NFT «${nft.name}» #${item.serial}?`)) return;
+      delCustomBtn.disabled = true;
+      const curSt = CasinoApp.getState();
+      curSt.nfts = (curSt.nfts || []).filter(x => x.uid !== item.uid);
+      curSt.profile.pinnedNfts = (curSt.profile.pinnedNfts || []).filter(u => u !== item.uid);
+      CasinoApp.logOperation('Студия NFT', `Удалено «${nft.name}» #${item.serial}`, 0);
+      CasinoApp.saveState();
+      CasinoAudio.chip();
+      CasinoApp.toast(`Удалено NFT «${nft.name}» #${item.serial}`, 'info');
+      renderProfileHeader();
+      renderInventory();
+      renderExplorer();
+      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+    });
+
+    const marketBtn = card.querySelector('.market-list-btn');
+    const sellBtn = card.querySelector('.sell-btn');
+
+    marketBtn?.addEventListener('click', async e => {
+      if (invSelectMode) return;
+      e.stopPropagation();
+      if (isCustom) {
+        CasinoApp.toast('✨ Кастомные NFT из Студии нельзя продавать на маркете!', 'error');
+        return;
+      }
+      if (marketBtn.disabled || (!isLimited && sellBtn && sellBtn.disabled)) return;
+      marketBtn.disabled = true;
+      if (sellBtn) sellBtn.disabled = true;
+      try {
+        await listNftOnMarket(item, nft);
+      } finally {
+        marketBtn.disabled = false;
+        if (sellBtn && !isLimited) sellBtn.disabled = false;
+      }
+    });
+
+    sellBtn?.addEventListener('click', e => {
+      if (invSelectMode) return;
+      e.stopPropagation();
+      if (isCustom || isLimited) {
+        CasinoAudio.lose();
+        CasinoApp.toast(isCustom ? '✨ Кастомные NFT нельзя продавать!' : '❄️ Новогодние лимитки нельзя продать автоматически — выставляйте их на Маркет!', 'error');
+        return;
+      }
+      if (sellBtn.disabled || (marketBtn && marketBtn.disabled)) return;
+      CasinoAudio.chip();
+      openSellConfirmModal(item, nft, quote);
+    });
+
+    return card;
+  }
+
+  function appendNextInvBatch() {
+    if (invScrollObserver) {
+      invScrollObserver.disconnect();
+      invScrollObserver = null;
+    }
+    const oldMore = invGrid.querySelector('.inv-load-more-wrap');
+    if (oldMore) oldMore.remove();
+
+    const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
+    const end = Math.min(invRenderCursor + INV_PAGE_SIZE, lastFilteredInvItems.length);
+    const frag = document.createDocumentFragment();
+    for (let i = invRenderCursor; i < end; i++) {
+      const card = buildInvCard(lastFilteredInvItems[i], isFounder);
+      if (card) frag.appendChild(card);
+    }
+    invRenderCursor = end;
+
+    if (invRenderCursor < lastFilteredInvItems.length) {
+      const remaining = lastFilteredInvItems.length - invRenderCursor;
+      const wrap = document.createElement('div');
+      wrap.className = 'inv-load-more-wrap';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-secondary btn-sm';
+      btn.textContent = `Показать ещё (${Math.min(INV_PAGE_SIZE, remaining)} из ${remaining})`;
+      btn.addEventListener('click', () => {
+        CasinoAudio.chip();
+        appendNextInvBatch();
+      });
+      wrap.appendChild(btn);
+      frag.appendChild(wrap);
+      invGrid.appendChild(frag);
+
+      if (typeof IntersectionObserver !== 'undefined') {
+        invScrollObserver = new IntersectionObserver((entries) => {
+          if (entries.some(e => e.isIntersecting)) {
+            appendNextInvBatch();
+          }
+        }, { rootMargin: '450px 0px' });
+        invScrollObserver.observe(wrap);
+      }
+    } else {
+      invGrid.appendChild(frag);
+    }
+  }
 
   function renderInventory() {
     ensureAllSerials();
     const st = CasinoApp.getState();
     ownedCountEl.textContent = String(st.nfts.length);
+    if (invScrollObserver) {
+      invScrollObserver.disconnect();
+      invScrollObserver = null;
+    }
     invGrid.innerHTML = '';
+    invRenderCursor = 0;
 
     // Prune stale selected UIDs
     const liveUids = new Set((st.nfts || []).map(x => x.uid));
@@ -2830,7 +3070,7 @@
     if (st.nfts.length === 0) {
       lastFilteredInvItems = [];
       invGrid.innerHTML = '<p class="subtle-hint" style="grid-column:1/-1">У вас пока нет NFT яиц. Купите в магазине, на маркете или откройте кейс.</p>';
-      renderPinnedNftPicker();
+      renderPinnedNftPicker(false);
       return;
     }
 
@@ -2860,146 +3100,12 @@
 
     if (filteredItems.length === 0) {
       invGrid.innerHTML = '<p class="subtle-hint" style="grid-column:1/-1">По выбранному фильтру нет NFT яиц.</p>';
-      renderPinnedNftPicker();
+      renderPinnedNftPicker(false);
       return;
     }
 
-    filteredItems.forEach(item => {
-      const nft = getNftDef(item.id);
-      if (!nft) return;
-      const quote = getInstantSellQuote(item, nft);
-      const { sellFee, sellPrice, bgBonus } = quote;
-      const isSelected = invSelectMode && selectedInvUids.has(item.uid);
-
-      const card = document.createElement('div');
-      card.dataset.uid = item.uid;
-      card.className = `nft-card rarity-${nft.rarity}${nft.crafted ? ' is-crafted-ultra craft-theme-' + nft.pat : (nft.upgradedBronze ? ' is-crafted-ultra' : '')}${invSelectMode ? ' inv-selectable' : ''}${isSelected ? ' inv-selected' : ''}`;
-      card.style.setProperty('--nft-c1', nft.c1);
-      card.style.setProperty('--nft-c2', nft.c2);
-      if (nft.cardBg) card.style.background = `linear-gradient(160deg, ${nft.cardBg}, ${nft.cardBg2 || '#12100e'})`;
-      const isCustom = Boolean(nft.custom);
-      if (isCustom) card.style.setProperty('--custom-border', nft.borderColor || '#e2e8f0');
-      if (nft.crafted && nft.borderColor) {
-        card.style.borderColor = nft.borderColor;
-        card.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.35)';
-      } else if (nft.upgradedBronze && nft.borderColor) {
-        card.style.borderColor = nft.borderColor;
-        card.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.32)';
-      }
-      const itemBackdrop = (item.backdropId && window.CasinoNftBackdrops)
-        ? window.CasinoNftBackdrops.applyBackdropToElement(card, item.backdropId)
-        : null;
-      const isLimited = Boolean(nft.maxSupply || nft.rarity === 'limited' || nft.crafted);
-      const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
-      const rarityCol = isCustom ? (nft.rarityColor || nft.textColor || '') : '';
-      const nameCol = isCustom ? (nft.nameColor || nft.textColor || '') : '';
-      const subCol = isCustom ? (nft.subColor || nft.textColor || '') : '';
-      const bgBonusTag = bgBonus.pct > 0 ? ` <span class="bg-bonus-tag">${bgBonus.tag}</span>` : '';
-      card.innerHTML = `
-        ${invSelectMode ? `<span class="inv-check-badge">${isSelected ? '✓' : ''}</span>` : ''}
-        <span class="nft-rarity-tag" ${rarityCol ? `style="color:${rarityCol}"` : ''}>${getRarityLabel(nft)}</span>
-        <span class="nft-serial-tag">#${item.serial}</span>
-        ${renderNftSVG(nft, 72)}
-        <div class="nft-name" ${nameCol ? `style="color:${nameCol}"` : ''}>${nft.name}</div>
-        ${itemBackdrop ? `<div class="nft-backdrop-pill">🎨 ${itemBackdrop.name}${bgBonusTag}</div>` : ''}
-        <div class="nft-price" ${subCol ? `style="color:${subCol}"` : ''}>${isCustom ? 'Эксклюзив' : (nft.crafted ? `+${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день` : CasinoApp.formatNum(bgBonus.pct > 0 ? quote.grossPrice : nft.price))}</div>
-        <div class="nft-card-actions">
-          ${isCustom
-            ? (isFounder ? `<button type="button" class="btn-secondary btn-sm delete-custom-btn" style="color:#fca5a5;border-color:rgba(248,113,113,0.45)">Удалить</button>` : '')
-            : `
-            ${BRONZE_UPGRADE_ENABLED && item.id === 'bronze_stripe' && window.CasinoBronzeUpgrades ? `<button type="button" class="btn-primary btn-sm bronze-upg-btn" title="Улучшить Бронзовую полоску в одну из 100 уникальных бронзовых моделей">⚒️ Улучшить</button>` : ''}
-            <button type="button" class="btn-secondary btn-sm market-list-btn" title="Выставить на маркет игроков">На маркет</button>
-            ${isLimited
-              ? ''
-              : `<button type="button" class="btn-secondary btn-sm sell-btn" title="Продать за ${CasinoApp.formatNum(sellPrice)} (комиссия 1% в Банк${bgBonus.pct > 0 ? `, наценка за фон ${bgBonus.tag}` : ''})">Продать сразу</button>`}
-          `}
-        </div>
-      `;
-
-      card.addEventListener('click', e => {
-        if (invSelectMode) {
-          e.stopPropagation();
-          CasinoAudio.chip();
-          if (selectedInvUids.has(item.uid)) selectedInvUids.delete(item.uid);
-          else selectedInvUids.add(item.uid);
-          const nowSel = selectedInvUids.has(item.uid);
-          card.classList.toggle('inv-selected', nowSel);
-          const badge = card.querySelector('.inv-check-badge');
-          if (badge) badge.textContent = nowSel ? '✓' : '';
-          updateInvBulkBar();
-          return;
-        }
-        if (e.target.closest('button')) return;
-        CasinoAudio.chip();
-        openHoloInspector(nft, item.serial, item.backdropId || null);
-      });
-      if (nft.crafted || nft.upgradedBronze) attachUltraCardFX(card, nft);
-
-      const bronzeUpgBtn = card.querySelector('.bronze-upg-btn');
-      bronzeUpgBtn?.addEventListener('click', e => {
-        if (invSelectMode) return;
-        e.stopPropagation();
-        CasinoAudio.chip();
-        openBronzeUpgradeModal(item);
-      });
-
-      const delCustomBtn = card.querySelector('.delete-custom-btn');
-      delCustomBtn?.addEventListener('click', async e => {
-        if (invSelectMode) return;
-        e.stopPropagation();
-        if (!(CasinoApp.isFounder && CasinoApp.isFounder())) return;
-        if (!confirm(`Удалить кастомное NFT «${nft.name}» #${item.serial}?`)) return;
-        delCustomBtn.disabled = true;
-        const curSt = CasinoApp.getState();
-        curSt.nfts = (curSt.nfts || []).filter(x => x.uid !== item.uid);
-        curSt.profile.pinnedNfts = (curSt.profile.pinnedNfts || []).filter(u => u !== item.uid);
-        CasinoApp.logOperation('Студия NFT', `Удалено «${nft.name}» #${item.serial}`, 0);
-        CasinoApp.saveState();
-        CasinoAudio.chip();
-        CasinoApp.toast(`Удалено NFT «${nft.name}» #${item.serial}`, 'info');
-        renderProfileHeader();
-        renderInventory();
-        renderExplorer();
-        if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-      });
-
-      const marketBtn = card.querySelector('.market-list-btn');
-      const sellBtn = card.querySelector('.sell-btn');
-
-      marketBtn?.addEventListener('click', async e => {
-        if (invSelectMode) return;
-        e.stopPropagation();
-        if (isCustom) {
-          CasinoApp.toast('✨ Кастомные NFT из Студии нельзя продавать на маркете!', 'error');
-          return;
-        }
-        if (marketBtn.disabled || (!isLimited && sellBtn && sellBtn.disabled)) return;
-        marketBtn.disabled = true;
-        if (sellBtn) sellBtn.disabled = true;
-        try {
-          await listNftOnMarket(item, nft);
-        } finally {
-          marketBtn.disabled = false;
-          if (sellBtn && !isLimited) sellBtn.disabled = false;
-        }
-      });
-
-      sellBtn?.addEventListener('click', e => {
-        if (invSelectMode) return;
-        e.stopPropagation();
-        if (isCustom || isLimited) {
-          CasinoAudio.lose();
-          CasinoApp.toast(isCustom ? '✨ Кастомные NFT нельзя продавать!' : '❄️ Новогодние лимитки нельзя продать автоматически — выставляйте их на Маркет!', 'error');
-          return;
-        }
-        if (sellBtn.disabled || (marketBtn && marketBtn.disabled)) return;
-        CasinoAudio.chip();
-        openSellConfirmModal(item, nft, quote);
-      });
-
-      invGrid.appendChild(card);
-    });
-    renderPinnedNftPicker();
+    appendNextInvBatch();
+    renderPinnedNftPicker(false);
   }
 
   // ---- BULK ACTION MODAL (MULTI-SELL / MULTI-MARKET / MULTI-UPGRADE) ----

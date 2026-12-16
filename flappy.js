@@ -10,15 +10,37 @@
   const totalEarnedEl = document.getElementById('flappyTotalEarned');
 
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   const W = canvas.width;   // 360
   const H = canvas.height;  // 460
-  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  const IS_MOBILE = window.innerWidth <= 768;
+  const DPR = IS_MOBILE ? 1 : Math.min(1.5, Math.max(1.25, window.devicePixelRatio || 1.25));
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const GROUND_H = 42;
   const PLAY_H = H - GROUND_H;
+
+  // Offscreen static backdrop cache so we don't recompute full-canvas radial/linear gradients 60x/sec
+  const bgCache = document.createElement('canvas');
+  bgCache.width = W;
+  bgCache.height = PLAY_H;
+  const bgCacheCtx = bgCache.getContext('2d', { alpha: false });
+  let cachedBgThemeIdx = -999;
+  function ensureBgCache(idx) {
+    if (cachedBgThemeIdx === idx) return;
+    cachedBgThemeIdx = idx;
+    if (CasinoApp.drawGameBackdrop) {
+      CasinoApp.drawGameBackdrop(bgCacheCtx, W, PLAY_H, idx, 0);
+    } else {
+      const sky = bgCacheCtx.createLinearGradient(0, 0, 0, PLAY_H);
+      sky.addColorStop(0, '#090d1e');
+      sky.addColorStop(0.65, '#151b32');
+      sky.addColorStop(1, '#261b18');
+      bgCacheCtx.fillStyle = sky;
+      bgCacheCtx.fillRect(0, 0, W, PLAY_H);
+    }
+  }
 
   const GRAVITY = 1080;     // px/s^2
   const FLAP_VEL = -355;    // px/s
@@ -346,28 +368,31 @@
   }
 
   function draw(nowTs) {
-    // 10 rotating atmospheric backdrops (random every run!)
-    if (CasinoApp.drawGameBackdrop) {
-      CasinoApp.drawGameBackdrop(ctx, W, PLAY_H, bgThemeIdx, nowTs);
-    } else {
-      const sky = ctx.createLinearGradient(0, 0, 0, PLAY_H);
-      sky.addColorStop(0, '#090d1e');
-      sky.addColorStop(0.65, '#151b32');
-      sky.addColorStop(1, '#261b18');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
-    }
+    // Fast cached backdrop blit (zero per-frame radial/linear gradient fill cost on mobile!)
+    ensureBgCache(bgThemeIdx);
+    ctx.drawImage(bgCache, 0, 0, W, PLAY_H);
 
-    // Stars
-    for (const s of stars) {
-      const alpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(nowTs * 0.004 + s.tw));
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#fef08a';
+    // Lightweight stars (single path batch on mobile)
+    if (!IS_MOBILE) {
+      for (const s of stars) {
+        const alpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(nowTs * 0.004 + s.tw));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      for (let i = 0; i < stars.length; i += 2) {
+        const s = stars[i];
+        ctx.moveTo(s.x + s.r, s.y);
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      }
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
 
     // Pipes
     for (const p of pipes) drawPipe(p.x, p.gapTop);
@@ -496,7 +521,7 @@
       lastTs = 0;
       return;
     }
-    const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
+    const dt = lastTs ? Math.min(0.06, (ts - lastTs) / 1000) : 0.016;
     lastTs = ts;
     update(dt);
     draw(ts);
