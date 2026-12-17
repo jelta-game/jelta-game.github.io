@@ -27,18 +27,51 @@
   padding: 0;
 }
 
-html,
+html {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  height: auto;
+  min-height: 100%;
+  max-width: 100vw;
+  overflow-x: clip;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  -webkit-font-smoothing: antialiased;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg);
   color: var(--text);
-  min-height: 100%;
+  height: auto;
+  min-height: 100dvh;
   max-width: 100vw;
-  overflow-x: hidden !important;
-  overflow-y: auto;
+  overflow-x: clip;
+  overflow-y: visible;
   -webkit-overflow-scrolling: touch;
   -webkit-font-smoothing: antialiased;
-  touch-action: manipulation;
+  touch-action: pan-y;
+}
+
+/* Ultra-subtle thin scrollbars across all windows and modals */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 197, 24, 0.35);
 }
 /* Hide any horizontal scrollbars site-wide while keeping touch swipe smooth */
 .nav-tabs,
@@ -7120,7 +7153,8 @@ body.has-farm-fs {
 /* Telegram Mini App (@jelta_game_bot) safe-area & chrome polish */
 body.is-tg-miniapp {
   padding-top: var(--tg-top-inset, 0px);
-  overscroll-behavior-y: none;
+  overflow-y: visible !important;
+  touch-action: pan-y;
 }
 body.is-tg-miniapp .tg-hide-in-miniapp {
   display: none !important;

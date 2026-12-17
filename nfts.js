@@ -4443,19 +4443,28 @@
   const MARKET_NOTIFY_URL = 'https://jelta.makarsmirnov2010.workers.dev/api/market-notify';
 
   function buildMarketNotifyMeta(listingId, def, item) {
-    const bd = item && item.backdropId ? getBackdropDef(item.backdropId) : null;
-    const isBlackBg = Boolean(bd && bd.isBlack);
-    const isMono = Boolean(bd && typeof isMonochromeCombo === 'function' && isMonochromeCombo(def, bd));
-    const dailyIncome = (typeof getNftDailyIncome === 'function') ? Number(getNftDailyIncome(def, item) || 0) : 0;
-    return {
-      listingId,
-      nftName: def.name || def.id,
-      rarityLabel: RARITY_LABELS[def.rarity] || def.rarity || '',
-      backdropName: bd ? bd.name : '',
-      isBlackBg,
-      isMonochrome: isMono,
-      dailyIncome
-    };
+    try {
+      const bd = (item && item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdrop)
+        ? window.CasinoNftBackdrops.getBackdrop(item.backdropId)
+        : null;
+      const bonus = (item && item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdropSellBonus)
+        ? window.CasinoNftBackdrops.getBackdropSellBonus(item.backdropId, def)
+        : null;
+      const isBlackBg = Boolean((bd && bd.isBlack) || (bonus && bonus.isBlack));
+      const isMono = Boolean(bonus && (bonus.isMonochrome || bonus.label === 'Монохром'));
+      const dailyIncome = (typeof getNftDailyIncome === 'function') ? Number(getNftDailyIncome(def, item) || 0) : 0;
+      return {
+        listingId,
+        nftName: (def && (def.name || def.id)) || 'NFT Яйцо',
+        rarityLabel: (def && RARITY_LABELS[def.rarity]) || (def && def.rarity) || '',
+        backdropName: bd ? bd.name : '',
+        isBlackBg,
+        isMonochrome: isMono,
+        dailyIncome
+      };
+    } catch (_) {
+      return { listingId, nftName: (def && (def.name || def.id)) || 'NFT Яйцо' };
+    }
   }
 
   function notifyMarketChannel(itemsMeta) {
