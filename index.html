@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261217v8" />
+  <link rel="stylesheet" href="styles.css?v=20261217v10" />
   <script>
     (function () {
       try {
@@ -1764,28 +1764,25 @@
   </div>
 
   <!-- Public Player Profile Modal (opened by clicking any player's avatar in Leaderboard / Chat / Explorer / Wheel) -->
-  <div class="modal-backdrop hidden" id="publicProfileModal" role="dialog" aria-modal="true" aria-labelledby="pubProfNick">
-    <div class="modal-box modal-lg pub-prof-modal-box">
-      <div class="modal-header">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0">
-          <h3 style="margin:0">👤 Профиль игрока</h3>
+  <div class="modal-backdrop hidden" id="publicProfileModal" role="dialog" aria-modal="true" aria-labelledby="pubProfNick" style="z-index:1150">
+    <div class="surface-card modal-box modal-lg pub-prof-modal-box">
+      <div class="card-header">
+        <h2>👤 Профиль игрока</h2>
+        <div class="modal-header-actions">
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal">✕</button>
         </div>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal">✕</button>
       </div>
-      <div class="modal-body pub-prof-body" id="pubProfBody">
+      <div class="pub-prof-body" id="pubProfBody">
         <div class="pub-prof-hero" id="pubProfHero"></div>
         <div class="pub-prof-tabs" id="pubProfTabs">
           <button type="button" class="subtab-btn active" data-pubtab="nfts">🥚 Инвентарь NFT (<span id="pubProfNftCount">0</span>)</button>
-          <button type="button" class="subtab-btn" data-pubtab="stats">📊 Статистика игр и рекорды</button>
+          <button type="button" class="subtab-btn" data-pubtab="stats">🏆 Рекорды в фарм-играх</button>
         </div>
         <div class="pub-prof-panel" id="pubProfPanelNfts">
           <div class="pub-prof-nft-grid" id="pubProfNftGrid"></div>
         </div>
         <div class="pub-prof-panel hidden" id="pubProfPanelStats">
-          <div class="pub-prof-section-title">🏆 Рекорды в фарм-играх</div>
           <div class="pub-prof-records-grid" id="pubProfRecordsGrid"></div>
-          <div class="pub-prof-section-title" style="margin-top:16px">🎰 Окуп / Минус по всем играм</div>
-          <div class="pub-prof-games-list" id="pubProfGamesList"></div>
         </div>
       </div>
     </div>
@@ -1793,7 +1790,7 @@
 
   <!-- First-Launch Telegram Mini App Onboarding Modal (shown ONCE for unlinked Telegram users) -->
   <div class="modal-backdrop hidden" id="tgOnboardModal" role="dialog" aria-modal="true" style="z-index:1200">
-    <div class="modal-box modal-sm tg-onboard-box">
+    <div class="surface-card modal-box modal-sm tg-onboard-box">
       <div class="modal-body" style="text-align:center;padding:24px 20px">
         <div style="font-size:2.6rem;line-height:1;margin-bottom:8px">🥚</div>
         <h3 style="margin:0 0 6px;font-size:1.25rem;color:#fde047">Добро пожаловать в JELTA!</h3>
@@ -2835,10 +2832,10 @@
 
   <script src="audio.js?v=20261210v5"></script>
   <script src="app.js?v=20261217v8"></script>
-  <script src="tg-app.js?v=20261216v1"></script>
+  <script src="tg-app.js?v=20261217v9"></script>
   <script src="bronze-upgrades.js?v=20261217v4"></script>
   <script src="amethyst-upgrades.js?v=20261217v4"></script>
-  <script src="nfts.js?v=20261217v8"></script>
+  <script src="nfts.js?v=20261217v10"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>
@@ -2863,6 +2860,6 @@
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=20261217v6"></script>
   <script src="kaneki-wheel.js?v=20261217v6"></script>
-  <script src="cloud-db.js?v=20261217v8"></script>
+  <script src="cloud-db.js?v=20261217v10"></script>
 </body>
 </html>

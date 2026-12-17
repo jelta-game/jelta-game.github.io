@@ -7185,17 +7185,14 @@ body.is-tg-miniapp .tg-hide-in-miniapp {
 /* Clickable Player Avatars & Public Profile Modal */
 .clickable-player-avatar {
   cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
-  border-radius: 50%;
+  border-radius: 8px;
+  transition: opacity 0.12s ease;
 }
 .clickable-player-avatar:hover {
-  transform: scale(1.08);
-  box-shadow: 0 0 0 2px rgba(245, 197, 24, 0.72);
+  opacity: 0.86;
 }
 .pub-prof-modal-box {
-  max-width: 760px !important;
-  background: radial-gradient(circle at 18% 0%, rgba(245, 197, 24, 0.12), transparent 46%), #13100d !important;
-  border: 1.5px solid rgba(245, 197, 24, 0.34) !important;
+  max-width: 740px;
 }
 .pub-prof-body {
   display: flex;
@@ -7206,24 +7203,23 @@ body.is-tg-miniapp .tg-hide-in-miniapp {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  padding: 16px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), rgba(245, 197, 24, 0.06));
-  border: 1px solid rgba(245, 197, 24, 0.22);
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-soft, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border);
 }
 .pub-prof-avatar {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
   background: rgba(0, 0, 0, 0.35);
-  border: 2px solid rgba(245, 197, 24, 0.52);
+  border: 1.5px solid rgba(245, 197, 24, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 .pub-prof-identity {
   flex: 1;

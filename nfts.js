@@ -1551,6 +1551,17 @@
 
   function renderProfileHeader() {
     const st = CasinoApp.getState();
+    // Auto-reset NFT avatar if the player no longer owns that NFT
+    if (typeof st.profile.avatarId === 'string' && st.profile.avatarId.startsWith('nft:')) {
+      const parts = st.profile.avatarId.split(':');
+      const reqId = parts[1] || '';
+      const reqBg = parts[2] || '';
+      const stillOwns = (st.nfts || []).some(x => x && x.id === reqId && (!reqBg || (x.backdropId || '') === reqBg));
+      if (!stillOwns) {
+        st.profile.avatarId = 'count';
+        CasinoApp.saveState();
+      }
+    }
     headerAvatarEl.innerHTML = renderAvatarSVG(st.profile.avatarId, 32);
     headerNickEl.style.color = '';
     const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder()) || getMyShortId() === FOUNDER_SID;
@@ -2504,13 +2515,24 @@
   function renderShop() {
     shopGrid.innerHTML = '';
     const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
-    NFT_CATALOG.filter(n => !n.custom && !n.crafted && !isUpgradedModel(n)).forEach(nft => {
-      const rem = getLimitedRemaining(nft);
-      const regCap = !nft.maxSupply ? getSerialCap(nft) : null;
-      const regUsed = !nft.maxSupply ? getGlobalUsedSerials(nft.id) : null;
-      const regUsedCount = regUsed ? Math.max(regUsed.size, regUsed.totalActive || 0) : 0;
-      const regRem = regCap !== null ? Math.max(0, regCap - regUsedCount) : null;
-      const isSoldOut = (rem !== null && rem <= 0) || (regRem !== null && regRem <= 0);
+    const shopItems = NFT_CATALOG
+      .filter(n => !n.custom && !n.crafted && !isUpgradedModel(n))
+      .map((nft, idx) => {
+        const rem = getLimitedRemaining(nft);
+        const regCap = !nft.maxSupply ? getSerialCap(nft) : null;
+        const regUsed = !nft.maxSupply ? getGlobalUsedSerials(nft.id) : null;
+        const regUsedCount = regUsed ? Math.max(regUsed.size, regUsed.totalActive || 0) : 0;
+        const regRem = regCap !== null ? Math.max(0, regCap - regUsedCount) : null;
+        const isSoldOut = (rem !== null && rem <= 0) || (regRem !== null && regRem <= 0);
+        return { nft, idx, rem, regCap, regRem, isSoldOut };
+      });
+    // Move sold-out limiteds (and any sold-out items) to the very end while keeping original order
+    shopItems.sort((a, b) => {
+      if (a.isSoldOut !== b.isSoldOut) return a.isSoldOut ? 1 : -1;
+      return a.idx - b.idx;
+    });
+
+    shopItems.forEach(({ nft, rem, regCap, regRem, isSoldOut }) => {
       const cap = getLimitedPerAccountCap(nft);
       const myCnt = cap !== null ? getLimitedAccountCount(nft) : 0;
       const isAtCap = cap !== null && myCnt >= cap;
@@ -3435,6 +3457,7 @@
       CasinoApp.saveState();
 
       const failed = [];
+      const listedMeta = [];
       let listedCnt = 0;
       const mySid = getMyShortId();
       const myNick = getMyNick();
@@ -3459,11 +3482,18 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(listing)
           });
-          if (res.ok) listedCnt++;
-          else failed.push(item);
+          if (res.ok) {
+            listedCnt++;
+            listedMeta.push(buildMarketNotifyMeta(listingId, def, item));
+          } else {
+            failed.push(item);
+          }
         } catch (_) {
           failed.push(item);
         }
+      }
+      if (listedMeta.length > 0) {
+        notifyMarketChannel(listedMeta);
       }
       if (failed.length > 0) {
         curSt.nfts.push(...failed);
@@ -4410,6 +4440,36 @@
     }
   });
 
+  const MARKET_NOTIFY_URL = 'https://jelta.makarsmirnov2010.workers.dev/api/market-notify';
+
+  function buildMarketNotifyMeta(listingId, def, item) {
+    const bd = item && item.backdropId ? getBackdropDef(item.backdropId) : null;
+    const isBlackBg = Boolean(bd && bd.isBlack);
+    const isMono = Boolean(bd && typeof isMonochromeCombo === 'function' && isMonochromeCombo(def, bd));
+    const dailyIncome = (typeof getNftDailyIncome === 'function') ? Number(getNftDailyIncome(def, item) || 0) : 0;
+    return {
+      listingId,
+      nftName: def.name || def.id,
+      rarityLabel: RARITY_LABELS[def.rarity] || def.rarity || '',
+      backdropName: bd ? bd.name : '',
+      isBlackBg,
+      isMonochrome: isMono,
+      dailyIncome
+    };
+  }
+
+  function notifyMarketChannel(itemsMeta) {
+    try {
+      const list = Array.isArray(itemsMeta) ? itemsMeta : [itemsMeta];
+      if (!list.length) return;
+      fetch(MARKET_NOTIFY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: list })
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   async function confirmListNftOnMarket(item, nft, rawPrice) {
     if (!checkTradeUnlock('Выставление NFT на маркет')) return false;
     if (busyTxIds.has(item.uid)) return false;
@@ -4467,6 +4527,7 @@
         return false;
       }
       CasinoApp.logOperation('Маркет NFT', `Выставлено ${nft.name} #${item.serial} за ${CasinoApp.formatNum(price)} 🥚`, 0);
+      notifyMarketChannel([buildMarketNotifyMeta(listingId, nft, item)]);
       CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
       CasinoAudio.chip();
