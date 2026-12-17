@@ -11,10 +11,11 @@
   const totalEarnedEl = document.getElementById('towerTotalEarned');
 
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   const W = canvas.width;   // 360
   const H = canvas.height;  // 460
-  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  const IS_MOBILE = window.innerWidth <= 768;
+  const DPR = IS_MOBILE ? 1 : Math.min(1.5, Math.max(1.25, window.devicePixelRatio || 1.25));
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);

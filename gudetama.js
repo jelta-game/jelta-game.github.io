@@ -62,7 +62,7 @@
   const totalEarnedEl = document.getElementById('gudeTotalEarned');
 
   if (!canvas || !leftCol || !rightCol) return;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   const W = canvas.width;
   const H = canvas.height;
   const CX = W / 2;

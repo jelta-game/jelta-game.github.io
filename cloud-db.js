@@ -27,48 +27,177 @@
   }
 
   async function saveTelegramLink(pid, sid) {
-    if (!tgId || !isCloudConfigured() || !pid) return;
+    if (!tgId || !isCloudConfigured() || !pid) return false;
     try {
-      await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, {
+      const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playerId: String(pid), shortId: Number(sid) || 0, updatedAt: Date.now() })
       });
+      if (res.ok) {
+        try { localStorage.setItem('jelta_tg_onboarded_v1', '1'); } catch (_) {}
+        return true;
+      }
     } catch (_) {}
+    return false;
   }
 
-  // On Telegram Mini App launch, check if this Telegram user already linked an existing JELTA account on another device
-  if (tgId && isCloudConfigured()) {
-    (async () => {
-      try {
-        const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, { cache: 'no-store' });
-        const link = res.ok ? await res.json().catch(() => null) : null;
-        if (link && link.playerId && link.playerId !== playerId) {
+  function showTelegramOnboardingModal() {
+    const modal = document.getElementById('tgOnboardModal');
+    if (!modal) return Promise.resolve();
+    const stepChoice = document.getElementById('tgOnboardStepChoice');
+    const stepConfirmNew = document.getElementById('tgOnboardStepConfirmNew');
+    const stepTransfer = document.getElementById('tgOnboardStepTransfer');
+    const newBtn = document.getElementById('tgOnboardNewBtn');
+    const hasAccBtn = document.getElementById('tgOnboardHasAccBtn');
+    const confirmNewBtn = document.getElementById('tgOnboardConfirmNewBtn');
+    const backFromNewBtn = document.getElementById('tgOnboardBackFromNewBtn');
+    const openSiteBtn = document.getElementById('tgOnboardOpenSiteBtn');
+    const codeInput = document.getElementById('tgOnboardCodeInput');
+    const applyCodeBtn = document.getElementById('tgOnboardApplyCodeBtn');
+    const backFromTransferBtn = document.getElementById('tgOnboardBackFromTransferBtn');
+
+    const showStep = (which) => {
+      stepChoice?.classList.toggle('hidden', which !== 'choice');
+      stepConfirmNew?.classList.toggle('hidden', which !== 'confirmNew');
+      stepTransfer?.classList.toggle('hidden', which !== 'transfer');
+    };
+    showStep('choice');
+    modal.classList.remove('hidden');
+
+    return new Promise(resolve => {
+      newBtn?.addEventListener('click', () => { CasinoAudio.chip(); showStep('confirmNew'); });
+      hasAccBtn?.addEventListener('click', () => { CasinoAudio.chip(); showStep('transfer'); });
+      backFromNewBtn?.addEventListener('click', () => { CasinoAudio.chip(); showStep('choice'); });
+      backFromTransferBtn?.addEventListener('click', () => { CasinoAudio.chip(); showStep('choice'); });
+
+      openSiteBtn?.addEventListener('click', () => {
+        CasinoAudio.chip();
+        const url = 'https://jelta-game.github.io/';
+        if (window.Telegram?.WebApp?.openLink) window.Telegram.WebApp.openLink(url);
+        else window.open(url, '_blank');
+      });
+
+      confirmNewBtn?.addEventListener('click', async () => {
+        if (confirmNewBtn.disabled) return;
+        confirmNewBtn.disabled = true;
+        CasinoAudio.chip();
+        try {
+          if (window.CasinoTelegram && window.CasinoTelegram.displayName) {
+            const st = CasinoApp.getState();
+            const curNick = String((st.profile && st.profile.nick) || '');
+            if (!curNick || /^Игрок\s*\d*$/i.test(curNick)) {
+              st.profile.nick = window.CasinoTelegram.displayName;
+              CasinoApp.saveState();
+            }
+          }
+          await ensureUniqueShortId(true);
+          await saveTelegramLink(playerId, shortId);
+          modal.classList.add('hidden');
+          resolve('new');
+        } finally {
+          confirmNewBtn.disabled = false;
+        }
+      });
+
+      applyCodeBtn?.addEventListener('click', async () => {
+        if (applyCodeBtn.disabled) return;
+        const targetId = String(codeInput?.value || '').trim().toUpperCase();
+        if (!targetId) {
+          CasinoApp.toast('Введите код переноса (например: JLT-AB12CD)', 'error');
+          return;
+        }
+        applyCodeBtn.disabled = true;
+        CasinoAudio.chip();
+        try {
+          const res = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(targetId)}.json`, { cache: 'no-store' });
+          const data = res.ok ? await res.json().catch(() => null) : null;
+          if (!data || data.revoked === true || !data.fullSave) {
+            CasinoApp.toast('Аккаунт с таким кодом не найден или код устарел', 'error');
+            return;
+          }
+          const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 9999) ? Number(data.shortId) : deriveShortId(targetId);
+          playerId = targetId;
+          shortId = resolvedSid;
+          localStorage.setItem(ID_KEY, targetId);
+          localStorage.setItem(SHORT_ID_KEY, String(resolvedSid));
+          const saveToStore = { ...data.fullSave, updatedAt: Number(data.updatedAt) || Number(data.fullSave.updatedAt) || Date.now() };
+          if (typeof data.balance === 'number') saveToStore.balance = data.balance;
+          localStorage.setItem('jelta_casino_v3', JSON.stringify(saveToStore));
+          await saveTelegramLink(targetId, resolvedSid);
+          CasinoApp.toast('Аккаунт привязан к Telegram навсегда! Загружаем…', 'win');
+          modal.classList.add('hidden');
+          setTimeout(() => location.reload(), 450);
+          resolve('transferred');
+        } catch (_) {
+          CasinoApp.toast('Ошибка сети при проверке кода', 'error');
+        } finally {
+          applyCodeBtn.disabled = false;
+        }
+      });
+    });
+  }
+
+  // Strictly sequential Telegram session resolution BEFORE startup cloud pull — prevents auto-logout & WebView localStorage wipes!
+  async function resolveTelegramSession() {
+    if (!tgId || !isCloudConfigured()) return true;
+    try {
+      const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, { cache: 'no-store' });
+      const link = res.ok ? await res.json().catch(() => null) : null;
+
+      if (link && link.playerId) {
+        try { localStorage.setItem('jelta_tg_onboarded_v1', '1'); } catch (_) {}
+        if (link.playerId !== playerId) {
           const accRes = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(link.playerId)}.json`, { cache: 'no-store' });
           const data = accRes.ok ? await accRes.json().catch(() => null) : null;
           if (data && data.revoked !== true && data.fullSave) {
+            const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 9999) ? Number(data.shortId) : deriveShortId(link.playerId);
+            playerId = link.playerId;
+            shortId = resolvedSid;
             localStorage.setItem(ID_KEY, link.playerId);
-            const resolvedSid = (data.shortId && data.shortId >= 100 && data.shortId <= 9999) ? data.shortId : deriveShortId(link.playerId);
             localStorage.setItem(SHORT_ID_KEY, String(resolvedSid));
             const saveToStore = { ...data.fullSave, updatedAt: Number(data.updatedAt) || Number(data.fullSave.updatedAt) || Date.now() };
             if (typeof data.balance === 'number') saveToStore.balance = data.balance;
             localStorage.setItem('jelta_casino_v3', JSON.stringify(saveToStore));
-            location.reload();
-            return;
+            CasinoApp.applyRemoteState(saveToStore, saveToStore.updatedAt);
+            updateShortIdDisplays();
           }
         }
-        // Auto-fill Telegram name for brand-new users still on default nick
-        if (window.CasinoTelegram && window.CasinoTelegram.displayName) {
-          const st = CasinoApp.getState();
-          const curNick = String((st.profile && st.profile.nick) || '');
-          if (!curNick || /^Игрок\s*\d*$/i.test(curNick)) {
-            st.profile.nick = window.CasinoTelegram.displayName;
-            CasinoApp.saveState();
-            if (window.CasinoNfts && window.CasinoNfts.refreshProfile) window.CasinoNfts.refreshProfile();
-          }
-        }
-      } catch (_) {}
-    })();
+        return true;
+      }
+
+      // No link in Firebase yet: if this device ALREADY has a real progressed account (e.g. #716), bind it permanently right away!
+      const curSt = CasinoApp.getState();
+      if (!isEmptyDefaultSave(curSt) || Number(shortId) === 716) {
+        await saveTelegramLink(playerId, shortId);
+        return true;
+      }
+
+      // Check if deterministic JLT-TG{tgId} already exists in Firebase
+      const detId = 'JLT-TG' + tgId;
+      const detRes = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(detId)}.json`, { cache: 'no-store' });
+      const detData = detRes.ok ? await detRes.json().catch(() => null) : null;
+      if (detData && detData.revoked !== true && detData.fullSave && !isEmptyDefaultSave(detData.fullSave)) {
+        const resolvedSid = (detData.shortId && detData.shortId >= 100 && detData.shortId <= 9999) ? Number(detData.shortId) : deriveShortId(detId);
+        playerId = detId;
+        shortId = resolvedSid;
+        localStorage.setItem(ID_KEY, detId);
+        localStorage.setItem(SHORT_ID_KEY, String(resolvedSid));
+        await saveTelegramLink(detId, resolvedSid);
+        return true;
+      }
+
+      // Brand-new unlinked Telegram user -> show one-time Onboarding modal
+      if (!localStorage.getItem('jelta_tg_onboarded_v1')) {
+        const choice = await showTelegramOnboardingModal();
+        if (choice === 'transferred') return false; // reloading into transferred account
+      } else {
+        await saveTelegramLink(playerId, shortId);
+      }
+      return true;
+    } catch (_) {
+      return true;
+    }
   }
   let createdAt = Number(localStorage.getItem(CREATED_AT_KEY));
   if (!createdAt) {
@@ -259,15 +388,30 @@
   }
 
   // ==================== PLAYER CLOUD SYNC & LEADERBOARD ====================
+  const DIRTY_SAVE_KEY = 'jelta_dirty_save_v1';
+  const LB_CACHE_KEY = 'jelta_lb_stock_cache_v1';
   let initialPullDone = false;
-  let hasPendingLocalSync = false;
+  let hasPendingLocalSync = Boolean(localStorage.getItem(DIRTY_SAVE_KEY));
   let isPulling = false;
   let syncTimer = null;
+  let syncRetryTimer = null;
   let startupRetryTimer = null;
   const _bootSt = CasinoApp.getState();
   const bootLocalTs = Number(_bootSt && _bootSt.updatedAt) || 0;
-  const bootLocalGames = Number(_bootSt && _bootSt.stats && _bootSt.stats.gamesPlayed) || 0;
-  const bootLocalClicks = Number(_bootSt && _bootSt.clicker && _bootSt.clicker.totalClicks) || 0;
+  const bootLocalRev = Number(_bootSt && _bootSt.saveRev) || 0;
+  const bootLocalGames = Number(_bootSt && _bootSt.gamesPlayed) || 0;
+  const bootLocalClicks = Number(_bootSt && _bootSt.clicks) || 0;
+  const bootLocalOps = Number(_bootSt && _bootSt.totalOperations) || 0;
+  const bootLocalNftsLen = Array.isArray(_bootSt && _bootSt.nfts) ? _bootSt.nfts.length : 0;
+  const bootHadDirtyLocal = Boolean(localStorage.getItem(DIRTY_SAVE_KEY));
+  const isEmptyDefaultSave = (s) => {
+    if (!s || typeof s !== 'object') return true;
+    const bal = Number(s.balance);
+    const gp = Number(s.gamesPlayed) || 0;
+    const cl = Number(s.clicks) || 0;
+    const nftsLen = Array.isArray(s.nfts) ? s.nfts.length : 0;
+    return (bal === 1000 || bal === 0) && gp === 0 && cl === 0 && nftsLen === 0;
+  };
 
   function buildPlayerPayload() {
     const st = CasinoApp.getState();
@@ -277,11 +421,13 @@
       .slice(0, 3);
     const ts = Number(st.updatedAt) || Date.now();
     const resolvedNick = resolveDisplayNick(st.profile.nick, shortId);
-    // Keep cloud payload lightweight even with large local gameHistory
+    // Keep cloud payload lightweight so uploads finish fast even with 1000+ NFTs
     const slimSave = {
       ...st,
       profile: { ...st.profile, nick: resolvedNick },
-      gameHistory: Array.isArray(st.gameHistory) ? st.gameHistory.slice(0, 150) : [],
+      history: Array.isArray(st.history) ? st.history.slice(-120) : [],
+      gameHistory: Array.isArray(st.gameHistory) ? st.gameHistory.slice(0, 100) : [],
+      saveRev: Number(st.saveRev) || 0,
       updatedAt: ts
     };
 
@@ -294,6 +440,7 @@
       balance: st.balance,
       peakBalance: st.peakBalance || st.balance,
       gamesPlayed: st.gamesPlayed || 0,
+      saveRev: Number(st.saveRev) || 0,
       achievementsCount: Object.keys(st.achievements || {}).length,
       createdAt,
       fullSave: slimSave,
@@ -347,6 +494,7 @@
       flappyBest: Math.max(0, Math.round(Number(st.flappyBest) || 0)),
       towerBest: Math.max(0, Math.round(Number(st.towerBest) || 0)),
       panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
+      gameStats: (st.gameStats && typeof st.gameStats === 'object') ? st.gameStats : {},
       woodEggClicksV2: Math.max(0, Math.round(Number(st.woodEggClicksV2) || 0)),
       woodEggBanUntil: Number(st.woodEggBanUntil) || 0,
       recentOps: Array.isArray(st.gameHistory) ? st.gameHistory.slice(0, 25) : [],
@@ -360,34 +508,53 @@
   let syncWaiters = [];
 
   async function syncNow(opts = {}) {
-    if (!isCloudConfigured()) return;
+    if (!isCloudConfigured()) return false;
     if (!initialPullDone && !opts.force) {
       hasPendingLocalSync = true;
-      return;
+      return false;
     }
     if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+    if (syncRetryTimer) { clearTimeout(syncRetryTimer); syncRetryTimer = null; }
     if (isSyncingNow && !opts.keepalive) {
       queuedSync = true;
       return new Promise(resolve => { syncWaiters.push(resolve); });
     }
     isSyncingNow = true;
-    hasPendingLocalSync = false;
-    const reqOpts = {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      keepalive: Boolean(opts.keepalive)
-    };
+    const revAtStart = Number(CasinoApp.getState().saveRev) || 0;
+    const playerBody = JSON.stringify(buildPlayerPayload());
+    const lbBody = JSON.stringify(buildLeaderboardPayload());
+    // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
+    const useKeepalivePlayer = Boolean(opts.keepalive) && playerBody.length < 60000;
+    const useKeepaliveLb = Boolean(opts.keepalive) && lbBody.length < 60000;
+    let ok = false;
     try {
-      await Promise.all([
+      const [pRes] = await Promise.all([
         fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json?print=silent`, {
-          ...reqOpts,
-          body: JSON.stringify(buildPlayerPayload())
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: useKeepalivePlayer,
+          body: playerBody
         }),
         fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
-          ...reqOpts,
-          body: JSON.stringify(buildLeaderboardPayload())
-        })
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: useKeepaliveLb,
+          body: lbBody
+        }).catch(() => null)
       ]);
+      if (pRes && pRes.ok) {
+        ok = true;
+        const curRev = Number(CasinoApp.getState().saveRev) || 0;
+        if (curRev <= revAtStart) {
+          hasPendingLocalSync = false;
+          try { localStorage.removeItem(DIRTY_SAVE_KEY); } catch (_) {}
+        } else {
+          hasPendingLocalSync = true;
+          queuedSync = true;
+        }
+      } else {
+        hasPendingLocalSync = true;
+      }
     } catch (_) {
       hasPendingLocalSync = true;
     } finally {
@@ -395,12 +562,15 @@
       if (queuedSync) {
         queuedSync = false;
         await syncNow();
+      } else if (!ok && hasPendingLocalSync && !opts.keepalive) {
+        syncRetryTimer = setTimeout(() => { if (hasPendingLocalSync) syncNow(); }, 2500);
       }
       if (syncWaiters.length > 0) {
         const ws = syncWaiters.splice(0);
-        ws.forEach(fn => { try { fn(); } catch (_) {} });
+        ws.forEach(fn => { try { fn(ok); } catch (_) {} });
       }
     }
+    return ok;
   }
 
   function scheduleCloudSync() {
@@ -408,7 +578,7 @@
     hasPendingLocalSync = true;
     if (!initialPullDone) return;
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncNow(), 1500);
+    syncTimer = setTimeout(() => syncNow(), 450);
   }
 
   async function pullFromCloud(opts = {}) {
@@ -470,12 +640,29 @@
       }
 
       const cloudTs = Number(data.updatedAt) || Number(data.fullSave?.updatedAt) || 0;
-      const cloudGames = Number(data.fullSave?.stats?.gamesPlayed) || 0;
-      const cloudClicks = Number(data.fullSave?.clicker?.totalClicks) || 0;
-      const cloudHasMoreProgress = isStartup && (cloudGames > bootLocalGames || cloudClicks > bootLocalClicks);
-      const shouldAdoptCloud = Boolean(data.fullSave) && (
-        (isStartup && (window.__jeltaMigrated || cloudTs >= localTs || localTs === 0 || cloudHasMoreProgress)) ||
-        (!isStartup && cloudTs > localTs + 1500)
+      const cloudRev = Number(data.saveRev) || Number(data.fullSave?.saveRev) || 0;
+      const cloudGames = Number(data.fullSave?.gamesPlayed) || Number(data.gamesPlayed) || 0;
+      const cloudClicks = Number(data.fullSave?.clicks) || 0;
+      const cloudOps = Number(data.fullSave?.totalOperations) || 0;
+      const cloudIsEmpty = isEmptyDefaultSave(data.fullSave);
+      const localIsEmpty = isEmptyDefaultSave(st);
+      const localRevNow = isStartup ? bootLocalRev : (Number(st.saveRev) || 0);
+      const localHasUnsyncedAdvance = isStartup && bootHadDirtyLocal && !localIsEmpty && (
+        (bootLocalRev > 0 && cloudRev > 0 && bootLocalRev > cloudRev) ||
+        (bootLocalGames > cloudGames) ||
+        (bootLocalOps > cloudOps) ||
+        (bootLocalClicks > cloudClicks) ||
+        (bootLocalTs > cloudTs)
+      );
+      const cloudHasMoreProgress = isStartup && !cloudIsEmpty && (
+        (cloudRev > 0 && bootLocalRev > 0 && cloudRev > bootLocalRev) ||
+        (cloudGames > bootLocalGames) ||
+        (cloudClicks > bootLocalClicks) ||
+        (cloudOps > bootLocalOps)
+      );
+      const shouldAdoptCloud = Boolean(data.fullSave) && !cloudIsEmpty && !localHasUnsyncedAdvance && (
+        (isStartup && (window.__jeltaMigrated || localIsEmpty || localTs === 0 || cloudHasMoreProgress || (cloudRev > 0 && bootLocalRev === 0) || (cloudTs > localTs + 1500))) ||
+        (!isStartup && ((cloudRev > 0 && localRevNow > 0) ? (cloudRev > localRevNow) : (cloudTs > localTs + 2500)))
       );
 
       if (shouldAdoptCloud) {
@@ -566,6 +753,13 @@
   }
 
   let cachedPlayers = [];
+  try {
+    const rawLbCache = localStorage.getItem(LB_CACHE_KEY);
+    if (rawLbCache) {
+      const parsed = JSON.parse(rawLbCache);
+      if (Array.isArray(parsed) && parsed.length > 0) cachedPlayers = parsed;
+    }
+  } catch (_) {}
   let lbPage = 1;
   let lbSortMode = 'networth'; // 'networth' | 'balance'
   const LB_PER_PAGE = 10;
@@ -693,7 +887,7 @@
         return `
           <div class="lb-row ${isMe ? 'is-me' : ''}">
             <div class="lb-rank ${rankCls}">#${rank}</div>
-            <div class="lb-avatar">${p.avatarHtml || '🥚'}</div>
+            <div class="lb-avatar clickable-player-avatar" data-profile-sid="${p.shortId}" title="Открыть профиль игрока">${p.avatarHtml || '🥚'}</div>
             <div class="lb-user">
               <span class="lb-nick">${formatColoredNick(dispNick, p.shortId, p.nickColor)}${isMe ? ' (Вы)' : ''}</span>
               ${sid}
@@ -814,10 +1008,14 @@
         activeList.push(p);
       }
       cachedPlayers = activeList;
-      if (window.CasinoNFTs && window.CasinoNFTs.ensureAllSerials) {
-        if (window.CasinoNFTs.ensureAllSerials() && window.CasinoNFTs.refresh) {
-          window.CasinoNFTs.refresh();
-        }
+      // Persist lightweight ownedNfts snapshot so Shop remaining stock (e.g. Bronze Stripe) displays accurately in 0ms on next load
+      try {
+        const slimLb = activeList.map(p => ({ shortId: p.shortId, ownedNfts: p.ownedNfts || [] }));
+        localStorage.setItem(LB_CACHE_KEY, JSON.stringify(slimLb));
+      } catch (_) {}
+      if (window.CasinoNFTs) {
+        if (window.CasinoNFTs.ensureAllSerials) window.CasinoNFTs.ensureAllSerials();
+        if (window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
       }
       renderLeaderboardRows(cachedPlayers, lbPage);
       renderArcadeTop3(cachedPlayers);
@@ -1051,8 +1249,9 @@
       }
       cachedInbox = inData ? Object.values(inData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
 
-      // Auto-credit any uncredited incoming transfer ONCE (locked in Firebase with credited: true so it can NEVER be double-claimed!)
+      // Auto-credit any uncredited incoming transfer ONCE — ONLY AFTER initialPullDone so startup cloud pull can NEVER wipe a freshly credited transfer!
       let autoCreditedAny = false;
+      if (initialPullDone) {
       for (const msg of cachedInbox) {
         if (msg.credited === true || claimedMail.has(msg.txId)) {
           // Ensure cloud also has credited: true for legacy already-claimed transfers
@@ -1120,6 +1319,7 @@
           }
         }
       }
+      }
 
       if (autoCreditedAny) {
         lastMailCreditAt = Date.now();
@@ -1127,7 +1327,7 @@
         curSt.updatedAt = Math.max(serverNow(), (Number(curSt.updatedAt) || 0) + 5000);
         CasinoApp.saveState();
         CasinoAudio.winTier(35);
-        await syncNow();
+        await syncNow({ force: true });
         refreshLeaderboard();
       }
 
@@ -2281,7 +2481,7 @@
             const delBtnHtml = canModerate ? `<button type="button" class="chat-del-btn" data-chat-key="${escapeHtml(m._key || m.id || '')}" title="Удалить сообщение">✕</button>` : '';
             return `
               <div class="chat-msg ${isMine ? 'mine' : ''}">
-                <div class="chat-msg-av">${avHtml}</div>
+                <div class="chat-msg-av clickable-player-avatar" data-profile-sid="${m.shortId || 0}" title="Открыть профиль игрока">${avHtml}</div>
                 <div class="chat-msg-body">
                   <div class="chat-msg-head">
                     <strong>${formatColoredNick(m.nick || 'Игрок', m.shortId, m.nickColor)}</strong>
@@ -2441,7 +2641,216 @@
   syncServerClock();
   setInterval(syncServerClock, 5 * 60 * 1000);
 
+  // ==================== PUBLIC PLAYER PROFILE MODAL (CLICK ANY AVATAR) ====================
+  const pubProfModalEl = document.getElementById('publicProfileModal');
+  const pubProfHeroEl = document.getElementById('pubProfHero');
+  const pubProfNftCountEl = document.getElementById('pubProfNftCount');
+  const pubProfNftGridEl = document.getElementById('pubProfNftGrid');
+  const pubProfRecordsGridEl = document.getElementById('pubProfRecordsGrid');
+  const pubProfGamesListEl = document.getElementById('pubProfGamesList');
+  const pubProfPanelNfts = document.getElementById('pubProfPanelNfts');
+  const pubProfPanelStats = document.getElementById('pubProfPanelStats');
+  const pubProfTabsEl = document.getElementById('pubProfTabs');
+
+  pubProfTabsEl?.querySelectorAll('[data-pubtab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      CasinoAudio.chip();
+      const tab = btn.dataset.pubtab;
+      pubProfTabsEl.querySelectorAll('[data-pubtab]').forEach(b => b.classList.toggle('active', b === btn));
+      pubProfPanelNfts?.classList.toggle('hidden', tab !== 'nfts');
+      pubProfPanelStats?.classList.toggle('hidden', tab !== 'stats');
+    });
+  });
+
+  async function openPublicPlayerProfile(targetSid) {
+    const sid = Number(targetSid) || 0;
+    if (!sid || !pubProfModalEl) return;
+
+    // Reset to NFTs tab
+    pubProfTabsEl?.querySelectorAll('[data-pubtab]').forEach(b => b.classList.toggle('active', b.dataset.pubtab === 'nfts'));
+    pubProfPanelNfts?.classList.remove('hidden');
+    pubProfPanelStats?.classList.add('hidden');
+    if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint">Загрузка профиля…</div>';
+    if (pubProfNftGridEl) pubProfNftGridEl.innerHTML = '';
+    if (pubProfRecordsGridEl) pubProfRecordsGridEl.innerHTML = '';
+    if (pubProfGamesListEl) pubProfGamesListEl.innerHTML = '';
+    CasinoApp.openModal('publicProfileModal');
+
+    let p = cachedPlayers.find(x => Number(x.shortId) === sid) || null;
+    try {
+      const res = await fetch(`${cleanBaseUrl()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
+      const fresh = res.ok ? await res.json().catch(() => null) : null;
+      if (fresh && typeof fresh === 'object' && !fresh.error) p = fresh;
+    } catch (_) {}
+
+    // If viewing own profile, enrich with live local state
+    const isMe = Number(shortId) === sid;
+    if (isMe) {
+      const st = CasinoApp.getState();
+      p = {
+        ...(p || {}),
+        shortId: sid,
+        nick: resolveDisplayNick(st.profile.nick, sid),
+        nickColor: st.profile.nickColor || '',
+        avatarId: st.profile.avatarId || 'count',
+        balance: st.balance,
+        nftWorth: calcLocalNftWorth(st),
+        gamesPlayed: st.gamesPlayed || 0,
+        clicks: st.clicks || 0,
+        flappyBest: Math.max(0, Math.round(Number(st.flappyBest) || 0)),
+        towerBest: Math.max(0, Math.round(Number(st.towerBest) || 0)),
+        panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
+        gameStats: st.gameStats || {},
+        ownedNfts: (st.nfts || []).map(x => ({ id: x.id, serial: Number(x.serial) || 0, backdropId: x.backdropId || null }))
+      };
+    }
+
+    if (!p) {
+      if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint">Профиль игрока не найден.</div>';
+      return;
+    }
+
+    const owned = Array.isArray(p.ownedNfts)
+      ? p.ownedNfts.filter(x => x && x.id)
+      : (p.ownedNfts && typeof p.ownedNfts === 'object' ? Object.values(p.ownedNfts).filter(x => x && x.id) : []);
+    const avHtml = window.CasinoNFTs?.renderAvatarSVG
+      ? window.CasinoNFTs.renderAvatarSVG(p.avatarId || 'count', 64)
+      : '🥚';
+    const nftWorth = Number(p.nftWorth) || owned.reduce((s, it) => s + (window.CasinoNFTs?.getNftDef?.(it.id)?.price || 0), 0);
+    const bal = Math.max(0, Math.round(Number(p.balance) || 0));
+    const netWorth = bal + nftWorth + (Number(p.depositedWorth) || 0);
+    const dispNick = resolveDisplayNick(p.nick, sid);
+
+    if (pubProfHeroEl) {
+      pubProfHeroEl.innerHTML = `
+        <div class="pub-prof-avatar">${avHtml}</div>
+        <div class="pub-prof-identity">
+          <div class="pub-prof-nick-row">
+            <span class="pub-prof-nick" id="pubProfNick">${formatColoredNick(dispNick, sid, p.nickColor)}</span>
+            <span class="pub-prof-sid">#${sid}</span>
+            ${isMe ? `<button type="button" class="pub-prof-gear-btn" id="pubProfSettingsBtn" title="Настройки профиля (ник, цвет, аватар, закреплённые NFT)">⚙️</button>` : ''}
+          </div>
+          <div class="pub-prof-kpis">
+            <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Баланс</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(bal)} 🥚</div></div>
+            <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Стоимость NFT</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(nftWorth)} 🥚</div></div>
+            <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Капитал</div><div class="pub-prof-kpi-val" style="color:#fde047">${CasinoApp.formatNum(netWorth)} 🥚</div></div>
+            <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Сыграно игр</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(Number(p.gamesPlayed) || 0)}</div></div>
+          </div>
+        </div>
+      `;
+      const gearBtn = document.getElementById('pubProfSettingsBtn');
+      gearBtn?.addEventListener('click', () => {
+        CasinoAudio.chip();
+        CasinoApp.closeModal('publicProfileModal');
+        CasinoApp.openModal('profileModal');
+        if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
+      });
+    }
+
+    // Tab 1: Player's NFT Inventory (paginated by 36 so 1000+ NFTs open in <10ms!)
+    if (pubProfNftCountEl) pubProfNftCountEl.textContent = String(owned.length);
+    if (pubProfNftGridEl) {
+      pubProfNftGridEl.innerHTML = '';
+      if (owned.length === 0) {
+        pubProfNftGridEl.innerHTML = '<div class="activity-empty" style="grid-column:1/-1">У игрока пока нет NFT яиц.</div>';
+      } else {
+        let cursor = 0;
+        const PAGE = 36;
+        const appendNfts = () => {
+          const oldMore = pubProfNftGridEl.querySelector('.inv-load-more-wrap');
+          if (oldMore) oldMore.remove();
+          const frag = document.createDocumentFragment();
+          const end = Math.min(cursor + PAGE, owned.length);
+          for (let i = cursor; i < end; i++) {
+            const it = owned[i];
+            const def = window.CasinoNFTs?.getNftDef?.(it.id);
+            if (!def) continue;
+            const card = document.createElement('div');
+            card.className = 'pub-prof-nft-card';
+            if (it.backdropId && window.CasinoNftBackdrops) {
+              window.CasinoNftBackdrops.applyBackdropToElement(card, it.backdropId);
+            }
+            card.innerHTML = `
+              <span class="pub-prof-nft-ser">#${Number(it.serial) || 0}</span>
+              ${window.CasinoNFTs.renderNftSVG(def, 56)}
+              <div class="pub-prof-nft-name">${escapeHtml(def.name)}</div>
+            `;
+            card.addEventListener('click', () => {
+              CasinoAudio.chip();
+              if (window.CasinoNFTs?.openHoloInspector) {
+                window.CasinoNFTs.openHoloInspector(def, Number(it.serial) || 0, it.backdropId || null);
+              }
+            });
+            frag.appendChild(card);
+          }
+          cursor = end;
+          if (cursor < owned.length) {
+            const rem = owned.length - cursor;
+            const wrap = document.createElement('div');
+            wrap.className = 'inv-load-more-wrap';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-secondary btn-sm';
+            btn.textContent = `Показать ещё (${Math.min(PAGE, rem)} из ${rem})`;
+            btn.addEventListener('click', () => { CasinoAudio.chip(); appendNfts(); });
+            wrap.appendChild(btn);
+            frag.appendChild(wrap);
+          }
+          pubProfNftGridEl.appendChild(frag);
+        };
+        appendNfts();
+      }
+    }
+
+    // Tab 2: Farm Records + Per-Game Profit / Loss
+    if (pubProfRecordsGridEl) {
+      pubProfRecordsGridEl.innerHTML = `
+        <div class="pub-prof-rec-card"><div class="pub-prof-rec-ico">🐤</div><div class="pub-prof-rec-lbl">Флэппи</div><div class="pub-prof-rec-val">${CasinoApp.formatNum(Number(p.flappyBest) || 0)} труб</div></div>
+        <div class="pub-prof-rec-card"><div class="pub-prof-rec-ico">🍳</div><div class="pub-prof-rec-lbl">Башня</div><div class="pub-prof-rec-val">${CasinoApp.formatNum(Number(p.towerBest) || 0)} эт.</div></div>
+        <div class="pub-prof-rec-card"><div class="pub-prof-rec-ico">🥞</div><div class="pub-prof-rec-lbl">Омлет</div><div class="pub-prof-rec-val">${CasinoApp.formatNum(Number(p.panflipBest) || 0)} бр.</div></div>
+        <div class="pub-prof-rec-card"><div class="pub-prof-rec-ico">👆</div><div class="pub-prof-rec-lbl">Кликер</div><div class="pub-prof-rec-val">${CasinoApp.formatNum(Number(p.clicks) || 0)}</div></div>
+      `;
+    }
+    if (pubProfGamesListEl) {
+      const gs = (p.gameStats && typeof p.gameStats === 'object') ? p.gameStats : {};
+      const entries = Object.entries(gs)
+        .filter(([, v]) => v && typeof v === 'object' && (Number(v.plays) || 0) > 0)
+        .sort((a, b) => Math.abs(Number(b[1].net) || 0) - Math.abs(Number(a[1].net) || 0));
+      if (entries.length === 0) {
+        pubProfGamesListEl.innerHTML = '<div class="activity-empty">Статистика по играм появится, как только игрок сыграет хотя бы одну партию после обновления.</div>';
+      } else {
+        pubProfGamesListEl.innerHTML = entries.map(([gName, stObj]) => {
+          const plays = Number(stObj.plays) || 0;
+          const net = Math.round(Number(stObj.net) || 0);
+          const cls = net > 0 ? 'pos' : (net < 0 ? 'neg' : 'zero');
+          const sign = net > 0 ? '+' : '';
+          return `
+            <div class="pub-prof-game-row">
+              <div>
+                <div class="pub-prof-game-name">${escapeHtml(gName)}</div>
+                <div class="pub-prof-game-sub">Игр: ${CasinoApp.formatNum(plays)}</div>
+              </div>
+              <span class="pub-prof-game-net ${cls}">${sign}${CasinoApp.formatNum(net)} 🥚</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-profile-sid]');
+    if (!target) return;
+    const sid = Number(target.dataset.profileSid) || 0;
+    if (sid > 0) {
+      e.stopPropagation();
+      CasinoAudio.chip();
+      openPublicPlayerProfile(sid);
+    }
+  });
+
   window.CasinoCloud = {
+    openPlayerProfile: openPublicPlayerProfile,
     now: serverNow,
     isTimeSynced: () => serverAnchorMs !== null,
     getFarmBanUntil: () => FARM_BANNED_MAP[shortId] || 0,
@@ -3240,15 +3649,19 @@
 
   initAdminPanel();
 
-  // Pull latest cloud state FIRST so opening a second device never overwrites Firebase with stale localStorage
-  pullFromCloud({ isStartup: true }).then(async () => {
-    await applyAccountRollbacks();
-    await checkAdminActions();
-    await fetchMail(false, { full: true });
-    refreshLeaderboard();
-    if (window.__jeltaMigrated) {
-      CasinoApp.toast(`✅ Аккаунт #${shortId} автоматически перенесён на новый сайт!`, 'win');
-    }
+  // Resolve Telegram Mini App link FIRST, then pull latest cloud state so sessions never auto-logout or overwrite!
+  resolveTelegramSession().then(shouldContinue => {
+    if (!shouldContinue) return;
+    return pullFromCloud({ isStartup: true }).then(async () => {
+      if (tgId) await saveTelegramLink(playerId, shortId);
+      await applyAccountRollbacks();
+      await checkAdminActions();
+      await fetchMail(false, { full: true });
+      refreshLeaderboard();
+      if (window.__jeltaMigrated) {
+        CasinoApp.toast(`✅ Аккаунт #${shortId} автоматически перенесён на новый сайт!`, 'win');
+      }
+    });
   });
 
   // Live multi-device sync every 20 seconds (checks 13-byte updatedAt first before downloading fullSave)
@@ -3274,6 +3687,13 @@
   });
   window.addEventListener('pagehide', () => {
     if (hasPendingLocalSync) syncNow({ keepalive: true });
+  });
+  window.addEventListener('online', () => {
+    if (!initialPullDone) {
+      pullFromCloud({ isStartup: true }).then(() => { fetchMail(false); refreshLeaderboard(); });
+    } else if (hasPendingLocalSync) {
+      syncNow();
+    }
   });
 
   fetchLiveFeed();

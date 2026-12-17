@@ -101,7 +101,8 @@
   function getNftTargetInfo(totalStake) {
     if (!window.CasinoNFTs || totalStake <= 0) return null;
     const tgtDef = window.CasinoNFTs.getNftDef(selectedTargetId);
-    if (!tgtDef || tgtDef.maxSupply || tgtDef.rarity === 'limited' || tgtDef.custom || tgtDef.crafted || tgtDef.price <= totalStake) return null;
+    if (!tgtDef || tgtDef.maxSupply || tgtDef.rarity === 'limited' || tgtDef.custom || tgtDef.crafted || tgtDef.upgradedBronze || tgtDef.upgradedAmethyst || tgtDef.price <= totalStake) return null;
+    if (window.CasinoNFTs.getRemainingSupply && window.CasinoNFTs.getRemainingSupply(tgtDef.id) <= 0) return null;
     const rawChance = (totalStake / tgtDef.price) * HOUSE_EDGE * 100;
     const nftChance = Math.min(95, Math.max(0.01, Math.round(rawChance * 100) / 100));
     const nftMult = +(tgtDef.price / totalStake).toFixed(2);
@@ -124,7 +125,10 @@
 
   function renderTargetList(totalStake) {
     if (!upgTargetList || !window.CasinoNFTs) return;
-    const nonLimited = window.CasinoNFTs.catalog.filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted && !n.upgradedBronze);
+    const nonLimited = window.CasinoNFTs.catalog.filter(n =>
+      !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted && !n.upgradedBronze && !n.upgradedAmethyst
+      && (!window.CasinoNFTs.getRemainingSupply || window.CasinoNFTs.getRemainingSupply(n.id) > 0)
+    );
     const targets = totalStake > 0
       ? nonLimited.filter(n => n.price > totalStake)
       : nonLimited;

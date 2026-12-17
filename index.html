@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261216v5" />
+  <link rel="stylesheet" href="styles.css?v=20261217v8" />
   <script>
     (function () {
       try {
@@ -1746,16 +1746,85 @@
           <span>ID для переводов: <strong class="mono-gold" id="profileShortId">#000</strong></span>
           <button type="button" class="btn-mini" id="copyShortIdBtn">Копировать</button>
         </div>
-        <div class="account-id-row" style="margin-top:6px">
-          <span>Код переноса: <strong class="mono-gold" id="profileAccountId">—</strong></span>
-          <div style="display:flex;gap:6px">
-            <button type="button" class="btn-mini" id="copyAccountIdBtn">Копировать</button>
-            <button type="button" class="btn-mini" id="rotateAccountIdBtn" title="Создать новый код и выкинуть всех с других устройств">Сменить код</button>
+        <div class="tg-hide-in-miniapp">
+          <div class="account-id-row" style="margin-top:6px">
+            <span>Код переноса: <strong class="mono-gold" id="profileAccountId">—</strong></span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-mini" id="copyAccountIdBtn">Копировать</button>
+              <button type="button" class="btn-mini" id="rotateAccountIdBtn" title="Создать новый код и выкинуть всех с других устройств">Сменить код</button>
+            </div>
+          </div>
+          <div class="input-currency-row" style="margin-top:8px">
+            <input type="text" id="loadAccountIdInput" placeholder="Ввести код переноса другого аккаунта..." />
+            <button type="button" class="btn-secondary btn-sm" id="loadAccountIdBtn">Войти</button>
           </div>
         </div>
-        <div class="input-currency-row" style="margin-top:8px">
-          <input type="text" id="loadAccountIdInput" placeholder="Ввести код переноса другого аккаунта..." />
-          <button type="button" class="btn-secondary btn-sm" id="loadAccountIdBtn">Войти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Public Player Profile Modal (opened by clicking any player's avatar in Leaderboard / Chat / Explorer / Wheel) -->
+  <div class="modal-backdrop hidden" id="publicProfileModal" role="dialog" aria-modal="true" aria-labelledby="pubProfNick">
+    <div class="modal-box modal-lg pub-prof-modal-box">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <h3 style="margin:0">👤 Профиль игрока</h3>
+        </div>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal">✕</button>
+      </div>
+      <div class="modal-body pub-prof-body" id="pubProfBody">
+        <div class="pub-prof-hero" id="pubProfHero"></div>
+        <div class="pub-prof-tabs" id="pubProfTabs">
+          <button type="button" class="subtab-btn active" data-pubtab="nfts">🥚 Инвентарь NFT (<span id="pubProfNftCount">0</span>)</button>
+          <button type="button" class="subtab-btn" data-pubtab="stats">📊 Статистика игр и рекорды</button>
+        </div>
+        <div class="pub-prof-panel" id="pubProfPanelNfts">
+          <div class="pub-prof-nft-grid" id="pubProfNftGrid"></div>
+        </div>
+        <div class="pub-prof-panel hidden" id="pubProfPanelStats">
+          <div class="pub-prof-section-title">🏆 Рекорды в фарм-играх</div>
+          <div class="pub-prof-records-grid" id="pubProfRecordsGrid"></div>
+          <div class="pub-prof-section-title" style="margin-top:16px">🎰 Окуп / Минус по всем играм</div>
+          <div class="pub-prof-games-list" id="pubProfGamesList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Launch Telegram Mini App Onboarding Modal (shown ONCE for unlinked Telegram users) -->
+  <div class="modal-backdrop hidden" id="tgOnboardModal" role="dialog" aria-modal="true" style="z-index:1200">
+    <div class="modal-box modal-sm tg-onboard-box">
+      <div class="modal-body" style="text-align:center;padding:24px 20px">
+        <div style="font-size:2.6rem;line-height:1;margin-bottom:8px">🥚</div>
+        <h3 style="margin:0 0 6px;font-size:1.25rem;color:#fde047">Добро пожаловать в JELTA!</h3>
+        <p class="subtle-hint" style="margin:0 0 18px;font-size:0.84rem">Выберите, как вы хотите начать играть в Telegram Mini App:</p>
+
+        <div id="tgOnboardStepChoice" style="display:flex;flex-direction:column;gap:10px">
+          <button type="button" class="btn-primary" id="tgOnboardNewBtn" style="width:100%;padding:12px">🐣 Я новичок в JELTA</button>
+          <button type="button" class="btn-secondary" id="tgOnboardHasAccBtn" style="width:100%;padding:12px">🔑 У меня уже есть аккаунт</button>
+        </div>
+
+        <div id="tgOnboardStepConfirmNew" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+          <div class="tg-onboard-warn">
+            <strong>Подтверждение:</strong><br/>
+            Вы уверены, что у вас ещё нет аккаунта на сайте <strong>jelta-game.github.io</strong>?<br/>
+            После создания нового аккаунта ваш Telegram навсегда привяжется к нему.
+          </div>
+          <button type="button" class="btn-primary" id="tgOnboardConfirmNewBtn" style="width:100%;padding:11px">✅ Да, создать новый аккаунт</button>
+          <button type="button" class="btn-secondary btn-sm" id="tgOnboardBackFromNewBtn" style="width:100%">← Назад</button>
+        </div>
+
+        <div id="tgOnboardStepTransfer" class="hidden" style="display:flex;flex-direction:column;gap:10px;text-align:left">
+          <div class="tg-onboard-warn" style="text-align:left">
+            1. Откройте старый сайт в браузере и скопируйте свой <strong>Код переноса</strong> (в Профиле → ⚙️):
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="tgOnboardOpenSiteBtn" style="width:100%;padding:10px;border-color:rgba(245,197,24,0.45);color:#fde047">🌐 Открыть jelta-game.github.io за кодом</button>
+          <div class="tg-onboard-warn" style="text-align:left">
+            2. Вставьте код переноса сюда — аккаунт навсегда привяжется к вашему Telegram:
+          </div>
+          <input type="text" id="tgOnboardCodeInput" placeholder="Например: JLT-AB12CD" style="width:100%;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;text-transform:uppercase" />
+          <button type="button" class="btn-primary" id="tgOnboardApplyCodeBtn" style="width:100%;padding:11px">🔗 Привязать аккаунт навсегда</button>
+          <button type="button" class="btn-secondary btn-sm" id="tgOnboardBackFromTransferBtn" style="width:100%">← Назад</button>
         </div>
       </div>
     </div>
@@ -2120,7 +2189,9 @@
             <option value="all">Все фоны</option>
           </select>
           <button type="button" class="btn-secondary btn-sm inv-select-toggle" id="invSelectModeBtn">☑ Выбрать</button>
+          <button type="button" class="btn-secondary btn-sm inv-reorder-toggle" id="invReorderModeBtn" title="Поменять NFT яйца местами в инвентаре">⇅ Порядок</button>
         </div>
+        <div class="inv-reorder-hint hidden" id="invReorderHint">⇅ Режим сортировки: нажмите на два яйца (или перетащите), чтобы поменять их местами</div>
         <div class="inv-bulk-bar hidden" id="invBulkBar">
           <div class="inv-bulk-left">
             <span class="inv-bulk-count" id="invBulkCount">Выбрано: 0</span>
@@ -2763,34 +2834,35 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=20261214v1"></script>
+  <script src="app.js?v=20261217v8"></script>
   <script src="tg-app.js?v=20261216v1"></script>
-  <script src="bronze-upgrades.js?v=20261212v4"></script>
-  <script src="nfts.js?v=20261216v2"></script>
-  <script src="aquarium.js?v=20261214v1"></script>
+  <script src="bronze-upgrades.js?v=20261217v4"></script>
+  <script src="amethyst-upgrades.js?v=20261217v4"></script>
+  <script src="nfts.js?v=20261217v8"></script>
+  <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>
-  <script src="upgrader.js?v=20261211v1"></script>
-  <script src="egg-crash.js?v=20261212v2"></script>
+  <script src="upgrader.js?v=20261217v2"></script>
+  <script src="egg-crash.js?v=20261217v6"></script>
   <script src="mines.js?v=20261208v9"></script>
-  <script src="plinko.js?v=20261214v1"></script>
+  <script src="plinko.js?v=20261217v3"></script>
   <script src="dice.js?v=20261208v9"></script>
   <script src="gram.js?v=20261212v2"></script>
   <script src="clicker.js?v=20261208v9"></script>
   <script src="match3.js?v=20261212v1"></script>
-  <script src="gudetama.js?v=20261214v1"></script>
+  <script src="gudetama.js?v=20261217v3"></script>
   <script src="wires.js?v=20261212v1"></script>
   <script src="quiz.js?v=20261212v1"></script>
   <script src="cups.js?v=20261208v9"></script>
   <script src="coinflip.js?v=20261208v9"></script>
   <script src="simon.js?v=20261212v1"></script>
   <script src="flappy.js?v=20261216v4"></script>
-  <script src="tower.js?v=20261214v1"></script>
-  <script src="panflip.js?v=20261214v1"></script>
+  <script src="tower.js?v=20261217v3"></script>
+  <script src="panflip.js?v=20261217v3"></script>
   <script src="deposits.js?v=20261211v1"></script>
   <script src="progress.js?v=20261212v1"></script>
-  <script src="daily.js?v=20261216v4"></script>
-  <script src="kaneki-wheel.js?v=20261214v1"></script>
-  <script src="cloud-db.js?v=20261216v1"></script>
+  <script src="daily.js?v=20261217v6"></script>
+  <script src="kaneki-wheel.js?v=20261217v6"></script>
+  <script src="cloud-db.js?v=20261217v8"></script>
 </body>
 </html>

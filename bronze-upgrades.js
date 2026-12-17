@@ -859,30 +859,42 @@
 
   const BLACK_BACKDROP_IDS = new Set(['bg_50']);
 
-  // Monochrome = backdrop color matches the NFT model's metal/color palette!
+  // Monochrome = backdrop color visually matches the NFT model's metal/color palette!
+  // Curated 5-6 closest visual shades per palette + bg_50 (Чёрный) for dark/black models (combo Блэк Монохром ×3.25!)
   const PALETTE_MONOCHROME_MAP = {
-    raw:       ['bg_11', 'bg_13', 'bg_14'], // Сырая бронза → Обожжённая охра, Тёплое какао, Кофейный бархат
-    copper:    ['bg_10', 'bg_11', 'bg_12'], // Красная медь → Янтарный мёд, Обожжённая охра, Терракота
-    patina:    ['bg_39', 'bg_40', 'bg_49'], // Зелёная патина → Мятный иней, Нефрит, Полярная бирюза
-    champagne: ['bg_01', 'bg_08', 'bg_09'], // Шампань-бронза → Слоновая кость, Пустынный шёлк, Шафран
-    rose:      ['bg_12', 'bg_15', 'bg_20'], // Розовая бронза → Терракота, Персиковый закат, Пыльная роза
-    smoked:    ['bg_06', 'bg_13', 'bg_14'], // Копчёная бронза → Холодный графит, Тёплое какао, Кофейный бархат
-    burnished: ['bg_08', 'bg_09', 'bg_10'], // Полированное золото → Пустынный шёлк, Шафран, Янтарный мёд
-    corinth:   ['bg_06', 'bg_14'],          // Коринфская тёмная → Холодный графит, Кофейный бархат
-    molten:    ['bg_10', 'bg_12', 'bg_16'], // Расплавленная бронза → Янтарный мёд, Терракота, Коралловый риф
-    museum:    ['bg_09', 'bg_10', 'bg_11']  // Музейная бронза → Шафран, Янтарный мёд, Обожжённая охра
+    raw:       ['bg_08', 'bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_14'], // Сырая бронза → Пустынный шёлк, Янтарный мёд, Охра, Терракота, Какао, Кофейный бархат
+    copper:    ['bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_15', 'bg_16'], // Красная медь → Янтарный мёд, Охра, Терракота, Какао, Персик, Коралл
+    patina:    ['bg_35', 'bg_36', 'bg_39', 'bg_40', 'bg_41', 'bg_49'], // Зелёная патина → Морской туман, Бирюза Нила, Мятный иней, Нефрит, Малахит, Полярная бирюза
+    champagne: ['bg_01', 'bg_08', 'bg_09', 'bg_10', 'bg_11'],          // Шампань-бронза → Слоновая кость, Пустынный шёлк, Шафран, Янтарный мёд, Охра
+    rose:      ['bg_12', 'bg_15', 'bg_16', 'bg_19', 'bg_20', 'bg_22'], // Розовая бронза → Терракота, Персик, Коралл, Бордо, Пыльная роза, Пион
+    smoked:    ['bg_04', 'bg_05', 'bg_06', 'bg_07', 'bg_13', 'bg_14', 'bg_50'], // Копчёная тёмная → Пепел, Сланец, Графит, Сталь, Какао, Кофе, Чёрный!
+    burnished: ['bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13'],          // Полированное золото → Пустынный шёлк, Шафран, Янтарный мёд, Охра, Какао
+    corinth:   ['bg_05', 'bg_06', 'bg_07', 'bg_13', 'bg_14', 'bg_50'], // Коринфская чёрная → Сланец, Графит, Сталь, Какао, Кофе, Чёрный!
+    molten:    ['bg_09', 'bg_10', 'bg_11', 'bg_12', 'bg_16', 'bg_17'], // Расплавленная бронза → Шафран, Янтарь, Охра, Терракота, Коралл, Киноварь
+    museum:    ['bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13']           // Музейная бронза → Пустынный шёлк, Шафран, Янтарный мёд, Охра, Какао
   };
 
   function getBackdropSellBonus(backdropId, nftDef = null) {
-    if (!backdropId) return { pct: 0, label: '', tag: '' };
-    if (BLACK_BACKDROP_IDS.has(backdropId)) return { pct: 200, label: 'Блэк', tag: '×3' };
-    if (nftDef && nftDef.bronzePalette) {
-      const matches = PALETTE_MONOCHROME_MAP[nftDef.bronzePalette];
-      if (matches && matches.includes(backdropId)) {
-        return { pct: 25, label: 'Монохром', tag: '+25%' };
-      }
+    if (!backdropId) return { pct: 0, label: '', tag: '', isBlack: false, isMonochrome: false };
+    const isBlack = BLACK_BACKDROP_IDS.has(backdropId);
+    const palKey = nftDef && (nftDef.amethystPalette || nftDef.bronzePalette);
+    const matches = palKey ? PALETTE_MONOCHROME_MAP[palKey] : null;
+    const isDarkMat = Boolean(nftDef && (nftDef.amethystMat === 'plasma' || nftDef.amethystMat === 'cosmic' || nftDef.amethystMat === 'geode' || nftDef.amethystMat === 'kintsugi'));
+    const isMonochrome = Boolean(
+      (matches && matches.includes(backdropId)) ||
+      (isBlack && isDarkMat)
+    );
+
+    if (isBlack && isMonochrome) {
+      return { pct: 225, label: 'Блэк Монохром', tag: '×3.25', isBlack: true, isMonochrome: true };
     }
-    return { pct: 0, label: '', tag: '' };
+    if (isBlack) {
+      return { pct: 200, label: 'Блэк', tag: '×3', isBlack: true, isMonochrome: false };
+    }
+    if (isMonochrome) {
+      return { pct: 25, label: 'Монохром', tag: '+25%', isBlack: false, isMonochrome: true };
+    }
+    return { pct: 0, label: '', tag: '', isBlack: false, isMonochrome: false };
   }
 
   window.CasinoNftBackdrops = {

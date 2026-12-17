@@ -554,22 +554,27 @@
     const def = window.CasinoNFTs?.getNftDef?.(nftId);
     return Boolean((def && def.upgradedBronze) || /^bz_\d+$/.test(String(nftId || '')));
   }
+  function isUpgradedAmethystId(nftId) {
+    const def = window.CasinoNFTs?.getNftDef?.(nftId);
+    return Boolean((def && def.upgradedAmethyst) || /^am_\d+$/.test(String(nftId || '')));
+  }
 
-  // Compact grouped NFT icons (no green arrow on upgraded bronze per user request!)
+  // Compact grouped NFT icons (no green arrow on upgraded eggs per user request!)
   function renderCompactNftChips(nftsArr, iconSize = 20) {
     if (!Array.isArray(nftsArr) || nftsArr.length === 0) return '';
     const groups = new Map();
     nftsArr.forEach(n => {
       if (!n || !n.id) return;
       const upgBronze = isUpgradedBronzeId(n.id);
-      const key = upgBronze ? '__upg_bronze__' : n.id;
+      const upgAmethyst = !upgBronze && isUpgradedAmethystId(n.id);
+      const key = upgBronze ? '__upg_bronze__' : (upgAmethyst ? '__upg_amethyst__' : n.id);
       if (!groups.has(key)) {
-        const displayId = upgBronze ? 'bronze_stripe' : n.id;
+        const displayId = upgBronze ? 'bronze_stripe' : (upgAmethyst ? 'amethyst_glass' : n.id);
         const def = window.CasinoNFTs?.getNftDef?.(displayId);
         groups.set(key, {
           key,
           def,
-          name: upgBronze ? 'Улучш. бронза' : (def?.name || n.name || n.id),
+          name: upgBronze ? 'Улучш. бронза' : (upgAmethyst ? 'Улучш. аметист' : (def?.name || n.name || n.id)),
           count: 0
         });
       }
@@ -1070,7 +1075,7 @@
             <span class="nft-serial-badge">#${n.serial || 0}</span>
             ${svg}
             <div class="nft-name">${escapeHtml(def ? def.name : (n.name || n.id))}</div>
-            ${bgDef ? `<div class="nft-backdrop-pill">🎨 ${escapeHtml(bgDef.name)}${bonus.pct > 0 ? `<span class="bg-bonus-tag">${bonus.tag}</span>` : ''}</div>` : ''}
+            ${bgDef ? `<div class="nft-backdrop-pill">🎨 ${escapeHtml(bgDef.name)}</div>` : ''}
             <div class="nft-price">${CasinoApp.formatNum(n.value || (def ? def.price : 0))} 🥚</div>
             <div class="subtle-hint" style="margin:2px 0 0;font-size:0.7rem">От: ${escapeHtml(n.ownerNick || `#${n.ownerShortId || 0}`)}</div>
           </div>

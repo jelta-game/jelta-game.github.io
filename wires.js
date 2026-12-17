@@ -51,7 +51,7 @@
     if (allCatalog.length < ROUND_PAIRS) {
       return Object.keys(WIRE_STYLES).slice(0, ROUND_PAIRS).map(id => ({ id, ...WIRE_STYLES[id] }));
     }
-    const isBronze = n => Boolean(n.upgradedBronze || n.id === 'bronze_stripe');
+    const isBronze = n => Boolean(n.upgradedBronze || n.id === 'bronze_stripe' || n.upgradedAmethyst || n.id === 'amethyst_glass');
     const nonBronze = allCatalog.filter(n => !isBronze(n));
     const bronzePool = allCatalog.filter(isBronze);
     const balancedCatalog = nonBronze.slice();

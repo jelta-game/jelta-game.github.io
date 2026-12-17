@@ -291,7 +291,10 @@
     if (rewardPreview) rewardPreview.textContent = 'Бесплатно • Рыбки просто скажут спасибо';
   }
 
-  setInterval(updateHungerUI, 500);
+  setInterval(() => {
+    if (drawerEl && drawerEl.classList.contains('hidden')) return;
+    updateHungerUI();
+  }, 1000);
 
   function showFishThumbsUp() {
     overlayEl.classList.remove('hidden');

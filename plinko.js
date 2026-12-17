@@ -2,7 +2,7 @@
 (() => {
   const canvas = document.getElementById('plinkoCanvas');
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   const betInput = document.getElementById('plinkoBetInput');
   const dropBtn = document.getElementById('plinkoDropBtn');
   const recentEl = document.getElementById('plinkoRecent');
@@ -34,7 +34,7 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  const DPR = (window.innerWidth <= 768) ? 1 : Math.min(1.5, Math.max(1.25, window.devicePixelRatio || 1.25));
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);

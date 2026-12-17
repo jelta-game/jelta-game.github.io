@@ -275,14 +275,39 @@ const CasinoApp = (() => {
     }, 320);
   }
 
-  function save(skipCloud = false) {
-    if (!skipCloud) state.updatedAt = Math.max(Date.now(), (Number(state.updatedAt) || 0) + 1);
+  let localSaveTimer = null;
+  let localSavePending = false;
+  function flushLocalSave() {
+    if (localSaveTimer) { clearTimeout(localSaveTimer); localSaveTimer = null; }
+    if (!localSavePending) return;
+    localSavePending = false;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+  window.addEventListener('pagehide', flushLocalSave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushLocalSave();
+  });
+
+  function save(skipCloud = false) {
+    if (!skipCloud) {
+      state.updatedAt = Math.max(Date.now(), (Number(state.updatedAt) || 0) + 1);
+      state.saveRev = (Number(state.saveRev) || 0) + 1;
+      try { localStorage.setItem('jelta_dirty_save_v1', String(state.saveRev)); } catch (_) {}
+    }
+    // Debounce heavy JSON.stringify(state) (100-250KB for 1000+ NFTs) during rapid clicks/pipes to prevent frame drops!
+    localSavePending = true;
+    if (!localSaveTimer) {
+      localSaveTimer = setTimeout(flushLocalSave, 220);
+    }
     if (!skipCloud && window.CasinoCloud && window.CasinoCloud.sync) window.CasinoCloud.sync();
   }
 
   function applyRemoteState(remoteSave, remoteUpdatedAt, opts = {}) {
     if (!remoteSave || typeof remoteSave !== 'object') return;
+    if (typeof remoteSave.saveRev === 'number') {
+      state.saveRev = Math.max(Number(remoteSave.saveRev) || 0, Number(state.saveRev) || 0);
+    }
+    try { localStorage.removeItem('jelta_dirty_save_v1'); } catch (_) {}
     const prevBal = state.balance;
     const nextBal = typeof remoteSave.balance === 'number' ? Math.max(0, Math.round(remoteSave.balance)) : state.balance;
     state.balance = nextBal;
@@ -682,6 +707,40 @@ const CasinoApp = (() => {
     }
   }
 
+  function ensureGameStats() {
+    if (!state.gameStats || typeof state.gameStats !== 'object') {
+      state.gameStats = {};
+      if (Array.isArray(state.gameHistory) && state.gameHistory.length > 0) {
+        const skipOps = new Set(['Входящий перевод', 'Исходящий перевод', 'Покупка NFT', 'Продажа NFT', 'Продажа на маркете', 'Маркет NFT', 'Оффер NFT', 'Оффер принят', 'Оффер отменён', 'Вклад открыт', 'Вклад закрыт', 'Возврат средств', 'Студия NFT', 'Промокод']);
+        state.gameHistory.forEach(h => {
+          if (!h || !h.game || skipOps.has(h.game)) return;
+          const g = String(h.game);
+          const b = Math.max(0, Math.round(Number(h.bet) || 0));
+          const p = Math.max(0, Math.round(Number(h.payout) || 0));
+          if (!state.gameStats[g]) state.gameStats[g] = { plays: 0, wagered: 0, won: 0, net: 0 };
+          state.gameStats[g].plays += 1;
+          state.gameStats[g].wagered += b;
+          state.gameStats[g].won += p;
+          state.gameStats[g].net += (p - b);
+        });
+      }
+    }
+    return state.gameStats;
+  }
+  function addGameStat(gameName, bet, payout) {
+    if (!gameName) return;
+    const gs = ensureGameStats();
+    const g = String(gameName);
+    const b = Math.max(0, Math.round(Number(bet) || 0));
+    const p = Math.max(0, Math.round(Number(payout) || 0));
+    if (!gs[g]) gs[g] = { plays: 0, wagered: 0, won: 0, net: 0 };
+    gs[g].plays += 1;
+    gs[g].wagered += b;
+    gs[g].won += p;
+    gs[g].net += (p - b);
+  }
+  ensureGameStats();
+
   function logOperation(title, detail, deltaEggs = 0) {
     if (!Array.isArray(state.gameHistory)) state.gameHistory = [];
     const d = Math.round(Number(deltaEggs) || 0);
@@ -694,9 +753,10 @@ const CasinoApp = (() => {
     });
     if (state.gameHistory.length > 1000) state.gameHistory.length = 1000;
 
-    // Auto-update Farm achievements & daily quests
-    const farmGames = ['Флэппи Гудетама', 'Башня Гудетамы', 'Переверни Омлет', 'Саймон (5 NFT)', 'Яйце-провода', 'Гудетама'];
+    // Auto-update Farm achievements, daily quests & per-game profit stats
+    const farmGames = ['Флэппи Гудетама', 'Башня Гудетамы', 'Переверни Омлет', 'Саймон (5 NFT)', 'Яйце-провода', 'Гудетама', 'Три в ряд', 'Угадай NFT'];
     if (d > 0 && farmGames.includes(title)) {
+      addGameStat(title, 0, d);
       updateQuestProgress('q_farm2k', d, 'add');
     }
     if (title === 'Вклад открыт') {
@@ -742,6 +802,7 @@ const CasinoApp = (() => {
 
   function recordGame(gameName, detail, bet, payout) {
     state.gamesPlayed += 1;
+    addGameStat(gameName, bet, payout);
     if (!Array.isArray(state.gameHistory)) state.gameHistory = [];
     state.gameHistory.unshift({ t: Date.now(), game: gameName, detail, bet, payout });
     if (state.gameHistory.length > 1000) state.gameHistory.length = 1000;
@@ -1159,7 +1220,14 @@ const CasinoApp = (() => {
     });
   });
 
-  document.getElementById('profileOpenBtn').addEventListener('click', () => { CasinoAudio.chip(); openModal('profileModal'); });
+  document.getElementById('profileOpenBtn').addEventListener('click', () => {
+    CasinoAudio.chip();
+    if (window.CasinoCloud && window.CasinoCloud.openPlayerProfile && window.CasinoCloud.getShortId) {
+      window.CasinoCloud.openPlayerProfile(window.CasinoCloud.getShortId());
+    } else {
+      openModal('profileModal');
+    }
+  });
   document.getElementById('miniProgressBtn').addEventListener('click', () => { CasinoAudio.chip(); openModal('progressModal'); });
   document.getElementById('leaderboardOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('leaderboardModal'); });
   document.getElementById('nftOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('nftModal'); });
