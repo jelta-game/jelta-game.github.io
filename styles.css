@@ -7282,10 +7282,25 @@ body.is-tg-miniapp .tg-hide-in-miniapp {
 }
 .pub-prof-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
+}
+.pub-prof-bio {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: rgba(255, 247, 230, 0.9);
+  word-break: break-word;
+}
+.pub-prof-bio.empty {
+  color: var(--text-muted);
+  font-style: italic;
 }
 .pub-prof-kpi {
   padding: 9px 10px;
@@ -7308,7 +7323,14 @@ body.is-tg-miniapp .tg-hide-in-miniapp {
 }
 .pub-prof-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.pub-prof-tabs .subtab-btn {
+  flex: 1 1 130px;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
 }
 .pub-prof-section-title {
   font-size: 0.86rem;

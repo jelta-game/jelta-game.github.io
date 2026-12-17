@@ -38,6 +38,34 @@
   }
 
   if (isMiniApp) {
+    // Isolate sessions when switching between multiple Telegram accounts on the SAME phone
+    // (Telegram shares one WebView localStorage across all logged-in accounts!)
+    if (tgId) {
+      try {
+        const LAST_TG_KEY = 'jelta_last_tg_id_v1';
+        const prevTgId = localStorage.getItem(LAST_TG_KEY);
+        if (prevTgId && prevTgId !== tgId) {
+          [
+            'jelta_player_id_v1',
+            'jelta_short_id_v1',
+            'jelta_casino_v3',
+            'jelta_created_at_v1',
+            'jelta_tg_onboarded_v1',
+            'jelta_dirty_save_v1',
+            'jelta_claimed_mail_v1',
+            'jelta_seen_mail_v1',
+            'jelta_bank_local_v1'
+          ].forEach(k => localStorage.removeItem(k));
+          localStorage.setItem(LAST_TG_KEY, tgId);
+          window.location.reload();
+          return;
+        }
+        if (!prevTgId) {
+          localStorage.setItem(LAST_TG_KEY, tgId);
+        }
+      } catch (_) {}
+    }
+
     try {
       tg.ready();
       tg.expand();

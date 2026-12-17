@@ -1546,6 +1546,8 @@
   const headerPinnedEl = document.getElementById('headerPinnedNfts');
   const nickInput = document.getElementById('nickInput');
   const saveNickBtn = document.getElementById('saveNickBtn');
+  const bioInput = document.getElementById('bioInput');
+  const saveBioBtn = document.getElementById('saveBioBtn');
   const avatarGrid = document.getElementById('avatarPickerGrid');
   const nickColorGrid = document.getElementById('nickColorGrid');
 
@@ -1567,6 +1569,7 @@
     const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder()) || getMyShortId() === FOUNDER_SID;
     headerNickEl.innerHTML = renderColoredNickHTML(st.profile.nick || 'Игрок', st.profile.nickColor || '', isFounder);
     nickInput.value = st.profile.nick || 'Игрок';
+    if (bioInput) bioInput.value = st.profile.bio || '';
 
     // Render up to 3 pinned NFT eggs next to avatar
     headerPinnedEl.innerHTML = '';
@@ -1853,6 +1856,28 @@
       saveNickBtn.disabled = false;
     }
   });
+
+  saveBioBtn?.addEventListener('click', async () => {
+    const st = CasinoApp.getState();
+    const val = (bioInput ? bioInput.value : '').trim().replace(/\s+/g, ' ').slice(0, 120);
+    st.profile.bio = val;
+    CasinoApp.saveState();
+    if (window.CasinoCloud && window.CasinoCloud.syncNow) {
+      await window.CasinoCloud.syncNow();
+    }
+    CasinoAudio.chip();
+    CasinoApp.toast(val ? 'Описание профиля сохранено!' : 'Описание профиля очищено', 'win');
+  });
+
+  // Fast, lightweight refresh ONLY for Profile Settings modal (no network calls, no Shop/Inventory re-render!)
+  function refreshProfileModal() {
+    const st = CasinoApp.getState();
+    if (nickInput) nickInput.value = st.profile.nick || 'Игрок';
+    if (bioInput) bioInput.value = st.profile.bio || '';
+    renderNickColorPicker();
+    renderAvatarPicker();
+    renderPinnedNftPicker();
+  }
 
   // ==================== HOLOGRAPHIC CARD INSPECTOR (COLOR-MATCHED & TIERED SPARKLES) ====================
   const holoCard = document.getElementById('holoCard');
@@ -4441,6 +4466,54 @@
   });
 
   const MARKET_NOTIFY_URL = 'https://jelta.makarsmirnov2010.workers.dev/api/market-notify';
+  const MARKET_UPDATE_URL = 'https://jelta.makarsmirnov2010.workers.dev/api/market-update';
+
+  function notifyMarketStatusChange(listingId, action) {
+    try {
+      if (!listingId) return;
+      fetch(MARKET_UPDATE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId, action })
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function dedupeOwnNfts() {
+    const st = CasinoApp.getState();
+    if (!st || !Array.isArray(st.nfts) || st.nfts.length < 2) return 0;
+    const seen = new Map();
+    const cleaned = [];
+    let removed = 0;
+    for (const item of st.nfts) {
+      if (!item || !item.id) continue;
+      const ser = Number(item.serial) || 0;
+      if (ser <= 0) {
+        cleaned.push(item);
+        continue;
+      }
+      const key = `${item.id}#${ser}`;
+      if (seen.has(key)) {
+        const prevIdx = seen.get(key);
+        // Prefer keeping the copy that has a backdropId if the earlier one didn't
+        if (!cleaned[prevIdx].backdropId && item.backdropId) {
+          cleaned[prevIdx] = item;
+        }
+        removed++;
+      } else {
+        seen.set(key, cleaned.length);
+        cleaned.push(item);
+      }
+    }
+    if (removed > 0) {
+      st.nfts = cleaned;
+      CasinoApp.saveState();
+      if (window.CasinoCloud && window.CasinoCloud.syncNow) {
+        window.CasinoCloud.syncNow().catch?.(() => {});
+      }
+    }
+    return removed;
+  }
 
   function buildMarketNotifyMeta(listingId, def, item) {
     try {
@@ -4518,6 +4591,7 @@
       status: 'active'
     };
 
+    let putSucceeded = false;
     try {
       const res = await fetch(`${getDbBase()}/market/${listingId}.json`, {
         method: 'PUT',
@@ -4535,6 +4609,7 @@
         CasinoApp.toast('Ошибка маркета (проверьте Firebase Rules для ветки market)', 'error');
         return false;
       }
+      putSucceeded = true;
       CasinoApp.logOperation('Маркет NFT', `Выставлено ${nft.name} #${item.serial} за ${CasinoApp.formatNum(price)} 🥚`, 0);
       notifyMarketChannel([buildMarketNotifyMeta(listingId, nft, item)]);
       CasinoApp.saveState();
@@ -4544,15 +4619,17 @@
       await fetchMarket();
       return true;
     } catch (_) {
-      st.nfts.push(removedItem);
-      if (wasPinned && !st.profile.pinnedNfts.includes(removedItem.uid)) {
-        st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 3);
+      if (!putSucceeded) {
+        st.nfts.push(removedItem);
+        if (wasPinned && !st.profile.pinnedNfts.includes(removedItem.uid)) {
+          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 3);
+        }
+        CasinoApp.saveState();
+        renderProfileHeader();
+        renderInventory();
+        CasinoApp.toast('Ошибка сети при выставлении на маркет', 'error');
       }
-      CasinoApp.saveState();
-      renderProfileHeader();
-      renderInventory();
-      CasinoApp.toast('Ошибка сети при выставлении на маркет', 'error');
-      return false;
+      return putSucceeded;
     } finally {
       busyTxIds.delete(item.uid);
     }
@@ -4752,7 +4829,9 @@
       }
       const st = CasinoApp.getState();
       st.nfts.push(createNftInstance(m.nftId, m.serial, m.backdropId || null));
+      dedupeOwnNfts();
       CasinoApp.logOperation('Маркет NFT', `Снято с продажи ${def.name} #${m.serial}`, 0);
+      notifyMarketStatusChange(m.id, 'cancelled');
       CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
       CasinoAudio.chip();
@@ -4819,7 +4898,9 @@
 
       const st = CasinoApp.getState();
       st.nfts.push(createNftInstance(m.nftId, m.serial, m.backdropId || null));
+      dedupeOwnNfts();
       CasinoApp.logOperation('Маркет NFT', `Куплено ${def.name} #${m.serial} у #${m.sellerShortId}`, -m.price);
+      notifyMarketStatusChange(m.id, 'sold');
       CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
 
@@ -5830,6 +5911,7 @@
   }
 
   function refreshAll() {
+    dedupeOwnNfts();
     syncStudioVisibility();
     renderProfileHeader();
     renderNickColorPicker();
@@ -6164,6 +6246,7 @@
     renderNftSVG,
     renderAvatarSVG,
     refreshAll,
+    refreshProfileModal,
     openHoloInspector,
     getLimitedGroupId,
     countLimitedHoldingsAsync,

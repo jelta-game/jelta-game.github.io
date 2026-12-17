@@ -47,13 +47,23 @@
   async function saveTelegramLink(pid, sid) {
     if (!tgId || !isCloudConfigured() || !pid) return false;
     try {
+      const payload = { playerId: String(pid), tgId: String(tgId), shortId: Number(sid) || 0, updatedAt: Date.now() };
       const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId: String(pid), shortId: Number(sid) || 0, updatedAt: Date.now() })
+        body: JSON.stringify(payload)
       });
+      // Reverse index so 1 JELTA account cannot be hijacked by a 2nd Telegram account on the same phone
+      fetch(`${cleanBaseUrl()}/bank/tg_links_by_pid/${encodeURIComponent(pid)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tgId: String(tgId), shortId: Number(sid) || 0, updatedAt: Date.now() })
+      }).catch(() => {});
       if (res.ok) {
-        try { localStorage.setItem('jelta_tg_onboarded_v1', '1'); } catch (_) {}
+        try {
+          localStorage.setItem('jelta_tg_onboarded_v1', '1');
+          localStorage.setItem('jelta_last_tg_id_v1', tgId);
+        } catch (_) {}
         return true;
       }
     } catch (_) {}
@@ -184,11 +194,27 @@
         return true;
       }
 
-      // No link in Firebase yet: if this device ALREADY has a real progressed account (e.g. #716), bind it permanently right away!
+      // No link in Firebase yet: if this device ALREADY has a real progressed account (e.g. #716),
+      // bind it ONLY if it is NOT already bound to a DIFFERENT Telegram account!
       const curSt = CasinoApp.getState();
       if (!isEmptyDefaultSave(curSt) || Number(shortId) === 716) {
-        await saveTelegramLink(playerId, shortId);
-        return true;
+        let ownedByOtherTg = false;
+        try {
+          const revRes = await fetch(`${cleanBaseUrl()}/bank/tg_links_by_pid/${encodeURIComponent(playerId)}.json`, { cache: 'no-store' });
+          const rev = revRes.ok ? await revRes.json().catch(() => null) : null;
+          if (rev && rev.tgId && String(rev.tgId) !== tgId) ownedByOtherTg = true;
+        } catch (_) {}
+        if (!ownedByOtherTg) {
+          await saveTelegramLink(playerId, shortId);
+          return true;
+        }
+        // Local storage belonged to another Telegram account on this phone -> reset cleanly for current tgId!
+        playerId = 'JLT-TG' + tgId;
+        shortId = deriveShortId(playerId);
+        ['jelta_casino_v3', 'jelta_tg_onboarded_v1', 'jelta_dirty_save_v1', 'jelta_claimed_mail_v1', 'jelta_seen_mail_v1', 'jelta_bank_local_v1'].forEach(k => localStorage.removeItem(k));
+        localStorage.setItem(ID_KEY, playerId);
+        localStorage.setItem(SHORT_ID_KEY, String(shortId));
+        localStorage.setItem('jelta_last_tg_id_v1', tgId);
       }
 
       // Check if deterministic JLT-TG{tgId} already exists in Firebase
@@ -498,6 +524,7 @@
       ownerHash: computeOwnerHash(playerId),
       nick: resolvedNick,
       nickColor: st.profile.nickColor || '',
+      bio: String(st.profile.bio || '').trim().slice(0, 120),
       avatarId: st.profile.avatarId || 'count',
       pinnedIds,
       ownedNfts,
@@ -2707,6 +2734,7 @@
         shortId: sid,
         nick: resolveDisplayNick(st.profile.nick, sid),
         nickColor: st.profile.nickColor || '',
+        bio: String(st.profile.bio || '').trim().slice(0, 120),
         avatarId: st.profile.avatarId || 'count',
         balance: st.balance,
         nftWorth: calcLocalNftWorth(st),
@@ -2736,6 +2764,11 @@
       const netWorth = bal + nftWorth + (Number(prof.depositedWorth) || 0);
       const dispNick = resolveDisplayNick(prof.nick, sid);
 
+      const bioText = String(prof.bio || '').trim().slice(0, 120);
+      const bioHtml = bioText
+        ? `<div class="pub-prof-bio">${escapeHtml(bioText)}</div>`
+        : (isMe ? `<div class="pub-prof-bio empty">Добавьте описание профиля в настройках ⚙️</div>` : '');
+
       if (pubProfHeroEl) {
         pubProfHeroEl.innerHTML = `
           <div class="pub-prof-avatar">${avHtml}</div>
@@ -2746,11 +2779,10 @@
               ${isMe ? `<button type="button" class="pub-prof-gear-btn" id="pubProfSettingsBtn" title="Настройки профиля">⚙️</button>` : ''}
             </div>
             <div class="pub-prof-kpis">
-              <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Баланс</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(bal)} 🥚</div></div>
-              <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Стоимость NFT</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(nftWorth)} 🥚</div></div>
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Капитал</div><div class="pub-prof-kpi-val" style="color:#fde047">${CasinoApp.formatNum(netWorth)} 🥚</div></div>
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Сыграно игр</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(Number(prof.gamesPlayed) || 0)}</div></div>
             </div>
+            ${bioHtml}
           </div>
         `;
         const gearBtn = document.getElementById('pubProfSettingsBtn');
@@ -2758,7 +2790,9 @@
           CasinoAudio.chip();
           CasinoApp.closeModal('publicProfileModal');
           CasinoApp.openModal('profileModal');
-          if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
+          if (window.CasinoNFTs && window.CasinoNFTs.refreshProfileModal) {
+            window.CasinoNFTs.refreshProfileModal();
+          }
         });
       }
 
