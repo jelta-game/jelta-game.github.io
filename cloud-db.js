@@ -278,12 +278,23 @@
     localStorage.setItem(SHORT_ID_KEY, String(shortId));
   }
 
+  const FOUNDER_OWNER_HASH = '90aebc609972';
+
   let uniqueIdChecked = false;
   async function ensureUniqueShortId(isNewAccount = false) {
     if (!isCloudConfigured() || uniqueIdChecked) return false;
     uniqueIdChecked = true;
     try {
       const myHash = computeOwnerHash(playerId);
+      // Founder account is ALWAYS permanently locked to #716 — never reassign!
+      if (myHash === FOUNDER_OWNER_HASH) {
+        if (shortId !== 716) {
+          shortId = 716;
+          localStorage.setItem(SHORT_ID_KEY, '716');
+          updateShortIdDisplays();
+        }
+        return false;
+      }
       const isFounderAcc = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
       let needNewId = (!isFounderAcc && shortId === 716);
 
