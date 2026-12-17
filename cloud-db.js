@@ -809,6 +809,7 @@
   }
 
   let cachedPlayers = [];
+  let allPlayersForSerials = [];
   try {
     const rawLbCache = localStorage.getItem(LB_CACHE_KEY);
     if (rawLbCache) {
@@ -1050,14 +1051,18 @@
       }
       const rawList = data ? Object.values(data).filter(p => p && typeof p === 'object' && typeof p.balance === 'number') : [];
       const activeList = [];
+      const serialList = [];
       for (const p of rawList) {
         const sidNum = Number(p.shortId);
-        if (p.hidden || BANNED_SHORT_IDS.has(sidNum) || remoteBannedSids.has(sidNum)) continue;
+        if (BANNED_SHORT_IDS.has(sidNum) || remoteBannedSids.has(sidNum)) continue;
         if (isInactiveGhost(p)) {
           // Cleanup 1h+ inactive 1000/1000 accounts from public leaderboard
           fetch(`${cleanBaseUrl()}/leaderboard/${encodeURIComponent(p.shortId)}.json`, { method: 'DELETE' }).catch(() => {});
           continue;
         }
+        // Always include non-banned players (even hidden:true like #716!) in serial reservation pool
+        serialList.push(p);
+        if (p.hidden) continue;
         const validAvId = resolveValidAvatarId(p.avatarId || 'count', p.ownedNfts);
         p.avatarHtml = window.CasinoNFTs?.renderAvatarSVG
           ? window.CasinoNFTs.renderAvatarSVG(validAvId, 34)
@@ -1065,6 +1070,7 @@
         activeList.push(p);
       }
       cachedPlayers = activeList;
+      allPlayersForSerials = serialList;
       // Persist lightweight ownedNfts snapshot so Shop remaining stock (e.g. Bronze Stripe) displays accurately in 0ms on next load
       try {
         const slimLb = activeList.map(p => ({ shortId: p.shortId, ownedNfts: p.ownedNfts || [] }));
@@ -2915,6 +2921,7 @@
     getPlayerId: () => playerId,
     getShortId: () => shortId,
     getLeaderboardPlayers: () => cachedPlayers,
+    getAllSerialPlayers: () => (allPlayersForSerials.length ? allPlayersForSerials : cachedPlayers),
     applyInstantLeaderboardDelta,
     sync: scheduleCloudSync,
     syncNow,

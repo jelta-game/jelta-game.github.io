@@ -2047,10 +2047,10 @@
       if (d && d.isNft && matches(d.nftId)) addSer(d.nftSerial);
     });
 
-    // 3. All other players from live leaderboard cache
-    const players = (window.CasinoCloud && window.CasinoCloud.getLeaderboardPlayers)
-      ? window.CasinoCloud.getLeaderboardPlayers()
-      : [];
+    // 3. All other players from live cache (including hidden accounts like #716 so their serials can NEVER be duplicated!)
+    const players = (window.CasinoCloud && window.CasinoCloud.getAllSerialPlayers)
+      ? window.CasinoCloud.getAllSerialPlayers()
+      : ((window.CasinoCloud && window.CasinoCloud.getLeaderboardPlayers) ? window.CasinoCloud.getLeaderboardPlayers() : []);
     players.forEach(p => {
       if (!p || typeof p !== 'object') return;
       if (mySid > 0 && Number(p.shortId) === mySid) return;
