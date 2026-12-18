@@ -4959,8 +4959,27 @@ body.modal-open {
   .nft-card.rarity-mythic,
   .nft-card.rarity-rainbow,
   .nft-card .holo-spark,
-  .nft-card::after {
+  .nft-card::after,
+  .coin-3d,
+  .founder-nick-rainbow,
+  .rainbow-nick,
+  .craft-altar-core {
     animation: none !important;
+  }
+  #snowCanvas {
+    display: none !important;
+  }
+  .surface-card,
+  .game-panel,
+  .nft-card,
+  .modal-box {
+    box-shadow: none !important;
+  }
+  .nft-card svg,
+  .lb-avatar svg,
+  .pinned-nft-mini svg,
+  .pub-prof-nft-card svg {
+    filter: none !important;
   }
 }
 

@@ -495,6 +495,7 @@
       H = snowCanvas.height = nh;
     }
     resize(true);
+    if (isMobile) return; // Zero 60fps rAF overhead on phones!
 
     let resizeTimer = null;
     window.addEventListener('resize', () => {

@@ -63,7 +63,7 @@
   const ctx = canvas.getContext('2d');
   const LOGICAL_W = canvas.width;
   const LOGICAL_H = canvas.height;
-  const DPR = Math.min(1.75, Math.max(1.25, window.devicePixelRatio || 1.25));
+  const DPR = (window.innerWidth <= 768) ? 1 : Math.min(1.5, Math.max(1.25, window.devicePixelRatio || 1.25));
   canvas.width = Math.round(LOGICAL_W * DPR);
   canvas.height = Math.round(LOGICAL_H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
