@@ -178,11 +178,26 @@
     sheenAnim = requestAnimationFrame(step);
   }
 
-  eggBtn.addEventListener('dblclick', e => e.preventDefault());
+  const clickerPanelEl = document.getElementById('panel-clicker');
+  let saveDebounceTimer = null;
+  let clickBounceTimer = null;
+  let lastLimitToastMs = 0;
 
-  eggBtn.addEventListener('click', e => {
+  function scheduleClickerSave() {
+    if (saveDebounceTimer) return;
+    saveDebounceTimer = setTimeout(() => {
+      saveDebounceTimer = null;
+      CasinoApp.saveState();
+    }, 350);
+  }
+
+  function handleSingleTap(clientX, clientY, arenaRect) {
     if (updateLimitUI()) {
-      CasinoApp.toast('Достигнут лимит 1 000 кликов за час', 'error');
+      const now = Date.now();
+      if (now - lastLimitToastMs > 2500) {
+        lastLimitToastMs = now;
+        CasinoApp.toast('Достигнут лимит 1 000 кликов за час', 'error');
+      }
       return;
     }
 
@@ -196,18 +211,18 @@
     CasinoApp.credit(gain, false, true);
     if (CasinoApp.addFarmQuestProgress) CasinoApp.addFarmQuestProgress(gain);
     st.clicks = (st.clicks || 0) + gain;
-    CasinoApp.saveState();
-    countEl.textContent = CasinoApp.formatNum(st.clicks);
+    scheduleClickerSave();
+    if (countEl) countEl.textContent = CasinoApp.formatNum(st.clicks);
     updateLimitUI();
     CasinoAudio.clickEgg(cur.level);
-    playSheenSweep();
+    if (window.innerWidth > 768) playSheenSweep();
 
     eggBtn.classList.add('clicked');
-    setTimeout(() => eggBtn.classList.remove('clicked'), 85);
+    if (clickBounceTimer) clearTimeout(clickBounceTimer);
+    clickBounceTimer = setTimeout(() => eggBtn.classList.remove('clicked'), 65);
 
-    const rect = arenaEl.getBoundingClientRect();
-    const x = e.clientX ? e.clientX - rect.left : rect.width / 2;
-    const y = e.clientY ? e.clientY - rect.top - 10 : rect.height / 2;
+    const x = clientX ? clientX - arenaRect.left : arenaRect.width / 2;
+    const y = clientY ? clientY - arenaRect.top - 10 : arenaRect.height / 2;
 
     const fl = document.createElement('div');
     fl.className = 'clicker-float';
@@ -215,11 +230,35 @@
     fl.style.left = `${x}px`;
     fl.style.top = `${y}px`;
     arenaEl.appendChild(fl);
-    setTimeout(() => fl.remove(), 680);
+    setTimeout(() => fl.remove(), 580);
+  }
+
+  eggBtn.addEventListener('dblclick', e => e.preventDefault());
+
+  // Multi-touch instant tapping (supports 2, 3, 4+ fingers simultaneously with 0ms delay!)
+  eggBtn.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const rect = arenaEl.getBoundingClientRect();
+    const touches = e.changedTouches;
+    for (let i = 0; i < touches.length; i++) {
+      handleSingleTap(touches[i].clientX, touches[i].clientY, rect);
+    }
+  }, { passive: false });
+
+  // Desktop mouse / pen instant tap (ignores touch so it never double-fires)
+  eggBtn.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    if (e.button !== 0) return;
+    const rect = arenaEl.getBoundingClientRect();
+    handleSingleTap(e.clientX, e.clientY, rect);
   });
 
   window.CasinoClicker = { refresh: () => { renderUpgradeUI(); updateLimitUI(); } };
   renderUpgradeUI();
   updateLimitUI();
-  setInterval(updateLimitUI, 1000);
+  setInterval(() => {
+    if (!clickerPanelEl || clickerPanelEl.classList.contains('active')) {
+      updateLimitUI();
+    }
+  }, 1000);
 })();

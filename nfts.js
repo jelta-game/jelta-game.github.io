@@ -5910,16 +5910,47 @@
     renderStudioBg();
   }
 
+  function openNftModalFast() {
+    dedupeOwnNfts();
+    syncStudioVisibility();
+    const activePanel = document.querySelector('#nftModal .nft-subpanel:not(.hidden)');
+    const pid = activePanel ? activePanel.id : '';
+    if (pid === 'nftSubShop' || !pid) {
+      renderShop();
+      fetchLimitedStock().then(renderShop);
+    } else if (pid === 'nftSubInv') {
+      renderInventory();
+    } else if (pid === 'nftSubMarket') {
+      renderMarket();
+      fetchMarket();
+    } else if (pid === 'nftSubExplorer') {
+      renderExplorer();
+    } else if (pid === 'nftSubOffers') {
+      fetchOffers();
+    } else {
+      renderShop();
+    }
+  }
+
   function refreshAll() {
     dedupeOwnNfts();
     syncStudioVisibility();
     renderProfileHeader();
-    renderNickColorPicker();
-    renderAvatarPicker();
-    Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]).then(renderShop);
-    renderInventory();
-    renderExplorer();
-    if (window.CasinoUpgrader && window.CasinoUpgrader.refreshNftMode) {
+    const profOpen = Boolean(profileModalEl && !profileModalEl.classList.contains('hidden'));
+    if (profOpen) {
+      renderNickColorPicker();
+      renderAvatarPicker();
+      renderPinnedNftPicker();
+    }
+    const nftModalEl = document.getElementById('nftModal');
+    const nftOpen = Boolean(nftModalEl && !nftModalEl.classList.contains('hidden'));
+    if (nftOpen) {
+      openNftModalFast();
+    } else {
+      fetchLimitedStock();
+    }
+    const upgPanel = document.getElementById('panel-upgrader');
+    if (upgPanel && upgPanel.classList.contains('active') && window.CasinoUpgrader && window.CasinoUpgrader.refreshNftMode) {
       window.CasinoUpgrader.refreshNftMode();
     }
     if (window.CasinoDeposits && window.CasinoDeposits.refresh) {
@@ -6246,6 +6277,7 @@
     renderNftSVG,
     renderAvatarSVG,
     refreshAll,
+    openNftModalFast,
     refreshProfileModal,
     openHoloInspector,
     getLimitedGroupId,

@@ -1171,20 +1171,22 @@ const CasinoApp = (() => {
     if (!el) return;
     el.classList.remove('hidden');
     syncModalBodyLock();
-    if (id === 'progressModal' && window.CasinoProgress) window.CasinoProgress.render();
-    if (id === 'historyModal') {
-      renderGameHistory(1);
-    }
-    if (id === 'achievementsModal') {
-      markAchievementsSeen();
-      renderAchievementsModal();
-    }
-    if (id === 'leaderboardModal' && window.CasinoCloud && window.CasinoCloud.openLeaderboard) {
-      window.CasinoCloud.openLeaderboard();
-    }
-    if (id === 'nftModal' && window.CasinoNFTs && window.CasinoNFTs.refreshAll) {
-      window.CasinoNFTs.refreshAll();
-    }
+    // Defer heavy modal rendering to next frame so the modal opens INSTANTLY with zero tap lag!
+    requestAnimationFrame(() => {
+      if (id === 'progressModal' && window.CasinoProgress) window.CasinoProgress.render();
+      if (id === 'historyModal') renderGameHistory(1);
+      if (id === 'achievementsModal') {
+        markAchievementsSeen();
+        renderAchievementsModal();
+      }
+      if (id === 'leaderboardModal' && window.CasinoCloud && window.CasinoCloud.openLeaderboard) {
+        window.CasinoCloud.openLeaderboard();
+      }
+      if (id === 'nftModal' && window.CasinoNFTs) {
+        if (window.CasinoNFTs.openNftModalFast) window.CasinoNFTs.openNftModalFast();
+        else if (window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
+      }
+    });
     if (id === 'mailModal' && window.CasinoCloud && window.CasinoCloud.openMail) {
       window.CasinoCloud.openMail();
     }
