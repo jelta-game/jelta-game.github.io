@@ -1076,10 +1076,12 @@
         const slimLb = activeList.map(p => ({ shortId: p.shortId, ownedNfts: p.ownedNfts || [] }));
         localStorage.setItem(LB_CACHE_KEY, JSON.stringify(slimLb));
       } catch (_) {}
-      if (window.CasinoNFTs) {
-        if (window.CasinoNFTs.ensureAllSerials) window.CasinoNFTs.ensureAllSerials();
-        if (window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
-      }
+      try {
+        if (window.CasinoNFTs) {
+          if (window.CasinoNFTs.ensureAllSerials) window.CasinoNFTs.ensureAllSerials();
+          if (window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
+        }
+      } catch (_) {}
       renderLeaderboardRows(cachedPlayers, lbPage);
       renderArcadeTop3(cachedPlayers);
       updateTransferRecipientPreview();

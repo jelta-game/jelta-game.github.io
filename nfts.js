@@ -4227,7 +4227,7 @@
     casesGrid.innerHTML = '';
     NFT_CASES.forEach(c => {
       const allowedRarities = new Set(c.weights.map(w => w.rarity));
-      const possibleDrops = NFT_CATALOG.filter(n => allowedRarities.has(n.rarity) && !n.crafted && !n.custom && !n.maxSupply);
+      const possibleDrops = NFT_CATALOG.filter(n => allowedRarities.has(n.rarity) && !n.crafted && !n.custom && !n.maxSupply && !isUpgradedModel(n));
 
       const card = document.createElement('div');
       card.className = 'case-card';
@@ -4255,12 +4255,12 @@
         dropsWrap.appendChild(pill);
       });
 
-      card.querySelector('.open-case-btn').addEventListener('click', () => openCase(c));
+      card.querySelector('.open-case-btn').addEventListener('click', () => openCase(c, card));
       casesGrid.appendChild(card);
     });
   }
 
-  function openCase(caseDef) {
+  function openCase(caseDef, cardEl = null) {
     if (caseOpening) return;
     if (!CasinoApp.spend(caseDef.price)) {
       CasinoApp.toast('Недостаточно золотых яиц для открытия кейса', 'error');
@@ -4273,6 +4273,13 @@
     const winner = rollCaseNft(caseDef);
     const totalSlots = 42;
     const winIdx = 34;
+
+    // Place spinning roulette strip directly UNDER the clicked case's "ОТКРЫТЬ КЕЙС" button!
+    if (cardEl && caseStage) {
+      cardEl.appendChild(caseStage);
+      caseStage.style.marginTop = '12px';
+      caseStage.style.width = '100%';
+    }
 
     caseStrip.innerHTML = '';
     for (let i = 0; i < totalSlots; i++) {
@@ -4297,26 +4304,30 @@
     CasinoAudio.chip();
 
     setTimeout(() => {
-      const st = CasinoApp.getState();
-      st.nfts.push(createNftInstance(winner.id));
-      CasinoApp.saveState();
-      renderInventory();
+      try {
+        const st = CasinoApp.getState();
+        const inst = createNftInstance(winner.id);
+        st.nfts.push(inst);
+        CasinoApp.saveState();
+        try { renderInventory(); } catch (_) {}
 
-      const isBig = winner.rarity === 'legendary' || winner.rarity === 'mythic';
-      if (isBig) CasinoApp.celebrateWin(winner.rarity === 'mythic' ? 0.5 : 4);
-      else CasinoAudio.winTier(30);
+        const isBig = winner.rarity === 'legendary' || winner.rarity === 'mythic' || winner.rarity === 'immortal' || winner.rarity === 'divine' || winner.rarity === 'secret';
+        if (isBig) CasinoApp.celebrateWin(winner.rarity === 'mythic' ? 0.5 : 4);
+        else CasinoAudio.winTier(30);
 
-      CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${winner.name}`, caseDef.price, winner.price);
-      const dropWeight = caseDef.weights.find(w => w.rarity === winner.rarity)?.w ?? 100;
-      if (dropWeight < 10) {
-        const m = winner.price / Math.max(1, caseDef.price);
-        const mStr = m >= 100 ? Math.round(m) : m >= 10 ? parseFloat(m.toFixed(1)) : parseFloat(m.toFixed(2));
-        window.CasinoCloud?.postFeed?.(`залутал ×${mStr} — NFT «${winner.name}» из ${caseDef.name}!`, 'nft');
+        CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${winner.name}`, caseDef.price, winner.price);
+        const dropWeight = caseDef.weights.find(w => w.rarity === winner.rarity)?.w ?? 100;
+        if (dropWeight < 10) {
+          const m = winner.price / Math.max(1, caseDef.price);
+          const mStr = m >= 100 ? Math.round(m) : m >= 10 ? parseFloat(m.toFixed(1)) : parseFloat(m.toFixed(2));
+          window.CasinoCloud?.postFeed?.(`залутал ×${mStr} — NFT «${winner.name}» из ${caseDef.name}!`, 'nft');
+        }
+        CasinoApp.toast(`Выпало NFT: ${winner.name} (${CasinoApp.formatNum(winner.price)} 🥚)`, 'win');
+        openHoloInspector(winner, inst.serial, inst.backdropId || null);
+      } finally {
+        caseOpening = false;
+        CasinoApp.setGameActive('nftcase', false);
       }
-      CasinoApp.toast(`Выпало NFT: ${winner.name} (${CasinoApp.formatNum(winner.price)} 🥚)`, 'win');
-      openHoloInspector(winner);
-      caseOpening = false;
-      CasinoApp.setGameActive('nftcase', false);
     }, 4250);
   }
 
@@ -5933,34 +5944,35 @@
   }
 
   function refreshAll() {
-    dedupeOwnNfts();
-    syncStudioVisibility();
-    renderProfileHeader();
-    const profOpen = Boolean(profileModalEl && !profileModalEl.classList.contains('hidden'));
+    try { dedupeOwnNfts(); } catch (_) {}
+    try { syncStudioVisibility(); } catch (_) {}
+    try { renderProfileHeader(); } catch (_) {}
+    const profModalNode = document.getElementById('profileModal');
+    const profOpen = Boolean(profModalNode && !profModalNode.classList.contains('hidden'));
     if (profOpen) {
-      renderNickColorPicker();
-      renderAvatarPicker();
-      renderPinnedNftPicker();
+      try { renderNickColorPicker(); } catch (_) {}
+      try { renderAvatarPicker(); } catch (_) {}
+      try { renderPinnedNftPicker(); } catch (_) {}
     }
     const nftModalEl = document.getElementById('nftModal');
     const nftOpen = Boolean(nftModalEl && !nftModalEl.classList.contains('hidden'));
     if (nftOpen) {
-      openNftModalFast();
+      try { openNftModalFast(); } catch (_) {}
     } else {
       fetchLimitedStock();
     }
     const upgPanel = document.getElementById('panel-upgrader');
     if (upgPanel && upgPanel.classList.contains('active') && window.CasinoUpgrader && window.CasinoUpgrader.refreshNftMode) {
-      window.CasinoUpgrader.refreshNftMode();
+      try { window.CasinoUpgrader.refreshNftMode(); } catch (_) {}
     }
     if (window.CasinoDeposits && window.CasinoDeposits.refresh) {
-      window.CasinoDeposits.refresh();
+      try { window.CasinoDeposits.refresh(); } catch (_) {}
     }
     if (window.CasinoCups && window.CasinoCups.refresh) {
-      window.CasinoCups.refresh();
+      try { window.CasinoCups.refresh(); } catch (_) {}
     }
     if (window.CasinoCoinFlip && window.CasinoCoinFlip.refresh) {
-      window.CasinoCoinFlip.refresh();
+      try { window.CasinoCoinFlip.refresh(); } catch (_) {}
     }
   }
 

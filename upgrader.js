@@ -399,7 +399,7 @@
       st.profile.pinnedNfts = st.profile.pinnedNfts.filter(u => !removeSet.has(u));
       selectedSourceUids.clear();
       CasinoApp.saveState();
-      window.CasinoNFTs?.refreshAll();
+      try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
     }
 
     CasinoApp.addBankCommission(totalStake);
@@ -431,11 +431,26 @@
     const startDeg = currentNeedleDeg;
     const endDeg = startDeg + spins + delta;
 
-    const duration = 3300;
+    const duration = 3100;
     const startTime = performance.now();
     let lastTick = -1;
+    let lastTickSoundMs = 0;
+    let resolved = false;
+    const payload = { totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin };
+
+    function completeOnce() {
+      if (resolved) return;
+      resolved = true;
+      currentNeedleDeg = endDeg;
+      needleEl.style.transform = `rotate(${currentNeedleDeg}deg)`;
+      finishUpgrade(payload);
+    }
+
+    // Safety timer guarantees prize payout even if Telegram WebView pauses rAF when minimized/switched
+    const watchdog = setTimeout(completeOnce, duration + 600);
 
     function animate(now) {
+      if (resolved) return;
       const t = Math.min(1, (now - startTime) / duration);
       const eased = 1 - Math.pow(1 - t, 3.5);
       currentNeedleDeg = startDeg + (endDeg - startDeg) * eased;
@@ -444,13 +459,17 @@
       const tickBucket = Math.floor(currentNeedleDeg / 18);
       if (tickBucket !== lastTick) {
         lastTick = tickBucket;
-        CasinoAudio.tick();
+        if (now - lastTickSoundMs >= 55) {
+          lastTickSoundMs = now;
+          CasinoAudio.tick();
+        }
       }
 
       if (t < 1) {
         requestAnimationFrame(animate);
       } else {
-        finishUpgrade({ totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin });
+        clearTimeout(watchdog);
+        completeOnce();
       }
     }
 
@@ -458,64 +477,66 @@
   });
 
   function finishUpgrade({ totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin }) {
-    const chLabel = formatChance(activeChance);
+    try {
+      const chLabel = formatChance(activeChance);
 
-    const pill = document.createElement('span');
-    pill.className = `uh-pill ${isWin ? 'win' : 'lose'}`;
-    pill.textContent = `${chLabel} ${isWin ? 'WIN' : 'FAIL'}`;
-    historyEl.prepend(pill);
-    while (historyEl.children.length > 8) historyEl.lastElementChild.remove();
+      const pill = document.createElement('span');
+      pill.className = `uh-pill ${isWin ? 'win' : 'lose'}`;
+      pill.textContent = `${chLabel} ${isWin ? 'WIN' : 'FAIL'}`;
+      historyEl.prepend(pill);
+      while (historyEl.children.length > 8) historyEl.lastElementChild.remove();
 
-    if (targetNftDef) {
-      if (isWin) {
-        const st = CasinoApp.getState();
-        const newUid = `${targetNftDef.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-          ? window.CasinoNFTs.createNftInstance(targetNftDef.id)
-          : { uid: newUid, id: targetNftDef.id, serial: 1 + Math.floor(Math.random() * 10000) };
-        st.nfts.push(inst);
-        selectedSourceUids.clear();
-        selectedSourceUids.add(newUid);
-        CasinoApp.saveState();
-        window.CasinoNFTs?.refreshAll();
-        CasinoApp.celebrateWin(activeChance);
-        statusEl.className = 'upgrader-status win';
-        statusEl.textContent = `ПОЛУЧЕНО: ${targetNftDef.name.toUpperCase()}`;
-        CasinoApp.toast(`Апгрейд удался! Получено NFT «${targetNftDef.name}»!`, 'win');
-        CasinoApp.recordGame('Апгрейдер', `→ NFT ${targetNftDef.name} (${chLabel})`, totalStake, targetNftDef.price);
-        setTimeout(() => window.CasinoNFTs?.openHoloInspector(targetNftDef), 450);
+      if (targetNftDef) {
+        if (isWin) {
+          const st = CasinoApp.getState();
+          const newUid = `${targetNftDef.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
+            ? window.CasinoNFTs.createNftInstance(targetNftDef.id)
+            : { uid: newUid, id: targetNftDef.id, serial: 1 + Math.floor(Math.random() * 10000) };
+          st.nfts.push(inst);
+          selectedSourceUids.clear();
+          selectedSourceUids.add(inst.uid);
+          CasinoApp.saveState();
+          try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
+          CasinoApp.celebrateWin(activeChance);
+          statusEl.className = 'upgrader-status win';
+          statusEl.textContent = `ПОЛУЧЕНО: ${targetNftDef.name.toUpperCase()}`;
+          CasinoApp.toast(`Апгрейд удался! Получено NFT «${targetNftDef.name}»!`, 'win');
+          CasinoApp.recordGame('Апгрейдер', `→ NFT ${targetNftDef.name} (${chLabel})`, totalStake, targetNftDef.price);
+          setTimeout(() => { try { window.CasinoNFTs?.openHoloInspector(targetNftDef, inst.serial, inst.backdropId || null); } catch (_) {} }, 450);
+        } else {
+          CasinoAudio.lose();
+          statusEl.className = 'upgrader-status lose';
+          statusEl.textContent = srcDefs.length === 1
+            ? `СГОРЕЛО: ${srcDefs[0].name.toUpperCase()}`
+            : srcDefs.length > 1 ? `СГОРЕЛО ${srcDefs.length} NFT` : 'НЕУДАЧА';
+          CasinoApp.toast(`Апгрейд не удался (${chLabel})`, 'error');
+          CasinoApp.recordGame('Апгрейдер', `неудача → ${targetNftDef.name} (${chLabel})`, totalStake, 0);
+        }
       } else {
-        CasinoAudio.lose();
-        statusEl.className = 'upgrader-status lose';
-        statusEl.textContent = srcDefs.length === 1
-          ? `СГОРЕЛО: ${srcDefs[0].name.toUpperCase()}`
-          : srcDefs.length > 1 ? `СГОРЕЛО ${srcDefs.length} NFT` : 'НЕУДАЧА';
-        CasinoApp.toast(`Апгрейд не удался (${chLabel})`, 'error');
-        CasinoApp.recordGame('Апгрейдер', `неудача → ${targetNftDef.name} (${chLabel})`, totalStake, 0);
+        const payout = isWin ? Math.floor(totalStake * activeMult) : 0;
+        if (isWin) {
+          CasinoApp.credit(payout, true);
+          CasinoApp.celebrateWin(activeChance);
+          statusEl.className = 'upgrader-status win';
+          statusEl.textContent = `УСПЕХ! +${CasinoApp.formatNum(payout)}`;
+          CasinoApp.toast(`Апгрейдер (${chLabel}): +${CasinoApp.formatNum(payout)} золотых яиц`, 'win');
+        } else {
+          CasinoAudio.lose();
+          statusEl.className = 'upgrader-status lose';
+          statusEl.textContent = 'НЕУДАЧА';
+        }
+        CasinoApp.recordGame('Апгрейдер', `шанс ${chLabel} (${formatMult(activeMult)})`, totalStake, payout);
       }
-    } else {
-      const payout = isWin ? Math.floor(totalStake * activeMult) : 0;
-      if (isWin) {
-        CasinoApp.credit(payout, true);
-        CasinoApp.celebrateWin(activeChance);
-        statusEl.className = 'upgrader-status win';
-        statusEl.textContent = `УСПЕХ! +${CasinoApp.formatNum(payout)}`;
-        CasinoApp.toast(`Апгрейдер (${chLabel}): +${CasinoApp.formatNum(payout)} золотых яиц`, 'win');
-      } else {
-        CasinoAudio.lose();
-        statusEl.className = 'upgrader-status lose';
-        statusEl.textContent = 'НЕУДАЧА';
-      }
-      CasinoApp.recordGame('Апгрейдер', `шанс ${chLabel} (${formatMult(activeMult)})`, totalStake, payout);
+    } finally {
+      spinning = false;
+      CasinoApp.setGameActive('upgrader', false);
+      spinBtn.disabled = false;
+      chanceSlider.disabled = false;
+      if (chanceInput) chanceInput.disabled = false;
+      try { renderOwnedPicker(); } catch (_) {}
+      try { updateUI(false); } catch (_) {}
     }
-
-    spinning = false;
-    CasinoApp.setGameActive('upgrader', false);
-    spinBtn.disabled = false;
-    chanceSlider.disabled = false;
-    if (chanceInput) chanceInput.disabled = false;
-    renderOwnedPicker();
-    updateUI(false);
   }
 
   document.querySelectorAll('.tab-btn[data-tab="upgrader"]').forEach(btn => {
