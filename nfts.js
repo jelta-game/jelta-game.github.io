@@ -5203,8 +5203,8 @@
       offerTargetPreviewEl.innerHTML = `
         ${renderNftSVG(row.def, 44)}
         <div>
-          <strong>${row.def.name} <span class="nft-exp-serial">#${row.serial}</span></strong>
-          <div class="subtle-hint" style="margin:2px 0 0">Владелец: ${row.ownerNick} #${row.ownerSid}</div>
+          <strong>${escapeNickHtml(row.def.name)} <span class="nft-exp-serial">#${Number(row.serial) || 0}</span></strong>
+          <div class="subtle-hint" style="margin:2px 0 0">Владелец: ${escapeNickHtml(row.ownerNick || 'Игрок')} #${Number(row.ownerSid) || 0}</div>
         </div>
       `;
     }

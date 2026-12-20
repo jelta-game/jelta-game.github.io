@@ -48,13 +48,13 @@
     if (!tgId || !isCloudConfigured() || !pid) return false;
     try {
       const payload = { playerId: String(pid), tgId: String(tgId), shortId: Number(sid) || 0, updatedAt: Date.now() };
-      const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, {
+      const res = await fetch(`${cleanBaseUrl()}/tg_links/${encodeURIComponent(tgId)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       // Reverse index so 1 JELTA account cannot be hijacked by a 2nd Telegram account on the same phone
-      fetch(`${cleanBaseUrl()}/bank/tg_links_by_pid/${encodeURIComponent(pid)}.json`, {
+      fetch(`${cleanBaseUrl()}/tg_links_by_pid/${encodeURIComponent(pid)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tgId: String(tgId), shortId: Number(sid) || 0, updatedAt: Date.now() })
@@ -170,8 +170,18 @@
   async function resolveTelegramSession() {
     if (!tgId || !isCloudConfigured()) return true;
     try {
-      const res = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, { cache: 'no-store' });
-      const link = res.ok ? await res.json().catch(() => null) : null;
+      let link = null;
+      const res = await fetch(`${cleanBaseUrl()}/tg_links/${encodeURIComponent(tgId)}.json`, { cache: 'no-store' });
+      if (res.ok) link = await res.json().catch(() => null);
+      if (!link || !link.playerId) {
+        // One-time fallback from legacy bank/tg_links during migration
+        const legRes = await fetch(`${cleanBaseUrl()}/bank/tg_links/${encodeURIComponent(tgId)}.json`, { cache: 'no-store' }).catch(() => null);
+        const leg = (legRes && legRes.ok) ? await legRes.json().catch(() => null) : null;
+        if (leg && leg.playerId) {
+          link = leg;
+          saveTelegramLink(leg.playerId, leg.shortId || 0);
+        }
+      }
 
       if (link && link.playerId) {
         try { localStorage.setItem('jelta_tg_onboarded_v1', '1'); } catch (_) {}
@@ -200,7 +210,7 @@
       if (!isEmptyDefaultSave(curSt) || Number(shortId) === 716) {
         let ownedByOtherTg = false;
         try {
-          const revRes = await fetch(`${cleanBaseUrl()}/bank/tg_links_by_pid/${encodeURIComponent(playerId)}.json`, { cache: 'no-store' });
+          const revRes = await fetch(`${cleanBaseUrl()}/tg_links_by_pid/${encodeURIComponent(playerId)}.json`, { cache: 'no-store' });
           const rev = revRes.ok ? await revRes.json().catch(() => null) : null;
           if (rev && rev.tgId && String(rev.tgId) !== tgId) ownedByOtherTg = true;
         } catch (_) {}
@@ -1085,8 +1095,9 @@
       renderLeaderboardRows(cachedPlayers, lbPage);
       renderArcadeTop3(cachedPlayers);
       updateTransferRecipientPreview();
-    } catch (_) {
-      lbListEl.innerHTML = '<div class="activity-empty">Ошибка загрузки рейтинга.</div>';
+    } catch (err) {
+      const msg = (err && err.message) ? String(err.message).slice(0, 90) : 'нет связи с сервером';
+      lbListEl.innerHTML = `<div class="activity-empty">Ошибка загрузки рейтинга (${escapeHtml(msg)}). <button type="button" class="btn-secondary btn-sm" style="margin-left:8px" onclick="window.CasinoCloud?.openLeaderboard?.()">↻ Повторить</button></div>`;
     }
   }
 
@@ -1714,7 +1725,7 @@
         localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(bankState));
         renderBankUI();
         await fetch(`${cleanBaseUrl()}/bank.json`, {
-          method: 'PUT',
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ balance: 67000, codeHash: bankState.codeHash, seeded67k: true })
         }).catch(() => {});
@@ -1827,7 +1838,7 @@
           const crackTime = Date.now();
           if (isCloudConfigured()) {
             const putRes = await fetch(`${cleanBaseUrl()}/bank.json`, {
-              method: 'PUT',
+              method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 balance: 0,
@@ -2532,8 +2543,11 @@
         } else {
           const wasAtBottom = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight < 60;
           const canModerate = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
+          const myOwnerHash = computeOwnerHash(playerId);
           chatMessagesEl.innerHTML = recent.map(m => {
-            const isMine = m.senderId === playerId;
+            const isMine = (m.senderHash && m.senderHash === myOwnerHash)
+              || (m.senderId && m.senderId === playerId)
+              || (Number(m.shortId) > 0 && Number(m.shortId) === Number(shortId));
             const dt = new Date(m.t || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
             const chatOwner = cachedPlayers.find(x => Number(x.shortId) === Number(m.shortId));
             const chatAvId = chatOwner ? resolveValidAvatarId(m.avatarId || 'count', chatOwner.ownedNfts) : (m.avatarId || 'count');
@@ -2545,7 +2559,8 @@
               const nftDef = window.CasinoNFTs?.getNftDef(nid);
               return nftDef ? `<span class="pinned-nft-mini" title="${nftDef.name}">${window.CasinoNFTs.renderNftSVG(nftDef, 16)}</span>` : '';
             }).join('');
-            const delBtnHtml = canModerate ? `<button type="button" class="chat-del-btn" data-chat-key="${escapeHtml(m._key || m.id || '')}" title="Удалить сообщение">✕</button>` : '';
+            const canDeleteThis = canModerate || isMine;
+            const delBtnHtml = canDeleteThis ? `<button type="button" class="chat-del-btn" data-chat-key="${escapeHtml(m._key || m.id || '')}" title="Удалить сообщение для всех">✕</button>` : '';
             return `
               <div class="chat-msg ${isMine ? 'mine' : ''}">
                 <div class="chat-msg-av clickable-player-avatar" data-profile-sid="${m.shortId || 0}" title="Открыть профиль игрока">${avHtml}</div>
@@ -2562,26 +2577,24 @@
               </div>
             `;
           }).join('');
-          if (canModerate) {
-            chatMessagesEl.querySelectorAll('.chat-del-btn').forEach(btn => {
-              btn.addEventListener('click', async () => {
-                const key = btn.dataset.chatKey;
-                if (!key) return;
-                btn.disabled = true;
-                try {
-                  await fetch(`${cleanBaseUrl()}/chat/${encodeURIComponent(key)}.json`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ deleted: true, text: '—' })
-                  });
-                  CasinoAudio.chip();
-                  fetchChat(true);
-                } catch (_) {
-                  btn.disabled = false;
-                }
-              });
+          chatMessagesEl.querySelectorAll('.chat-del-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const key = btn.dataset.chatKey;
+              if (!key) return;
+              btn.disabled = true;
+              try {
+                await fetch(`${cleanBaseUrl()}/chat/${encodeURIComponent(key)}.json`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ deleted: true, text: '—' })
+                });
+                CasinoAudio.chip();
+                fetchChat(true);
+              } catch (_) {
+                btn.disabled = false;
+              }
             });
-          }
+          });
           if (wasAtBottom || markRead) {
             chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
           }
@@ -2617,7 +2630,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: msgId,
-          senderId: playerId,
+          senderHash: computeOwnerHash(playerId),
           shortId,
           nick: myNick,
           nickColor: st.profile.nickColor || '',
