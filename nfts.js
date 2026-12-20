@@ -4235,24 +4235,36 @@
         <div class="case-art">${renderCaseSVG(c.id, 118)}</div>
         <div class="case-title">${c.name}</div>
         <div class="case-odds">${c.oddsText}</div>
-        <div class="case-drops-preview"></div>
+        <button type="button" class="btn-secondary btn-sm case-drops-toggle" style="margin:6px 0 8px">🎁 Что внутри (${possibleDrops.length}) ▾</button>
+        <div class="case-drops-preview hidden"></div>
         <div class="nft-price">${CasinoApp.formatNum(c.price)} золотых яиц</div>
         <button type="button" class="btn-primary btn-large open-case-btn">ОТКРЫТЬ КЕЙС</button>
       `;
 
       const dropsWrap = card.querySelector('.case-drops-preview');
-      possibleDrops.forEach(drop => {
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = `case-drop-pill rarity-${drop.rarity}`;
-        pill.title = `${drop.name} • ${CasinoApp.formatNum(drop.price)} 🥚 (${RARITY_LABELS[drop.rarity]})`;
-        pill.innerHTML = renderNftSVG(drop, 26);
-        pill.addEventListener('click', e => {
-          e.stopPropagation();
-          CasinoAudio.chip();
-          openHoloInspector(drop);
-        });
-        dropsWrap.appendChild(pill);
+      const dropsToggleBtn = card.querySelector('.case-drops-toggle');
+      let dropsPopulated = false;
+      dropsToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        CasinoAudio.chip();
+        if (!dropsPopulated) {
+          dropsPopulated = true;
+          possibleDrops.forEach(drop => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `case-drop-pill rarity-${drop.rarity}`;
+            pill.title = `${drop.name} • ${CasinoApp.formatNum(drop.price)} 🥚 (${RARITY_LABELS[drop.rarity]})`;
+            pill.innerHTML = renderNftSVG(drop, 26);
+            pill.addEventListener('click', ev => {
+              ev.stopPropagation();
+              CasinoAudio.chip();
+              openHoloInspector(drop);
+            });
+            dropsWrap.appendChild(pill);
+          });
+        }
+        const isNowHidden = dropsWrap.classList.toggle('hidden');
+        dropsToggleBtn.textContent = `🎁 Что внутри (${possibleDrops.length}) ${isNowHidden ? '▾' : '▴'}`;
       });
 
       card.querySelector('.open-case-btn').addEventListener('click', () => openCase(c, card));

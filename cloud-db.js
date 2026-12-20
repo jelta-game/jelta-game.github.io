@@ -513,9 +513,21 @@
     };
   }
 
+  function getNftEffectivePrice(item) {
+    if (!item || !item.id || !window.CasinoNFTs || !window.CasinoNFTs.getNftDef) return 0;
+    const def = window.CasinoNFTs.getNftDef(item.id);
+    if (!def) return 0;
+    const base = Number(def.price) || 0;
+    if (item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdropSellBonus) {
+      const bonus = window.CasinoNftBackdrops.getBackdropSellBonus(item.backdropId, def);
+      if (bonus && bonus.mult > 1) return Math.round(base * bonus.mult);
+    }
+    return base;
+  }
+
   function calcLocalNftWorth(st) {
     if (!window.CasinoNFTs || !window.CasinoNFTs.getNftDef) return 0;
-    return (st.nfts || []).reduce((sum, item) => sum + (window.CasinoNFTs.getNftDef(item.id)?.price || 0), 0);
+    return (st.nfts || []).reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
   }
 
   function buildLeaderboardPayload() {
@@ -833,10 +845,16 @@
 
   function calcPlayerNftWorth(p) {
     if (!p) return 0;
+    const list = Array.isArray(p.ownedNfts)
+      ? p.ownedNfts
+      : (p.ownedNfts && typeof p.ownedNfts === 'object'
+        ? Object.values(p.ownedNfts)
+        : (Array.isArray(p.fullSave?.nfts) ? p.fullSave.nfts : null));
+    if (list && list.length > 0 && window.CasinoNFTs && window.CasinoNFTs.getNftDef) {
+      return list.reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
+    }
     if (typeof p.nftWorth === 'number') return p.nftWorth;
-    const nfts = Array.isArray(p.fullSave?.nfts) ? p.fullSave.nfts : [];
-    if (!window.CasinoNFTs || !window.CasinoNFTs.getNftDef) return 0;
-    return nfts.reduce((sum, item) => sum + (window.CasinoNFTs.getNftDef(item.id)?.price || 0), 0);
+    return 0;
   }
 
   function calcLocalPromoWorth() {
@@ -2791,9 +2809,9 @@
       const avHtml = window.CasinoNFTs?.renderAvatarSVG
         ? window.CasinoNFTs.renderAvatarSVG(validAvId, 60)
         : '🥚';
-      const nftWorth = Number(prof.nftWorth) || owned.reduce((s, it) => s + (window.CasinoNFTs?.getNftDef?.(it.id)?.price || 0), 0);
+      const nftWorth = calcPlayerNftWorth(prof);
       const bal = Math.max(0, Math.round(Number(prof.balance) || 0));
-      const netWorth = bal + nftWorth + (Number(prof.depositedWorth) || 0);
+      const netWorth = bal + nftWorth + calcPlayerDepositWorth(prof) + calcPlayerPromoWorth(prof);
       const dispNick = resolveDisplayNick(prof.nick, sid);
 
       const bioText = String(prof.bio || '').trim().slice(0, 120);
