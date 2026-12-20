@@ -1551,6 +1551,7 @@
   const avatarGrid = document.getElementById('avatarPickerGrid');
   const nickColorGrid = document.getElementById('nickColorGrid');
 
+  const headerCache = {};
   function renderProfileHeader() {
     const st = CasinoApp.getState();
     // Auto-reset NFT avatar if the player no longer owns that NFT
@@ -1564,26 +1565,45 @@
         CasinoApp.saveState();
       }
     }
-    headerAvatarEl.innerHTML = renderAvatarSVG(st.profile.avatarId, 32);
-    headerNickEl.style.color = '';
-    const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder()) || getMyShortId() === FOUNDER_SID;
-    headerNickEl.innerHTML = renderColoredNickHTML(st.profile.nick || 'Игрок', st.profile.nickColor || '', isFounder);
-    nickInput.value = st.profile.nick || 'Игрок';
-    if (bioInput) bioInput.value = st.profile.bio || '';
+    const avatar = st.profile.avatarId;
+    const avatarDef = typeof avatar === 'string' && avatar.startsWith('nft:')
+      ? getNftDef(avatar.split(':')[1]) : null;
+    if (headerCache.avatar !== avatar || headerCache.def !== avatarDef ||
+        headerCache.backgrounds !== window.CasinoNftBackdrops || !headerAvatarEl.firstChild) {
+      headerAvatarEl.innerHTML = renderAvatarSVG(avatar, 32);
+      headerCache.avatar = avatar;
+      headerCache.def = avatarDef;
+      headerCache.backgrounds = window.CasinoNftBackdrops;
+    }
 
-    // Render up to 3 pinned NFT eggs next to avatar
-    headerPinnedEl.innerHTML = '';
-    (st.profile.pinnedNfts || []).slice(0, 3).forEach(uid => {
-      const owned = st.nfts.find(x => x.uid === uid);
-      if (!owned) return;
-      const def = getNftDef(owned.id);
-      if (!def) return;
+    const nick = st.profile.nick || 'Игрок';
+    const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder()) || getMyShortId() === FOUNDER_SID;
+    const nickHtml = renderColoredNickHTML(nick, st.profile.nickColor || '', isFounder);
+    // Cloud sync can replace the nickname with a plain text node.
+    if (headerCache.nickHtml !== nickHtml || headerCache.nickNode !== headerNickEl.firstChild) {
+      headerNickEl.style.color = '';
+      headerNickEl.innerHTML = nickHtml;
+      headerCache.nickHtml = nickHtml;
+      headerCache.nickNode = headerNickEl.firstChild;
+    }
+    if (document.activeElement !== nickInput && nickInput.value !== nick) nickInput.value = nick;
+    const bio = st.profile.bio || '';
+    if (bioInput && document.activeElement !== bioInput && bioInput.value !== bio) bioInput.value = bio;
+
+    const pins = (st.profile.pinnedNfts || []).slice(0, 3).map(uid => {
+      const owned = (st.nfts || []).find(x => x && x.uid === uid);
+      return owned && getNftDef(owned.id);
+    }).filter(Boolean);
+    if (pins.length === headerCache.pins?.length && pins.every((def, i) => def === headerCache.pins[i])) return;
+    const badges = pins.map(def => {
       const badge = document.createElement('span');
       badge.className = 'pinned-nft-mini';
       badge.title = def.name;
       badge.innerHTML = renderNftSVG(def, 18);
-      headerPinnedEl.appendChild(badge);
+      return badge;
     });
+    headerPinnedEl.replaceChildren(...badges);
+    headerCache.pins = pins;
   }
 
   function renderNickColorPicker() {

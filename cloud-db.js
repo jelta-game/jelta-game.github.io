@@ -513,19 +513,6 @@
     };
   }
 
-  // Firebase RTDB strictly rejects any JSON object key containing . $ # [ ] / (HTTP 400).
-  // Sanitize recursively right before PUT so dirty keys like "$GRAM" can NEVER freeze cloud saving!
-  function sanitizeFirebaseKeys(val) {
-    if (val === null || val === undefined || typeof val !== 'object') return val;
-    if (Array.isArray(val)) return val.map(sanitizeFirebaseKeys);
-    const out = {};
-    for (const [k, v] of Object.entries(val)) {
-      const safeKey = String(k).replace(/[.$#[\]/]/g, '').trim() || '_';
-      out[safeKey] = sanitizeFirebaseKeys(v);
-    }
-    return out;
-  }
-
   function getNftEffectivePrice(item) {
     if (!item || !item.id || !window.CasinoNFTs || !window.CasinoNFTs.getNftDef) return 0;
     const def = window.CasinoNFTs.getNftDef(item.id);
@@ -533,7 +520,7 @@
     const base = Number(def.price) || 0;
     if (item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdropSellBonus) {
       const bonus = window.CasinoNftBackdrops.getBackdropSellBonus(item.backdropId, def);
-      if (bonus && Number(bonus.pct) > 0) return Math.round(base * (1 + Number(bonus.pct) / 100));
+      if (bonus && bonus.mult > 1) return Math.round(base * bonus.mult);
     }
     return base;
   }
@@ -612,13 +599,13 @@
     }
     isSyncingNow = true;
     const revAtStart = Number(CasinoApp.getState().saveRev) || 0;
+    const playerBody = JSON.stringify(buildPlayerPayload());
+    const lbBody = JSON.stringify(buildLeaderboardPayload());
+    // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
+    const useKeepalivePlayer = Boolean(opts.keepalive) && playerBody.length < 60000;
+    const useKeepaliveLb = Boolean(opts.keepalive) && lbBody.length < 60000;
     let ok = false;
     try {
-      const playerBody = JSON.stringify(sanitizeFirebaseKeys(buildPlayerPayload()));
-      const lbBody = JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()));
-      // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
-      const useKeepalivePlayer = Boolean(opts.keepalive) && playerBody.length < 60000;
-      const useKeepaliveLb = Boolean(opts.keepalive) && lbBody.length < 60000;
       const [pRes] = await Promise.all([
         fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json?print=silent`, {
           method: 'PUT',
@@ -782,7 +769,7 @@
           fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()))
+            body: JSON.stringify(buildLeaderboardPayload())
           }).catch(() => {});
         }
       } else {
@@ -794,7 +781,7 @@
           fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()))
+            body: JSON.stringify(buildLeaderboardPayload())
           }).catch(() => {});
         }
       }
@@ -864,24 +851,7 @@
         ? Object.values(p.ownedNfts)
         : (Array.isArray(p.fullSave?.nfts) ? p.fullSave.nfts : null));
     if (list && list.length > 0 && window.CasinoNFTs && window.CasinoNFTs.getNftDef) {
-      // Deduplicate ghost duplicate (id, serial) records, preferring the entry that retains backdropId
-      const seenBySerial = new Map();
-      const deduped = [];
-      for (const item of list) {
-        if (!item || !item.id) continue;
-        const ser = Number(item.serial) || 0;
-        if (ser > 0) {
-          const key = `${item.id}#${ser}`;
-          const prevIdx = seenBySerial.get(key);
-          if (prevIdx !== undefined) {
-            if (!deduped[prevIdx].backdropId && item.backdropId) deduped[prevIdx] = item;
-            continue;
-          }
-          seenBySerial.set(key, deduped.length);
-        }
-        deduped.push(item);
-      }
-      return deduped.reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
+      return list.reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
     }
     if (typeof p.nftWorth === 'number') return p.nftWorth;
     return 0;
@@ -1423,7 +1393,7 @@
             st.nfts.push(inst);
           });
           CasinoApp.saveState();
-          try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
+          window.CasinoNFTs?.refreshAll();
           recvParts.push(`NFT ${incomingNfts.map(n => `«${n.name || n.id}»`).join(', ')}`);
           autoCreditedAny = true;
         }
@@ -2576,8 +2546,8 @@
       const chatModal = document.getElementById('chatModal');
       const isOpen = chatModal && !chatModal.classList.contains('hidden');
       if (isOpen && chatLimit === 8) return fetchChat(true);
-      if (markRead || isOpen) {
-        const latestT = recent.length > 0 ? (recent[recent.length - 1].t || Date.now()) : Date.now();
+      if (isOpen) {
+        const latestT = recent.length > 0 ? (recent[recent.length - 1].t || lastSeenChatT) : lastSeenChatT;
         if (latestT > lastSeenChatT) {
           lastSeenChatT = latestT;
           localStorage.setItem(LAST_SEEN_CHAT_KEY, String(lastSeenChatT));
@@ -2599,7 +2569,14 @@
           chatRows.clear();
           chatMessagesEl.innerHTML = '<div class="activity-empty chat-empty">Чат пока пуст. Напишите первое сообщение!</div>';
         } else {
-          const wasAtBottom = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight < 60;
+          const pending = new Set(recent.map(m => Number(m.shortId)));
+          const authors = new Map();
+          for (const player of cachedPlayers) {
+            if (!player) continue;
+            const id = Number(player.shortId);
+            if (pending.delete(id)) authors.set(id, player);
+            if (!pending.size) break;
+          }
           const canModerate = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
           const myOwnerHash = computeOwnerHash(playerId);
           chatTimeFormat ??= new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -2608,10 +2585,12 @@
             const isMine = (m.senderHash && m.senderHash === myOwnerHash)
               || (m.senderId && m.senderId === playerId)
               || (Number(m.shortId) > 0 && Number(m.shortId) === Number(shortId));
-            const chatOwner = cachedPlayers.find(x => Number(x.shortId) === Number(m.shortId));
+            const chatOwner = authors.get(Number(m.shortId));
             const chatAvId = chatOwner ? resolveValidAvatarId(m.avatarId || 'count', chatOwner.ownedNfts) : (m.avatarId || 'count');
-            const color = Number(m.shortId) === Number(shortId) ? st.profile.nickColor : chatOwner?.nickColor;
-            const signature = JSON.stringify([m, chatAvId, color, !!isMine, canModerate]);
+            const color = (Number(m.shortId) === Number(shortId)
+              ? st.profile.nickColor || m.nickColor : m.nickColor || chatOwner?.nickColor) || '';
+            const founder = Number(m.shortId) === FOUNDER_SHORT_ID;
+            const signature = JSON.stringify([m, chatAvId, color, founder, !!isMine, canModerate]);
             const previous = chatRows.get(m._key);
             if (previous?.signature === signature && previous.renderer === window.CasinoNFTs) {
               nextRows.set(m._key, previous);
@@ -2634,7 +2613,7 @@
                 <div class="chat-msg-av clickable-player-avatar" data-profile-sid="${m.shortId || 0}" title="Открыть профиль игрока">${avHtml}</div>
                 <div class="chat-msg-body">
                   <div class="chat-msg-head">
-                    <strong>${formatColoredNick(m.nick || 'Игрок', m.shortId, m.nickColor)}</strong>
+                    <strong>${window.CasinoNFTs?.renderColoredNickHTML?.(m.nick || 'Игрок', color, founder) ?? escapeHtml(m.nick || 'Игрок')}</strong>
                     <span class="lb-sid">#${m.shortId || '000'}</span>
                     ${nftHtml}
                     <small>${dt}</small>
@@ -2661,12 +2640,18 @@
                 CasinoAudio.chip();
                 await fetchChat(true);
               } catch (_) {
-              // Allow retry after a failed request.
-            } finally {
+                // Allow retry after a failed request.
+              } finally {
                 btn.disabled = false;
               }
             });
           }
+          if (nextRows.size === chatRows.size &&
+              recent.every(m => nextRows.get(m._key) === chatRows.get(m._key))) {
+            if (markRead) chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+            return;
+          }
+          const wasAtBottom = markRead || chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight < 60;
           // Keep unchanged messages mounted so their avatars and controls survive polling.
           if (!chatRows.size) chatMessagesEl.replaceChildren();
           for (const [key, row] of chatRows) {
@@ -2678,7 +2663,7 @@
             else cursor = cursor.nextElementSibling;
           }
           chatRows = nextRows;
-          if (wasAtBottom || markRead) {
+          if (wasAtBottom) {
             chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
           }
         }
@@ -2754,21 +2739,13 @@
       else if (cur.ownedNfts && typeof cur.ownedNfts === 'object') {
         owned = cur.ownedNfts.id ? [cur.ownedNfts] : Object.values(cur.ownedNfts);
       }
+      let addedNftWorth = 0;
       (Array.isArray(addNfts) ? addNfts : []).forEach(n => {
         if (!n || !n.id) return;
-        const ser = Number(n.serial) || 0;
-        const existingIdx = ser > 0 ? owned.findIndex(x => x && x.id === n.id && Number(x.serial) === ser) : -1;
-        if (existingIdx >= 0) {
-          if (n.backdropId && !owned[existingIdx].backdropId) owned[existingIdx].backdropId = n.backdropId;
-        } else {
-          const rec = { id: n.id, serial: ser };
-          if (n.backdropId) rec.backdropId = n.backdropId;
-          owned.push(rec);
-        }
+        owned.push({ id: n.id, serial: Number(n.serial) || 0 });
+        if (window.CasinoNFTs?.getNftDef) addedNftWorth += (window.CasinoNFTs.getNftDef(n.id)?.price || 0);
       });
-      const nextNftWorth = window.CasinoNFTs?.getNftDef
-        ? calcPlayerNftWorth({ ownedNfts: owned })
-        : Math.max(0, Number(cur.nftWorth) || 0);
+      const nextNftWorth = Math.max(0, (Number(cur.nftWorth) || 0) + addedNftWorth);
       await fetch(url, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -3479,11 +3456,11 @@
       selectEl.innerHTML = '<option value="">— Выбрать из топа —</option>';
       [...cachedPlayers]
         .filter(p => Number(p.shortId) !== 716)
-        .sort((a, b) => calcPlayerNetWorth(b) - calcPlayerNetWorth(a))
+        .sort((a, b) => ((b.balance || 0) + (b.nftWorth || 0)) - ((a.balance || 0) + (a.nftWorth || 0)))
         .forEach(p => {
           const opt = document.createElement('option');
           opt.value = String(p.shortId);
-          opt.textContent = `#${p.shortId} ${p.nick || 'Игрок'} • ${CasinoApp.formatNum(calcPlayerNetWorth(p))} 🥚`;
+          opt.textContent = `#${p.shortId} ${p.nick || 'Игрок'} • ${CasinoApp.formatNum((p.balance || 0) + (p.nftWorth || 0))} 🥚`;
           selectEl.appendChild(opt);
         });
       if (cur) selectEl.value = cur;
@@ -3509,9 +3486,7 @@
         if (nameEl) nameEl.textContent = `${p.nick || ('Игрок ' + num)} (#${num})${p.hidden ? ' [СКРЫТ]' : ''}`;
         if (statsEl) {
           const woodBanTag = (Number(p.woodEggBanUntil) || 0) > serverNow() ? ' • 🚫 Бан яйца' : '';
-          const liveNftWorth = calcPlayerNftWorth(p);
-          const liveNetWorth = calcPlayerNetWorth(p);
-          statsEl.textContent = `Капитал: ${CasinoApp.formatNum(liveNetWorth)} 🥚 (Баланс: ${CasinoApp.formatNum(p.balance || 0)} • NFT: ${CasinoApp.formatNum(liveNftWorth)}) • Игр: ${p.gamesPlayed || 0} • 🪵 Кликов: ${CasinoApp.formatNum(p.woodEggClicksV2 || 0)}${woodBanTag}`;
+          statsEl.textContent = `Баланс: ${CasinoApp.formatNum(p.balance || 0)} 🥚 • NFT: ${CasinoApp.formatNum(p.nftWorth || 0)} 🥚 • Игр: ${p.gamesPlayed || 0} • 🪵 Кликов: ${CasinoApp.formatNum(p.woodEggClicksV2 || 0)}${woodBanTag}`;
         }
         if (targetOpsListEl) {
           const ops = Array.isArray(p.recentOps) ? p.recentOps : (p.recentOps && typeof p.recentOps === 'object' ? Object.values(p.recentOps) : []);
@@ -3555,7 +3530,8 @@
                   const firstIdx = arr.findIndex(y => y.id === n.id && Number(y.serial) === Number(n.serial));
                   return idx !== firstIdx;
                 });
-                const nextWorth = calcPlayerNftWorth({ ownedNfts: remNfts });
+                const price = def ? (Number(def.price) || 0) : 0;
+                const nextWorth = Math.max(0, (Number(currentTarget.nftWorth) || 0) - price);
                 await fetch(`${cleanBaseUrl()}/leaderboard/${num}.json`, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
