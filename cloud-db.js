@@ -520,14 +520,21 @@
     const base = Number(def.price) || 0;
     if (item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdropSellBonus) {
       const bonus = window.CasinoNftBackdrops.getBackdropSellBonus(item.backdropId, def);
-      if (bonus && bonus.mult > 1) return Math.round(base * bonus.mult);
+      if (bonus && Number(bonus.pct) > 0) return base + Math.round(base * (Number(bonus.pct) / 100));
     }
     return base;
   }
 
-  function calcLocalNftWorth(st) {
-    if (!window.CasinoNFTs || !window.CasinoNFTs.getNftDef) return 0;
-    return (st.nfts || []).reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
+  function localAssets(st) {
+    const ownedNfts = (st.nfts || []).filter(x => x && x.id).map(x => ({
+      id: x.id, serial: Number(x.serial) || 0, ...(x.backdropId ? { backdropId: x.backdropId } : {})
+    }));
+    return {
+      balance: st.balance, ownedNfts, nftsCount: ownedNfts.length,
+      nftWorth: calcPlayerNftWorth({ ownedNfts }),
+      depositedWorth: calcPlayerDepositWorth({ fullSave: st }),
+      promoWorth: calcLocalPromoWorth()
+    };
   }
 
   function buildLeaderboardPayload() {
@@ -539,17 +546,7 @@
       .map(uid => st.nfts.find(x => x.uid === uid)?.id)
       .filter(Boolean)
       .slice(0, 3);
-    const ownedNfts = Array.isArray(st.nfts)
-      ? st.nfts.filter(x => x && x.id).map(x => {
-        const o = { id: x.id, serial: Number(x.serial) || 0 };
-        if (x.backdropId) o.backdropId = x.backdropId;
-        return o;
-      })
-      : [];
-    const depositedWorth = Array.isArray(st.deposits)
-      ? st.deposits.reduce((sum, d) => sum + (Number(d && d.principal) || 0), 0)
-      : 0;
-    const promoWorth = calcLocalPromoWorth();
+    const assets = localAssets(st);
     const ts = Number(st.updatedAt) || Date.now();
     const resolvedNick = resolveDisplayNick(st.profile.nick, shortId);
     return {
@@ -560,15 +557,10 @@
       bio: String(st.profile.bio || '').trim().slice(0, 120),
       avatarId: st.profile.avatarId || 'count',
       pinnedIds,
-      ownedNfts,
-      depositedWorth,
-      promoWorth,
-      balance: st.balance,
+      ...assets,
       peakBalance: st.peakBalance || st.balance,
-      nftWorth: calcLocalNftWorth(st),
       gamesPlayed: st.gamesPlayed || 0,
       clicks: st.clicks || 0,
-      nftsCount: ownedNfts.length,
       flappyBest: Math.max(0, Math.round(Number(st.flappyBest) || 0)),
       towerBest: Math.max(0, Math.round(Number(st.towerBest) || 0)),
       panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
@@ -851,19 +843,53 @@
         ? Object.values(p.ownedNfts)
         : (Array.isArray(p.fullSave?.nfts) ? p.fullSave.nfts : null));
     if (list && list.length > 0 && window.CasinoNFTs && window.CasinoNFTs.getNftDef) {
-      return list.reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
+      // Deduplicate ghost duplicate (id, serial) records, preferring the entry that retains backdropId
+      const seenBySerial = new Map();
+      const deduped = [];
+      for (const item of list) {
+        if (!item || !item.id) continue;
+        const ser = Number(item.serial) || 0;
+        if (ser > 0) {
+          const key = `${item.id}#${ser}`;
+          const prevIdx = seenBySerial.get(key);
+          if (prevIdx !== undefined) {
+            if (!deduped[prevIdx].backdropId && item.backdropId) deduped[prevIdx] = item;
+            continue;
+          }
+          seenBySerial.set(key, deduped.length);
+        }
+        deduped.push(item);
+      }
+      return deduped.reduce((sum, item) => sum + getNftEffectivePrice(item), 0);
     }
+    if (list && !list.length) return 0;
     if (typeof p.nftWorth === 'number') return p.nftWorth;
     return 0;
   }
 
+  function promoReserve(m) {
+    const limit = Math.max(0, Number(m.maxUses ?? 1) || 0);
+    const used = Math.max(Number(m.usedCount) || 0, Object.keys(m.redeemedMap || {}).length, m.redeemedBy ? 1 : 0);
+    const remaining = Math.max(0, limit - used);
+    if (!remaining) return 0;
+    return remaining * Math.max(0, Number(m.eggs) || 0)
+      + getNftEffectivePrice({ id: m.nftId, backdropId: m.nftBackdropId });
+  }
+
+  function promoTotals() {
+    const totals = new Map();
+    for (const m of Object.values(livePromosByCode)) {
+      const sid = Number(m?.creatorShortId);
+      if (sid > 0) totals.set(sid, (totals.get(sid) || 0) + promoReserve(m));
+    }
+    return totals;
+  }
+
   function calcLocalPromoWorth() {
-    if (!Array.isArray(cachedOutbox)) return 0;
+    if (promoSnapshotReady) return promoTotals().get(Number(shortId)) || 0;
     return cachedOutbox.reduce((sum, m) => {
-      if (!m || m.type !== 'promo' || m.redeemedBy) return sum;
-      const eggs = Math.max(0, Number(m.eggs) || 0);
-      const nftP = (m.nftId && window.CasinoNFTs?.getNftDef) ? (window.CasinoNFTs.getNftDef(m.nftId)?.price || 0) : 0;
-      return sum + eggs + nftP;
+      if (!m || (m.kind || m.type) !== 'promo') return sum;
+      return sum + promoReserve(m);
     }, 0);
   }
 
@@ -879,8 +905,16 @@
     return Math.max(0, Number(p.promoWorth) || 0);
   }
 
+  function playerCapital(p) {
+    const bal = Math.max(0, Math.round(Number(p?.balance) || 0));
+    const nftWorth = calcPlayerNftWorth(p);
+    const depWorth = calcPlayerDepositWorth(p);
+    const promoWorth = calcPlayerPromoWorth(p);
+    return { bal, nftWorth, depWorth, promoWorth, netWorth: bal + nftWorth + depWorth + promoWorth };
+  }
+
   function calcPlayerNetWorth(p) {
-    return (Number(p?.balance) || 0) + calcPlayerNftWorth(p) + calcPlayerDepositWorth(p) + calcPlayerPromoWorth(p);
+    return playerCapital(p).netWorth;
   }
 
   document.querySelectorAll('#lbSortTabs .subtab-btn').forEach(btn => {
@@ -913,12 +947,13 @@
     const founderBoxEl = document.getElementById('founderLeaderboardRow');
 
     const founderPlayer = players.find(p => Number(p.shortId) === FOUNDER_SHORT_ID) || null;
-    const regularPlayers = players.filter(p => Number(p.shortId) !== FOUNDER_SHORT_ID);
+    const regularPlayers = players.filter(p => Number(p.shortId) !== FOUNDER_SHORT_ID)
+      .map(p => Number(p.shortId) === Number(shortId) ? { ...p, ...localAssets(CasinoApp.getState()) } : p);
+    const scores = new Map(regularPlayers.map(p => [p, playerCapital(p)]));
 
     regularPlayers.sort((a, b) => {
-      const va = lbSortMode === 'networth' ? calcPlayerNetWorth(a) : (a.balance || 0);
-      const vb = lbSortMode === 'networth' ? calcPlayerNetWorth(b) : (b.balance || 0);
-      return vb - va;
+      const key = lbSortMode === 'networth' ? 'netWorth' : 'bal';
+      return scores.get(b)[key] - scores.get(a)[key];
     });
 
     if (myRankEl) {
@@ -953,14 +988,11 @@
           const def = window.CasinoNFTs?.getNftDef(nid);
           return def ? `<span class="pinned-nft-mini" title="${def.name}">${window.CasinoNFTs.renderNftSVG(def, 18)}</span>` : '';
         }).join('');
-        const nftWorth = calcPlayerNftWorth(p);
-        const depWorth = calcPlayerDepositWorth(p);
-        const promoWorth = calcPlayerPromoWorth(p);
-        const netWorth = (p.balance || 0) + nftWorth + depWorth + promoWorth;
-        const mainVal = netWorth;
+        const { bal, nftWorth, depWorth, promoWorth, netWorth } = scores.get(p);
+        const mainVal = lbSortMode === 'networth' ? netWorth : bal;
         let subParts = [];
         if (nftWorth > 0 || depWorth > 0 || promoWorth > 0) {
-          subParts.push(`Яйца: ${CasinoApp.formatNum(p.balance || 0)}`);
+          subParts.push(`Яйца: ${CasinoApp.formatNum(bal)}`);
           if (nftWorth > 0) subParts.push(`NFT: ${CasinoApp.formatNum(nftWorth)}`);
           if (depWorth > 0) subParts.push(`Вклады: ${CasinoApp.formatNum(depWorth)}`);
           if (promoWorth > 0) subParts.push(`Промо: ${CasinoApp.formatNum(promoWorth)}`);
@@ -1062,9 +1094,13 @@
     lbListEl.innerHTML = '<div class="activity-empty">Загрузка рейтинга…</div>';
 
     try {
+      const modal = document.getElementById('leaderboardModal');
       const [res, banRes] = await Promise.all([
         fetch(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' }),
-        fetch(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null)
+        fetch(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null),
+        modal && !modal.classList.contains('hidden')
+          ? fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).then(updatePromoSnapshot).catch(() => null)
+          : null
       ]);
       const data = await res.json();
       if (banRes && banRes.ok) {
@@ -1078,6 +1114,7 @@
         return;
       }
       const rawList = data ? Object.values(data).filter(p => p && typeof p === 'object' && typeof p.balance === 'number') : [];
+      const reserves = promoSnapshotReady ? promoTotals() : null;
       const activeList = [];
       const serialList = [];
       for (const p of rawList) {
@@ -1091,6 +1128,7 @@
         // Always include non-banned players (even hidden:true like #716!) in serial reservation pool
         serialList.push(p);
         if (p.hidden) continue;
+        if (reserves) p.promoWorth = reserves.get(sidNum) || 0;
         const validAvId = resolveValidAvatarId(p.avatarId || 'count', p.ownedNfts);
         p.avatarHtml = window.CasinoNFTs?.renderAvatarSVG
           ? window.CasinoNFTs.renderAvatarSVG(validAvId, 34)
@@ -1316,6 +1354,18 @@
   let isFetchingMail = false;
   let lastMailCreditAt = 0;
   let livePromosByCode = {};
+  let promoSnapshotReady = false;
+
+  async function updatePromoSnapshot(response) {
+    if (!response?.ok) return;
+    try {
+      const data = await response.json();
+      if (data === null || (typeof data === 'object' && !data.error)) {
+        livePromosByCode = data || {};
+        promoSnapshotReady = true;
+      }
+    } catch (_) { /* Keep the last complete snapshot. */ }
+  }
   async function fetchMail(markSeen = false, opts = {}) {
     if (!isCloudConfigured() || isFetchingMail || !initialPullDone) return;
     isFetchingMail = true;
@@ -1335,10 +1385,7 @@
       const inData = await inRes.json();
       if (fetchFull) {
         const outData = outRes ? await outRes.json() : null;
-        const prData = (prRes && prRes.ok) ? await prRes.json().catch(() => null) : null;
-        if (prData && typeof prData === 'object' && !prData.error) {
-          livePromosByCode = prData;
-        }
+        await updatePromoSnapshot(prRes);
         cachedOutbox = outData ? Object.values(outData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
       }
       cachedInbox = inData ? Object.values(inData).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
@@ -2287,6 +2334,8 @@
           })
         ]);
 
+        livePromosByCode[code] = promoObj;
+        cachedOutbox.unshift({ ...outboxPromo, ...promoObj });
         await syncNow();
         navigator.clipboard?.writeText(code).catch(() => {});
         CasinoAudio.winTier(35);
@@ -2740,13 +2789,21 @@
       else if (cur.ownedNfts && typeof cur.ownedNfts === 'object') {
         owned = cur.ownedNfts.id ? [cur.ownedNfts] : Object.values(cur.ownedNfts);
       }
-      let addedNftWorth = 0;
       (Array.isArray(addNfts) ? addNfts : []).forEach(n => {
         if (!n || !n.id) return;
-        owned.push({ id: n.id, serial: Number(n.serial) || 0 });
-        if (window.CasinoNFTs?.getNftDef) addedNftWorth += (window.CasinoNFTs.getNftDef(n.id)?.price || 0);
+        const ser = Number(n.serial) || 0;
+        const existingIdx = ser > 0 ? owned.findIndex(x => x && x.id === n.id && Number(x.serial) === ser) : -1;
+        if (existingIdx >= 0) {
+          if (n.backdropId && !owned[existingIdx].backdropId) owned[existingIdx].backdropId = n.backdropId;
+        } else {
+          const rec = { id: n.id, serial: ser };
+          if (n.backdropId) rec.backdropId = n.backdropId;
+          owned.push(rec);
+        }
       });
-      const nextNftWorth = Math.max(0, (Number(cur.nftWorth) || 0) + addedNftWorth);
+      const nextNftWorth = window.CasinoNFTs?.getNftDef
+        ? calcPlayerNftWorth({ ownedNfts: owned })
+        : Math.max(0, Number(cur.nftWorth) || 0);
       await fetch(url, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -2837,14 +2894,13 @@
         nickColor: st.profile.nickColor || '',
         bio: String(st.profile.bio || '').trim().slice(0, 120),
         avatarId: st.profile.avatarId || 'count',
-        balance: st.balance,
-        nftWorth: calcLocalNftWorth(st),
+        ...localAssets(st),
         gamesPlayed: st.gamesPlayed || 0,
         clicks: st.clicks || 0,
         flappyBest: Math.max(0, Math.round(Number(st.flappyBest) || 0)),
         towerBest: Math.max(0, Math.round(Number(st.towerBest) || 0)),
         panflipBest: Math.max(0, Math.round(Number(st.panflipBest) || 0)),
-        ownedNfts: (st.nfts || []).map(x => ({ id: x.id, serial: Number(x.serial) || 0, backdropId: x.backdropId || null }))
+
       };
     }
 
@@ -2860,9 +2916,7 @@
       const avHtml = window.CasinoNFTs?.renderAvatarSVG
         ? window.CasinoNFTs.renderAvatarSVG(validAvId, 60)
         : '🥚';
-      const nftWorth = calcPlayerNftWorth(prof);
-      const bal = Math.max(0, Math.round(Number(prof.balance) || 0));
-      const netWorth = bal + nftWorth + calcPlayerDepositWorth(prof) + calcPlayerPromoWorth(prof);
+      const { bal, nftWorth, netWorth } = playerCapital(prof);
       const dispNick = resolveDisplayNick(prof.nick, sid);
 
       const bioText = String(prof.bio || '').trim().slice(0, 120);
@@ -3531,8 +3585,7 @@
                   const firstIdx = arr.findIndex(y => y.id === n.id && Number(y.serial) === Number(n.serial));
                   return idx !== firstIdx;
                 });
-                const price = def ? (Number(def.price) || 0) : 0;
-                const nextWorth = Math.max(0, (Number(currentTarget.nftWorth) || 0) - price);
+                const nextWorth = calcPlayerNftWorth({ ownedNfts: remNfts });
                 await fetch(`${cleanBaseUrl()}/leaderboard/${num}.json`, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
