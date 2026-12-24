@@ -22,7 +22,7 @@
       NFT_IDS = FALLBACK_NFT_IDS.slice();
       return;
     }
-    const isBronze = n => Boolean(n.upgradedBronze || n.id === 'bronze_stripe' || n.upgradedAmethyst || n.id === 'amethyst_glass');
+    const isBronze = n => Boolean(n.upgradeBase || ['bronze_stripe','amethyst_glass','obsidian_gold'].includes(n.id));
     const nonBronze = cat.filter(n => !isBronze(n));
     const bronzePool = cat.filter(isBronze);
     const pool = nonBronze.slice();

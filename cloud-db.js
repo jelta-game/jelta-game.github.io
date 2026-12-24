@@ -1549,7 +1549,7 @@
       const nftList = nftItems
         .map(item => {
           const d = window.CasinoNFTs?.getNftDef(item.id);
-          return d ? { id: d.id, name: d.name, serial: Number(item.serial) || 0, soulbound: Boolean(d.custom) } : null;
+          return d ? { id: d.id, name: d.name, serial: Number(item.serial) || 0, backdropId: item.backdropId || null, soulbound: Boolean(d.custom) } : null;
         })
         .filter(Boolean);
 
@@ -2251,6 +2251,7 @@
           eggs: eggsVal,
           nftId: nftDef ? nftDef.id : null,
           nftName: nftDef ? nftDef.name : null,
+          nftBackdropId: nftItem?.backdropId || null,
           nftSerial: nftItem ? (Number(nftItem.serial) || null) : null,
           maxUses,
           usedCount: 0,
@@ -2419,14 +2420,14 @@
         if (promo.nftId) {
           const st = CasinoApp.getState();
           const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-            ? window.CasinoNFTs.createNftInstance(promo.nftId, promo.nftSerial || null)
-            : { uid: `${promo.nftId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id: promo.nftId, serial: Number(promo.nftSerial) || (1 + Math.floor(Math.random() * 10000)) };
+            ? window.CasinoNFTs.createNftInstance(promo.nftId, promo.nftSerial || null, promo.nftBackdropId || null)
+            : { uid: `${promo.nftId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id: promo.nftId, backdropId: promo.nftBackdropId || null, serial: Number(promo.nftSerial) || (1 + Math.floor(Math.random() * 10000)) };
           st.nfts.push(inst);
           CasinoApp.saveState();
           window.CasinoNFTs?.refreshAll();
           parts.push(`NFT «${promo.nftName || promo.nftId}»`);
           const def = window.CasinoNFTs?.getNftDef(promo.nftId);
-          if (def) setTimeout(() => window.CasinoNFTs.openHoloInspector(def), 350);
+          if (def) setTimeout(() => window.CasinoNFTs.openHoloInspector(def, inst.serial, inst.backdropId || null), 350);
         }
 
         markDeviceRedeemedPromo(code);

@@ -878,7 +878,7 @@
     if (!backdropId) return { pct: 0, label: '', tag: '', isBlack: false, isMonochrome: false };
     const isBlack = BLACK_BACKDROP_IDS.has(backdropId);
     const palKey = nftDef && (nftDef.amethystPalette || nftDef.bronzePalette);
-    const matches = palKey ? PALETTE_MONOCHROME_MAP[palKey] : null;
+    const matches = nftDef?.monoIds || (palKey ? PALETTE_MONOCHROME_MAP[palKey] : null);
     const isDarkMat = Boolean(nftDef && (nftDef.amethystMat === 'plasma' || nftDef.amethystMat === 'cosmic' || nftDef.amethystMat === 'geode' || nftDef.amethystMat === 'kintsugi'));
     const isMonochrome = Boolean(
       (matches && matches.includes(backdropId)) ||

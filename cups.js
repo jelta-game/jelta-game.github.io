@@ -191,7 +191,7 @@
           setStatus('❄️ НОВОГОДНИЕ ЛИМИТКИ НЕЛЬЗЯ СТАВИТЬ В НАПЁРСТКАХ!', 'lose');
           return;
         }
-        stakedNfts.push({ uid: item.uid, id: item.id, serial: Number(item.serial) || 0, name: def.name, price: def.price });
+        stakedNfts.push({ uid: item.uid, backdropId: item.backdropId || null, id: item.id, serial: Number(item.serial) || 0, name: def.name, price: def.price });
         totalVal += def.price;
       }
       if (stakedNfts.length === 0) return;
@@ -290,7 +290,7 @@
             ? window.CasinoNFTs.createNftInstance
             : (id, ser) => ({ uid: `${id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id, serial: ser || (1 + Math.floor(Math.random() * 10000)) });
           stakedNfts.forEach(item => {
-            st.nfts.push(createInst(item.id, item.serial));
+            st.nfts.push(createInst(item.id, item.serial, item.backdropId));
             st.nfts.push(createInst(item.id));
             st.nfts.push(createInst(item.id));
           });

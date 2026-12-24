@@ -567,14 +567,15 @@
       if (!n || !n.id) return;
       const upgBronze = isUpgradedBronzeId(n.id);
       const upgAmethyst = !upgBronze && isUpgradedAmethystId(n.id);
-      const key = upgBronze ? '__upg_bronze__' : (upgAmethyst ? '__upg_amethyst__' : n.id);
+      const obsidian = /^ob_\d+$/.test(n.id);
+      const key = obsidian ? '__upg_obsidian__' : upgBronze ? '__upg_bronze__' : (upgAmethyst ? '__upg_amethyst__' : n.id);
       if (!groups.has(key)) {
-        const displayId = upgBronze ? 'bronze_stripe' : (upgAmethyst ? 'amethyst_glass' : n.id);
+        const displayId = obsidian ? 'obsidian_gold' : upgBronze ? 'bronze_stripe' : (upgAmethyst ? 'amethyst_glass' : n.id);
         const def = window.CasinoNFTs?.getNftDef?.(displayId);
         groups.set(key, {
           key,
           def,
-          name: upgBronze ? 'Улучш. бронза' : (upgAmethyst ? 'Улучш. аметист' : (def?.name || n.name || n.id)),
+          name: obsidian ? 'Улучш. обсидиан' : upgBronze ? 'Улучш. бронза' : (upgAmethyst ? 'Улучш. аметист' : (def?.name || n.name || n.id)),
           count: 0
         });
       }
