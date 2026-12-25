@@ -162,7 +162,7 @@
             <span class="nft-exp-serial">#${item.serial || '—'}</span>
           </div>
           <div class="nft-exp-sub">
-            <span>Цена: ${CasinoApp.formatNum(def.price)} 🥚</span>
+            <span>Оценка · ${CasinoApp.formatNum(window.CasinoNFTs.getInstantSellQuote(item, def).grossPrice)} 🥚</span>
             <span>•</span>
             <span>+${CasinoApp.formatNum(dailyVal)} 🥚/день</span>
           </div>

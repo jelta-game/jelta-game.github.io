@@ -792,7 +792,8 @@
       amethystTier: tier,
       amethystMat: matType,
       amethystPaletteRaw: palKey,
-      amethystPalette: `am_${palKey}`,
+      // Use the same fallback as the SVG renderer for models without a dedicated palette.
+      amethystPalette: PALETTES[palKey] ? `am_${palKey}` : 'am_classic',
       amethystMotif: motif,
       gemColor,
       chancePct,

@@ -85,13 +85,15 @@
   const CATALOG_ENTRIES = seals.map(([name],i) => {
     const row = Math.floor(i/10), col = i%10;
     const [weight,mean] = tiers[row];
+    // Редкая ступень начинается минимум на 10 яиц выше предыдущей.
+    const floor = row ? Math.round(tiers[row-1][1]*1.18/10)*10 + 10 : 0;
     const [hi,mid,dark,mono] = palettes[col];
     return {
       id:'ob_'+String(i+1).padStart(3,'0'), name, serialCap:1200,
       upgradeBase:BASE_NFT_ID, upgradedObsidian:true, obsidianNum:i+1, obsidianTier:row+1,
       rarity:row>=8?'mythic':row>=5?'legendary':row>=2?'epic':'rare',
       chanceNum:weight/100, chancePct:weight/100+'%', weight,
-      price:Math.round(mean*(0.82+col*0.04)/10)*10,
+      price:Math.max(floor,Math.round(mean*(0.82+col*0.04)/10)*10),
       c1:hi, c2:dark, pat:'filigree', patCol:mid, borderColor:mid, cardBg:dark, cardBg2:'#0b0913',
       monoIds:[...mono,50].map(n=>'bg_'+String(n).padStart(2,'0'))
     };

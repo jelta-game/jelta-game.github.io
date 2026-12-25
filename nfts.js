@@ -2256,11 +2256,9 @@
     holoName.style.color = appliedBg
       ? (appliedBg.lightText ? '#ffffff' : '#1b1410')
       : (nft.custom ? (nft.nameColor || nft.textColor || '') : '');
-    holoPrice.textContent = nft.custom
-      ? 'Эксклюзив (коллекционное)'
-      : (nft.crafted
-        ? `Холд: +${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день (5%)`
-        : `${CasinoApp.formatNum(nft.price)} золотых яиц`);
+    const quote = getInstantSellQuote({ backdropId }, nft);
+    holoPrice.textContent = cardPriceText(nft, quote);
+    holoPrice.title = priceDetails(nft, quote);
     holoPrice.style.color = appliedBg
       ? (appliedBg.lightText ? '#fde68a' : '#4a2b0a')
       : (nft.custom ? (nft.subColor || nft.textColor || '') : '');
@@ -2268,7 +2266,7 @@
     if (appliedBg) {
       const bgTag = document.createElement('div');
       bgTag.className = 'holo-backdrop-tag';
-      bgTag.textContent = `🎨 Фон: ${appliedBg.name} (${appliedBg.chancePct})`;
+      bgTag.textContent = `🎨 ${appliedBg.name} (${appliedBg.chancePct})` + bonusCaption(nft, quote);
       holoPrice.insertAdjacentElement('afterend', bgTag);
     }
     holoCard.style.transform = 'perspective(700px) rotateX(0deg) rotateY(0deg)';
@@ -2827,6 +2825,21 @@
     return base ? base.name : key;
   }
 
+  function cardPriceText(nft, quote) {
+    return nft.custom ? 'Эксклюзив' : `${CasinoApp.formatNum(quote.grossPrice)} 🥚`;
+  }
+
+  function bonusCaption(nft, quote) {
+    const b = quote.bgBonus;
+    return !nft.custom && b.pct > 0 ? ` · ${b.label} ${b.tag}` : '';
+  }
+
+  function priceDetails(nft, quote) {
+    if (nft.custom) return 'Коллекционное яйцо';
+    const base = CasinoApp.formatNum(quote.basePrice);
+    return quote.bonusEggs ? `База ${base} + ${CasinoApp.formatNum(quote.bonusEggs)} за фон` : `База ${base}`;
+  }
+
   function getInstantSellQuote(item, nft) {
     const basePrice = Math.max(0, Number(nft && nft.price) || 0);
     const bgBonus = (item && item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdropSellBonus)
@@ -3047,7 +3060,6 @@
     const rarityCol = isCustom ? (nft.rarityColor || nft.textColor || '') : '';
     const nameCol = isCustom ? (nft.nameColor || nft.textColor || '') : '';
     const subCol = isCustom ? (nft.subColor || nft.textColor || '') : '';
-    const bgBonusTag = bgBonus.pct > 0 ? ` <span class="bg-bonus-tag">${bgBonus.tag}</span>` : '';
     card.innerHTML = `
       ${invSelectMode ? `<span class="inv-check-badge">${isSelected ? '✓' : ''}</span>` : ''}
       ${invReorderMode ? `<button type="button" class="inv-reorder-top-btn" title="Переместить в самое начало">⬆</button>` : ''}
@@ -3055,8 +3067,9 @@
       <span class="nft-serial-tag">#${item.serial}</span>
       ${renderNftSVG(nft, 72)}
       <div class="nft-name" ${nameCol ? `style="color:${nameCol}"` : ''}>${nft.name}</div>
-      ${itemBackdrop ? `<div class="nft-backdrop-pill">🎨 ${itemBackdrop.name}</div>` : ''}
-      <div class="nft-price" ${subCol ? `style="color:${subCol}"` : ''}>${isCustom ? 'Эксклюзив' : (nft.crafted ? `+${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день` : CasinoApp.formatNum(bgBonus.pct > 0 ? quote.grossPrice : nft.price))}</div>
+      ${itemBackdrop ? `<div class="nft-backdrop-pill">${!isCustom && bgBonus.pct > 0 ? bgBonus.tag + ' · ' : '🎨 '}${itemBackdrop.name}</div>` : ''}
+      <div class="nft-price" title="${priceDetails(nft, quote)}" ${subCol ? `style="color:${subCol}"` : ''}>${cardPriceText(nft, quote)}</div>
+      ${nft.crafted ? `<small>+${CasinoApp.formatNum(Math.round(nft.price * 0.05))} 🥚/день</small>` : ''}
       <div class="nft-card-actions">
         ${isCustom
           ? (isFounder ? `<button type="button" class="btn-secondary btn-sm delete-custom-btn" style="color:#fca5a5;border-color:rgba(248,113,113,0.45)">Удалить</button>` : '')
@@ -3460,7 +3473,7 @@
       return;
     }
     const firstDef = getNftDef(listable[0].id);
-    const defaultPrice = firstDef ? (firstDef.price || 1000) : 1000;
+    const defaultPrice = firstDef ? (getInstantSellQuote(listable[0], firstDef).grossPrice || 1000) : 1000;
     CasinoAudio.chip();
     const bodyHtml = `
       <div class="bulk-summary-box">
@@ -3978,7 +3991,7 @@
             const curM = mSeq[idx];
             if (rarityEl) rarityEl.textContent = curM.chancePct;
             if (nameEl) nameEl.textContent = curM.name;
-            if (priceEl) priceEl.textContent = CasinoApp.formatNum(curM.price);
+            if (priceEl) priceEl.textContent = cardPriceText(curM, getInstantSellQuote({ backdropId: winBgId }, curM));
             if (playTicks && idx < mCount - 1) CasinoAudio.tick();
           }
           if (p < 1) {
@@ -3986,7 +3999,7 @@
           } else {
             if (rarityEl) rarityEl.textContent = winner.chancePct;
             if (nameEl) nameEl.textContent = winner.name;
-            if (priceEl) priceEl.textContent = CasinoApp.formatNum(winner.price);
+            if (priceEl) priceEl.textContent = cardPriceText(winner, getInstantSellQuote({ backdropId: winBgId }, winner));
             cardEl.classList.add('bronze-lock-pop');
             setTimeout(() => {
               cardEl.classList.remove('bronze-lock-pop');
@@ -4046,8 +4059,9 @@
       const baseCost = base.price;
       const baseLabel = base.name;
       const gameLabel = upgradeTitle(base.id);
-      CasinoApp.recordGame(gameLabel, `${baseLabel} #${burnedBronze.serial} → ${winner.name} (${winner.chancePct})`, cost + baseCost, winner.price);
-      CasinoApp.toast(`⚒️ Улучшено! ${winner.name} #${burnedBronze.serial} (${winner.chancePct} • ${CasinoApp.formatNum(winner.price)} 🥚)`, 'win');
+      const quote = getInstantSellQuote(upgradedInst, winner);
+      CasinoApp.recordGame(gameLabel, `${baseLabel} #${burnedBronze.serial} → ${winner.name} (${winner.chancePct})`, cost + baseCost, quote.grossPrice);
+      CasinoApp.toast(`⚒️ Улучшено! ${winner.name} #${burnedBronze.serial} (${winner.chancePct} • ${cardPriceText(winner, quote)})`, 'win');
       openHoloInspector(winner, burnedBronze.serial, upgradedInst.backdropId || null);
       pendingBronzeUpgItem = null;
       bronzeUpgSpinning = false;
@@ -4472,6 +4486,7 @@
     }
     if (busyTxIds.has(item.uid)) return;
 
+    const estimate = getInstantSellQuote(item, nft).grossPrice;
     if (marketListConfirmBtn && marketListPriceInput) {
       pendingMarketList = { item, nft };
       if (marketListTargetPreview) {
@@ -4479,16 +4494,16 @@
           ${renderNftSVG(nft, 44)}
           <div>
             <strong>${nft.name} <span class="nft-exp-serial">#${item.serial}</span></strong>
-            <div class="subtle-hint" style="margin:2px 0 0">Цена в магазине: ${CasinoApp.formatNum(nft.price)} 🥚</div>
+            <div class="subtle-hint" style="margin:2px 0 0">Оценка · ${CasinoApp.formatNum(estimate)} 🥚</div>
           </div>
         `;
       }
-      marketListPriceInput.value = String(nft.price || 1000);
+      marketListPriceInput.value = String(estimate || 1000);
       CasinoApp.openModal('nftMarketListModal');
       return;
     }
 
-    const raw = prompt(`Выставить «${nft.name}» #${item.serial} на маркет.\nУкажите цену продажи в золотых яйцах:`, String(nft.price));
+    const raw = prompt(`Выставить «${nft.name}» #${item.serial} на маркет.\nУкажите цену продажи в золотых яйцах:`, String(estimate));
     if (raw === null) return;
     await confirmListNftOnMarket(item, nft, raw);
   }
@@ -5118,7 +5133,7 @@
         </div>
         <div class="nft-col-badges">
           ${upgCount > 0 ? `<span class="meta-chip" style="border-color:rgba(245,197,24,0.45);color:#fde047">✨ ${upgCount} улучш.</span>` : ''}
-          <span class="meta-chip">${items.length} шт. • ${CasinoApp.formatNum(def.price)} 🥚</span>
+          <span class="meta-chip">${items.length} шт. • база ${CasinoApp.formatNum(def.price)} 🥚</span>
         </div>
       `;
       groupEl.appendChild(summary);
@@ -5141,6 +5156,7 @@
             <div class="nft-exp-title">
               <strong>${r.def.name}</strong>
               <span class="nft-exp-serial">${r.serial > 0 ? `#${r.serial}` : '#—'}</span>
+              ${r.def.custom ? '' : `<span class="nft-exp-serial">${cardPriceText(r.def, getInstantSellQuote(r, r.def))}</span>`}
               ${bgDef ? `<span class="nft-exp-serial" style="${bgPillStyle}">🎨 ${bgDef.name}</span>` : ''}
             </div>
             <div class="nft-exp-sub">
@@ -6287,7 +6303,7 @@
         renderExplorer();
         await new Promise(r => setTimeout(r, 1100));
         craftAltarEgg.classList.remove('is-success');
-        if (resultDef) openHoloInspector(resultDef, inst.serial);
+        if (resultDef) openHoloInspector(resultDef, inst.serial, inst.backdropId || null);
       } else {
         if (craftCoreEgg) craftCoreEgg.innerHTML = '<span style="font-size:2.4rem">💥</span>';
         craftAltarEgg.classList.add('is-fail');
@@ -6311,6 +6327,7 @@
 
   window.CasinoNFTs = {
     catalog: NFT_CATALOG,
+    getInstantSellQuote,
     rarityLabels: RARITY_LABELS,
     getNftDef,
     getNickColorHex,
