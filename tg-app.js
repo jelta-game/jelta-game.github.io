@@ -1,4 +1,4 @@
-// JELTA — Telegram Mini App SDK Integration (@jelta_game_bot)
+// JELTA — Telegram Mini App SDK Integration (@jeltagame)
 // Automatically enhances the app inside Telegram (fullscreen expand, anti-swipe-close, theme colors, haptic feedback, Telegram ID helper).
 // Safe no-op when opened in a regular web browser.
 (() => {
@@ -183,7 +183,7 @@
         <button type="button" id="tgGateCopyBtn" style="margin-top:10px;width:100%;padding:11px 14px;border-radius:11px;border:1px solid rgba(245,197,24,0.45);background:rgba(245,197,24,0.16);color:#fde047;font-size:14px;font-weight:800;cursor:pointer">📋 Скопировать код переноса</button>
         <div style="margin-top:10px;font-size:12.5px;line-height:1.45;color:rgba(255,244,214,0.75)">
           1. Скопируй код выше.<br>
-          2. Открой бота <b>@jelta_game_bot</b> кнопкой ниже.<br>
+          2. Открой бота <b>@jeltagame</b> кнопкой ниже.<br>
           3. При первом входе выбери <b>«У меня уже есть аккаунт»</b> и вставь код.
         </div>
       </div>
@@ -199,10 +199,10 @@
         <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;font-size:11.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:10px">Telegram Mini App</div>
         <h1 style="margin:0 0 8px;font-size:25px;font-weight:900;color:#fff7e6">JELTA переехала в Telegram!</h1>
         <p style="margin:0;font-size:14px;line-height:1.48;color:rgba(255,244,214,0.76)">
-          Теперь игра работает только в официальном боте <b>@jelta_game_bot</b> — быстрее, удобнее и с надёжной привязкой аккаунта к Telegram.
+          Теперь игра работает только в официальном боте <b>@jeltagame</b> — быстрее, удобнее и с надёжной привязкой аккаунта к Telegram.
         </p>
         ${codeBlockHtml}
-        <a href="https://t.me/jelta_game_bot" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;padding:14px 18px;border-radius:14px;background:linear-gradient(90deg,#fde047 0%,#f59e0b 100%);color:#1a1204;font-size:16px;font-weight:900;text-decoration:none;box-shadow:0 10px 28px rgba(245,197,24,0.32)">✈️ Играть в Telegram (@jelta_game_bot)</a>
+        <a href="https://t.me/jeltagame" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;padding:14px 18px;border-radius:14px;background:linear-gradient(90deg,#fde047 0%,#f59e0b 100%);color:#1a1204;font-size:16px;font-weight:900;text-decoration:none;box-shadow:0 10px 28px rgba(245,197,24,0.32)">✈️ Играть в Telegram (@jeltagame)</a>
       </div>
     `;
 
