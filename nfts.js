@@ -457,7 +457,77 @@
       obsidian_gold: 'Улучшение Обсидиана' })[baseId] || 'Улучшение NFT';
   }
 
-  function getNftDef(id) { return NFT_CATALOG.find(n => n.id === id); }
+  const nftById = new Map(NFT_CATALOG.map(def => [def.id, def]));
+  function getNftDef(id) { return nftById.get(id); }
+
+  // Keep the first few previews immediate, then draw only near the scroll viewport.
+  function watchPreviews(list, entries, size) {
+    const pending = new Map();
+    const draw = slot => {
+      const def = pending.get(slot);
+      if (!def) return;
+      slot.innerHTML = window.CasinoNFTs.renderNftSVG(def, size);
+      pending.delete(slot);
+    };
+    const observer = typeof IntersectionObserver === 'function' && entries.size > 16
+      ? new IntersectionObserver(changes => {
+          for (const change of changes) {
+            if (!change.isIntersecting) continue;
+            observer.unobserve(change.target);
+            draw(change.target);
+          }
+        }, {rootMargin:'240px 0px'}) : null;
+    previewObservers.get(list)?.disconnect();
+    if (observer) previewObservers.set(list, observer);
+    else previewObservers.delete(list);
+    let i = 0;
+    for (const {slot, def} of entries.values()) {
+      if (slot.firstChild) continue;
+      const px = getUpgradeSystem(def.upgradeBase) ? Math.round(size * 1.44) : size;
+      slot.style.width = slot.style.height = px + 'px';
+      pending.set(slot, def);
+      if (observer && i++ >= 6) observer.observe(slot);
+      else draw(slot);
+    }
+  }
+  const previewObservers = new WeakMap();
+
+  // Reuse inventory artwork across tab changes, selection and phase updates.
+  const pickerRows = new WeakMap();
+  function renderStakePicker(list, items, selected, isLocked, disabled, onPick, emptyText) {
+    const prev = pickerRows.get(list) || new Map();
+    const next = new Map(), nodes = [];
+    for (const item of items) {
+      const def = getNftDef(item.id);
+      if (!def) continue;
+      const uid = item.uid;
+      const locked = isLocked(def);
+      let entry = prev.get(uid);
+      if (!entry || entry.def !== def || entry.serial !== item.serial || entry.price !== def.price || entry.locked !== locked) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'nft-pick-item' + (locked ? ' nft-locked' : '');
+        btn.innerHTML = '<div class="nft-exp-art"></div><span></span><small></small>';
+        btn.querySelector('span').textContent = def.name;
+        btn.querySelector('small').textContent = locked ? '❄️ Лимитку нельзя'
+          : '#' + (item.serial || '—') + ' • ' + CasinoApp.formatNum(def.price);
+        btn.addEventListener('click', () => onPick(uid, locked));
+        entry = {btn, slot:btn.firstElementChild, def, serial:item.serial, price:def.price, locked};
+      }
+      entry.btn.classList.toggle('active', !locked && selected.has(uid));
+      if (entry.btn.disabled !== disabled) entry.btn.disabled = disabled;
+      next.set(uid,entry);
+      nodes.push(entry.btn);
+    }
+    pickerRows.set(list,next);
+    if (!nodes.length) {
+      if (prev.size) watchPreviews(list, next, 34);
+      if (list.textContent !== emptyText) list.innerHTML = '<div class="subtle-hint" style="grid-column:1/-1;margin:4px 0">' + emptyText + '</div>';
+    } else if (list.children.length !== nodes.length || nodes.some((node,i) => list.children[i] !== node)) {
+      list.replaceChildren(...nodes);
+      watchPreviews(list, next, 34);
+    }
+  }
 
   function renderNftSVG(nft, size = 76) {
     const system = getUpgradeSystem(nft?.upgradeBase || (nft?.upgradedBronze ? 'bronze_stripe' : null));
@@ -5717,6 +5787,7 @@
     const idx = NFT_CATALOG.findIndex(x => x.id === def.id);
     if (idx === -1) NFT_CATALOG.push(def);
     else NFT_CATALOG[idx] = def;
+    nftById.set(def.id, def);
   }
 
   function loadCustomNftsLocal() {
@@ -6347,6 +6418,8 @@
     getInstantSellQuote,
     rarityLabels: RARITY_LABELS,
     getNftDef,
+    renderStakePicker,
+    watchPreviews,
     getNickColorHex,
     renderColoredNickHTML,
     createNftInstance,

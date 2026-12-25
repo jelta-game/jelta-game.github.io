@@ -120,115 +120,84 @@
     return Math.floor((elapsed / DAY_MS) * dailyRate);
   }
 
+  // Keep the SVG and click handler alive while the amount ticks.
+  let holdRows = new Map();
+  const customHeading = document.createElement('div');
+  customHeading.className = 'founder-lb-kicker';
+  customHeading.textContent = '✨ Эксклюзивные NFT';
+  const emptyHold = document.createElement('div');
+  emptyHold.className = 'activity-empty';
+  emptyHold.textContent = 'У вас пока нет NFT-яиц с доходом. Купите их в магазине NFT, чтобы получать +5% в день!';
+
+  function createHoldRow(item, def) {
+    const row = document.createElement('div');
+    row.className = 'nft-exp-row nft-hold-row rarity-' + (def.custom ? 'custom' : def.rarity);
+    if (def.custom) row.style.borderColor = def.borderColor || '#e2e8f0';
+    else row.style.setProperty('--nft-c1', def.c1);
+    const daily = def.custom ? Math.floor(def.dailyYield) : Math.round(def.price * HOLD_DAILY_PCT / 100);
+    row.innerHTML = `
+      <div class="nft-exp-art"></div>
+      <div class="nft-exp-main">
+        <div class="nft-exp-title"><strong></strong><span class="nft-exp-serial"></span></div>
+        <div class="nft-exp-sub"><span></span><span>•</span>
+          <span class="${def.custom ? 'mono-gold' : ''}">+${CasinoApp.formatNum(Math.max(1,daily))} 🥚/день</span>
+        </div>
+        <div class="nft-hold-accrued">Накоплено: <strong class="mono-gold"></strong></div>
+      </div>
+      <div class="nft-exp-actions"><button type="button" class="btn-sm hold-claim-btn"></button></div>
+    `;
+    row.querySelector('.nft-exp-title strong').textContent = def.name;
+    row.querySelector('.nft-exp-serial').textContent = '#' + (item.serial || '—');
+    row.querySelector('.nft-exp-sub span').textContent = def.custom
+      ? def.rarityLabel || 'Эксклюзив'
+      : 'Оценка · ' + CasinoApp.formatNum(CasinoNFTs.getInstantSellQuote(item, def).grossPrice) + ' 🥚';
+    const button = row.querySelector('button');
+    const uid = item.uid;
+    button.addEventListener('click', () => claimSingleHold(uid));
+    return {row, button, slot:row.firstElementChild, amount:row.querySelector('.nft-hold-accrued strong'), def,
+      serial:item.serial, bg:item.backdropId, price:def.price, daily:def.dailyYield};
+  }
+
   function renderNftHold() {
     if (!holdListEl || !window.CasinoNFTs) return;
     ensureHoldTimestamps();
-    const st = CasinoApp.getState();
-    const allNfts = Array.isArray(st.nfts) ? st.nfts : [];
-    const regularList = allNfts.filter(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      return def && !def.custom && def.price > 0;
-    });
-    const customList = allNfts.filter(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      return def && def.custom && Number(def.dailyYield) > 0;
-    });
     const now = getNow();
-
-    if (regularList.length === 0 && customList.length === 0) {
-      holdListEl.innerHTML = '<div class="activity-empty">У вас пока нет NFT-яиц с доходом. Купите их в магазине NFT, чтобы получать +5% в день!</div>';
-      if (holdClaimAllBtn) holdClaimAllBtn.classList.add('hidden');
-      return;
-    }
-
-    let totalClaimable = 0;
-    holdListEl.innerHTML = '';
-
-    regularList.forEach(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      if (!def) return;
+    const regular = [], custom = [], next = new Map();
+    let total = 0;
+    for (const item of CasinoApp.getState().nfts || []) {
+      const def = CasinoNFTs.getNftDef(item?.id);
+      if (!def || !((def.custom ? def.dailyYield : def.price) > 0)) continue;
+      let entry = holdRows.get(item.uid);
+      if (!entry || entry.def !== def || entry.serial !== item.serial || entry.bg !== item.backdropId ||
+          entry.price !== def.price || entry.daily !== def.dailyYield) entry = createHoldRow(item, def);
+      next.set(item.uid, entry);
+      (def.custom ? custom : regular).push(entry.row);
       const accrued = calcHoldAccrued(item, def, now);
-      const dailyVal = Math.max(1, Math.round(def.price * (HOLD_DAILY_PCT / 100)));
-      totalClaimable += accrued;
-
-      const row = document.createElement('div');
-      row.className = `nft-exp-row nft-hold-row rarity-${def.rarity}`;
-      row.style.setProperty('--nft-c1', def.c1);
-      row.innerHTML = `
-        <div class="nft-exp-art">${window.CasinoNFTs.renderNftSVG(def, 42)}</div>
-        <div class="nft-exp-main">
-          <div class="nft-exp-title">
-            <strong>${def.name}</strong>
-            <span class="nft-exp-serial">#${item.serial || '—'}</span>
-          </div>
-          <div class="nft-exp-sub">
-            <span>Оценка · ${CasinoApp.formatNum(window.CasinoNFTs.getInstantSellQuote(item, def).grossPrice)} 🥚</span>
-            <span>•</span>
-            <span>+${CasinoApp.formatNum(dailyVal)} 🥚/день</span>
-          </div>
-          <div class="nft-hold-accrued">Накоплено: <strong class="mono-gold">+${CasinoApp.formatNum(accrued)} 🥚</strong></div>
-        </div>
-        <div class="nft-exp-actions">
-          <button type="button" class="${accrued >= 1 ? 'btn-success' : 'btn-secondary'} btn-sm hold-claim-btn" ${accrued < 1 ? 'disabled' : ''}>
-            ${accrued >= 1 ? `Забрать +${CasinoApp.formatNum(accrued)}` : 'Забрать'}
-          </button>
-        </div>
-      `;
-
-      row.querySelector('.hold-claim-btn')?.addEventListener('click', () => claimSingleHold(item.uid));
-      holdListEl.appendChild(row);
-    });
-
-    if (customList.length > 0) {
-      const sep = document.createElement('div');
-      sep.className = 'founder-lb-kicker';
-      sep.style.marginTop = regularList.length > 0 ? '10px' : '0';
-      sep.textContent = '✨ Эксклюзивные NFT';
-      holdListEl.appendChild(sep);
-
-      customList.forEach(item => {
-        const def = window.CasinoNFTs.getNftDef(item.id);
-        if (!def) return;
-        const accrued = calcHoldAccrued(item, def, now);
-        const dailyVal = Math.max(1, Math.floor(Number(def.dailyYield) || 0));
-        totalClaimable += accrued;
-
-        const row = document.createElement('div');
-        row.className = `nft-exp-row nft-hold-row rarity-custom`;
-        row.style.borderColor = def.borderColor || '#e2e8f0';
-        row.innerHTML = `
-          <div class="nft-exp-art">${window.CasinoNFTs.renderNftSVG(def, 42)}</div>
-          <div class="nft-exp-main">
-            <div class="nft-exp-title">
-              <strong>${def.name}</strong>
-              <span class="nft-exp-serial">#${item.serial || '—'}</span>
-            </div>
-            <div class="nft-exp-sub">
-              <span>${def.rarityLabel || 'Эксклюзив'}</span>
-              <span>•</span>
-              <span class="mono-gold">+${CasinoApp.formatNum(dailyVal)} 🥚/день</span>
-            </div>
-            <div class="nft-hold-accrued">Накоплено: <strong class="mono-gold">+${CasinoApp.formatNum(accrued)} 🥚</strong></div>
-          </div>
-          <div class="nft-exp-actions">
-            <button type="button" class="${accrued >= 1 ? 'btn-success' : 'btn-secondary'} btn-sm hold-claim-btn" ${accrued < 1 ? 'disabled' : ''}>
-              ${accrued >= 1 ? `Забрать +${CasinoApp.formatNum(accrued)}` : 'Забрать'}
-            </button>
-          </div>
-        `;
-
-        row.querySelector('.hold-claim-btn')?.addEventListener('click', () => claimSingleHold(item.uid));
-        holdListEl.appendChild(row);
-      });
+      total += accrued;
+      if (entry.accrued === accrued) continue;
+      entry.accrued = accrued;
+      const formatted = CasinoApp.formatNum(accrued);
+      entry.amount.textContent = '+' + formatted + ' 🥚';
+      entry.button.disabled = accrued < 1;
+      entry.button.classList.toggle('btn-success', accrued >= 1);
+      entry.button.classList.toggle('btn-secondary', accrued < 1);
+      entry.button.textContent = accrued ? 'Забрать +' + formatted : 'Забрать';
     }
-
+    holdRows = next;
+    if (custom.length) {
+      customHeading.style.marginTop = regular.length ? '10px' : '0';
+      regular.push(customHeading, ...custom);
+    }
+    if (!regular.length) regular.push(emptyHold);
+    const children = holdListEl.children;
+    if (children.length !== regular.length || regular.some((row,i) => children[i] !== row)) {
+      holdListEl.replaceChildren(...regular);
+      CasinoNFTs.watchPreviews(holdListEl, next, 42);
+    }
     if (holdClaimAllBtn) {
-      if (totalClaimable >= 1) {
-        holdClaimAllBtn.classList.remove('hidden');
-        holdClaimAllBtn.textContent = `Забрать всё (+${CasinoApp.formatNum(totalClaimable)} 🥚)`;
-      } else {
-        holdClaimAllBtn.classList.add('hidden');
-      }
+      holdClaimAllBtn.classList.toggle('hidden', total < 1);
+      const text = 'Забрать всё (+' + CasinoApp.formatNum(total) + ' 🥚)';
+      if (total && holdClaimAllBtn.textContent !== text) holdClaimAllBtn.textContent = text;
     }
   }
 
@@ -374,6 +343,29 @@
     if (expectedReturnEl) expectedReturnEl.textContent = `${CasinoApp.formatNum(total)} (+${CasinoApp.formatNum(profit)})`;
   }
 
+  function tickDeposits() {
+    const deps = getDeposits();
+    const cards = activeListEl.children;
+    const now = getNow();
+    if (!deps.length) {
+      if (activeListEl.querySelector('.active-deposit-card')) renderActiveDeposits();
+      return;
+    }
+    if (cards.length !== deps.length || !cards[0].classList.contains('active-deposit-card')) return renderActiveDeposits();
+    for (let i = 0; i < deps.length; i++) {
+      const dep = deps[i], card = cards[i];
+      const left = dep.endsAt - now;
+      if (card.dataset.deposit !== String(dep.uid) || card.classList.contains('ready') !== (left <= 0)) {
+        return renderActiveDeposits();
+      }
+      if (left <= 0) continue;
+      card.querySelector('.ad-timer').textContent = '⏳ ' + formatDuration(left);
+      const duration = Math.max(1000,dep.endsAt - dep.startedAt);
+      const pct = Math.min(100, Math.round(Math.max(0,now - dep.startedAt) * 100 / duration));
+      card.querySelector('.ad-prog-fill').style.width = pct + '%';
+    }
+  }
+
   function renderActiveDeposits() {
     const deps = getDeposits();
     const now = getNow();
@@ -430,7 +422,7 @@
         `;
 
       return `
-        <div class="active-deposit-card${isReady ? ' ready' : ''}">
+        <div class="active-deposit-card${isReady ? ' ready' : ''}" data-deposit="${dep.uid}">
           <div class="ad-top">
             <div>
               <strong>${plan.name}</strong>
@@ -655,25 +647,27 @@
     bankReadyDot.classList.toggle('hidden', !hasReady);
   }
 
+  const panelDep = document.getElementById('panel-deposits');
+  const panelHold = document.getElementById('panel-nfthold');
   function refreshAll() {
-    renderPlans();
-    updatePreview();
-    renderActiveDeposits();
-    renderNftHold();
+    ensureHoldTimestamps();
+    if (document.hidden) return;
+    if (panelDep?.classList.contains('active')) {
+      renderPlans();
+      updatePreview();
+      renderActiveDeposits();
+    }
+    if (panelHold?.classList.contains('active')) renderNftHold();
     updateReadyDot();
   }
 
   setInterval(() => {
+    if (document.hidden) return;
     updateReadyDot();
-    const panelDep = document.getElementById('panel-deposits');
-    if (panelDep && panelDep.classList.contains('active')) {
-      renderActiveDeposits();
-    }
-    const panelHold = document.getElementById('panel-nfthold');
-    if (panelHold && panelHold.classList.contains('active')) {
-      renderNftHold();
-    }
+    if (panelDep?.classList.contains('active')) tickDeposits();
+    if (panelHold?.classList.contains('active')) renderNftHold();
   }, 1000);
+  document.addEventListener('visibilitychange', refreshAll);
 
   window.CasinoDeposits = { refresh: refreshAll };
   refreshAll();

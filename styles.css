@@ -2577,6 +2577,26 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
   width: 34px;
   height: 34px;
 }
+#vibrationToggle[aria-pressed="true"] { color: var(--gold); }
+#vibrationToggle[aria-pressed="true"] .vibration-off,
+#vibrationToggle[aria-pressed="false"] .vibration-waves { display: none; }
+.tab-btn, .mode-half, .icon-btn { touch-action: manipulation; }
+@media (min-width: 769px) and (max-width: 1280px) {
+  .top-bar { height: auto; flex-wrap: wrap; padding: 8px 0; }
+  .top-bar-right { flex-wrap: wrap; }
+}
+@media (max-width: 768px) {
+  .top-bar-right .util-icons {
+    width: 100%;
+    gap: 2px;
+    justify-content: space-between;
+  }
+  .util-icons .icon-btn { min-width: 0; padding: 0; }
+  .nft-hold-row, .nft-pick-item {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 84px;
+  }
+}
 
 /* ==================== FOUNDER SEPARATE LEADERBOARD ROW ==================== */
 .founder-lb-box {

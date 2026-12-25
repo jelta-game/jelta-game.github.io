@@ -1086,25 +1086,35 @@ const CasinoApp = (() => {
 
   // ==================== TABS, MODE SWITCHER (CASINO / FARM) & MODALS ====================
   let currentMode = 'casino';
+  const tabButtons = [...document.querySelectorAll('.tab-btn')];
+  const tabsByName = new Map(tabButtons.map(btn => [btn.dataset.tab, btn]));
+  let activeTab = tabButtons.find(btn => btn.classList.contains('active'));
+  let activePanel = document.querySelector('.game-panel.active');
+  let wireFrame = 0;
 
   function activateTab(target) {
-    const targetBtn = document.querySelector(`.tab-btn[data-tab="${target}"]`);
+    const targetBtn = tabsByName.get(target);
+    if (!targetBtn || targetBtn === activeTab) return;
+    const panel = document.getElementById('panel-' + target);
+    if (!panel) return;
     if (targetBtn && targetBtn.dataset.section === 'farm' && getFarmBanUntil() > getServerNowMs()) {
       showFarmBanToast();
       return;
     }
-    document.querySelectorAll('.tab-btn').forEach(b => {
-      const isAct = b.dataset.tab === target;
-      b.classList.toggle('active', isAct);
-      b.setAttribute('aria-selected', isAct ? 'true' : 'false');
-    });
-    document.querySelectorAll('.game-panel').forEach(p => {
-      p.classList.toggle('active', p.id === `panel-${target}`);
-    });
+    activeTab?.classList.remove('active');
+    activeTab?.setAttribute('aria-selected', 'false');
+    activePanel?.classList.remove('active');
+    activeTab = targetBtn;
+    activePanel = panel;
+    activeTab.classList.add('active');
+    activeTab.setAttribute('aria-selected', 'true');
+    activePanel.classList.add('active');
     window.dispatchEvent(new CustomEvent('jelta:tabchange', { detail: { tab: target } }));
-    if (target === 'wires' && window.CasinoWires && window.CasinoWires.refresh) {
-      setTimeout(() => window.CasinoWires.refresh(), 35);
-    }
+    if (wireFrame) cancelAnimationFrame(wireFrame);
+    wireFrame = target === 'wires' ? requestAnimationFrame(() => {
+      wireFrame = 0;
+      window.CasinoWires?.refresh();
+    }) : 0;
     if ((target === 'deposits' || target === 'nfthold') && window.CasinoDeposits && window.CasinoDeposits.refresh) {
       window.CasinoDeposits.refresh();
     }
@@ -1127,7 +1137,7 @@ const CasinoApp = (() => {
 
     let activeStillVisible = false;
     let firstModeTab = null;
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    tabButtons.forEach(btn => {
       const sec = btn.dataset.section || 'casino';
       const show = sec === currentMode || sec === 'both';
       btn.classList.toggle('hidden', !show);
@@ -1137,9 +1147,6 @@ const CasinoApp = (() => {
 
     if (!activeStillVisible && firstModeTab) {
       activateTab(firstModeTab);
-    }
-    if (currentMode === 'bank' && window.CasinoDeposits && window.CasinoDeposits.refresh) {
-      window.CasinoDeposits.refresh();
     }
   }
 
@@ -1154,8 +1161,9 @@ const CasinoApp = (() => {
     });
   }
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
+  tabButtons.forEach(btn => {
     btn.addEventListener('click', () => {
+      if (btn === activeTab) return;
       CasinoAudio.chip();
       activateTab(btn.dataset.tab);
     });

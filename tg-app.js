@@ -21,7 +21,27 @@
     return raw.slice(0, 18);
   }
 
+  const vibrationKey = 'jelta_vibration_v1';
+  let vibrationOn = true;
+  try { vibrationOn = localStorage.getItem(vibrationKey) !== 'off'; } catch (_) {}
+  const vibrationBtn = document.getElementById('vibrationToggle');
+  if (vibrationBtn) {
+    function syncVibrationButton() {
+      vibrationBtn.setAttribute('aria-pressed', String(vibrationOn));
+      vibrationBtn.title = vibrationOn ? 'Выключить вибрацию' : 'Включить вибрацию';
+    }
+    syncVibrationButton();
+    vibrationBtn.addEventListener('click', () => {
+      vibrationOn = !vibrationOn;
+      try { localStorage.setItem(vibrationKey, vibrationOn ? 'on' : 'off'); } catch (_) {}
+      syncVibrationButton();
+      if (vibrationOn) hapticImpact();
+      CasinoApp.toast(vibrationOn ? 'Вибрация включена' : 'Вибрация выключена');
+    });
+  }
+
   function hapticImpact(style = 'light') {
+    if (!vibrationOn) return;
     try {
       if (isMiniApp && tg.HapticFeedback && tg.HapticFeedback.impactOccurred) {
         tg.HapticFeedback.impactOccurred(style);
@@ -30,6 +50,7 @@
   }
 
   function hapticNotify(type = 'success') {
+    if (!vibrationOn) return;
     try {
       if (isMiniApp && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred) {
         tg.HapticFeedback.notificationOccurred(type);

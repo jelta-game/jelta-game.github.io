@@ -173,37 +173,21 @@
       if (!eligibleSet.has(uid)) selectedSourceUids.delete(uid);
     }
 
-    upgOwnedList.innerHTML = '';
-    if (st.nfts.length === 0) {
-      upgOwnedList.innerHTML = '<div class="subtle-hint" style="grid-column:1/-1;margin:4px 0">Нет NFT яиц — нажмите «Купить NFT» или ставьте золотые яйца</div>';
-      return;
-    }
-
-    st.nfts.forEach(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      if (!def) return;
-      const locked = isLimitedNft(def);
-      const isSel = !locked && selectedSourceUids.has(item.uid);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `nft-pick-item${isSel ? ' active' : ''}${locked ? ' nft-locked' : ''}`;
-      btn.innerHTML = `${window.CasinoNFTs.renderNftSVG(def, 34)}<span>${def.name}</span><small>${locked ? '❄️ Лимитку нельзя' : `#${item.serial || '—'} • ${CasinoApp.formatNum(def.price)}`}</small>`;
-      btn.addEventListener('click', () => {
-        if (spinning) return;
-        if (locked) {
-          CasinoAudio.lose();
-          CasinoApp.toast('❄️ Лимитные NFT-яйца нельзя ставить в играх казино!', 'error');
-          return;
-        }
-        CasinoAudio.chip();
-        clearStatusText();
-        if (isSel) selectedSourceUids.delete(item.uid);
-        else selectedSourceUids.add(item.uid);
-        renderOwnedPicker();
-        updateUI(false);
-      });
-      upgOwnedList.appendChild(btn);
-    });
+    if (!document.getElementById('panel-upgrader').classList.contains('active')) return;
+    CasinoNFTs.renderStakePicker(upgOwnedList, st.nfts, selectedSourceUids, isLimitedNft, false, (uid, locked) => {
+      if (spinning) return;
+      if (locked) {
+        CasinoAudio.lose();
+        CasinoApp.toast('❄️ Лимитные NFT-яйца нельзя ставить в играх казино!', 'error');
+        return;
+      }
+      CasinoAudio.chip();
+      clearStatusText();
+      if (selectedSourceUids.has(uid)) selectedSourceUids.delete(uid);
+      else selectedSourceUids.add(uid);
+      renderOwnedPicker();
+      updateUI(false);
+    }, 'Нет NFT яиц — нажмите «Купить NFT» или ставьте золотые яйца');
     if (upgToggleAllBtn) {
       const allSel = eligible.length > 0 && selectedSourceUids.size === eligible.length;
       upgToggleAllBtn.textContent = allSel ? 'Снять все' : 'Выбрать все';
@@ -539,11 +523,11 @@
     }
   }
 
-  document.querySelectorAll('.tab-btn[data-tab="upgrader"]').forEach(btn => {
-    btn.addEventListener('click', () => {
+  window.addEventListener('jelta:tabchange', e => {
+    if (e.detail.tab === 'upgrader') {
       renderOwnedPicker();
       updateUI(false);
-    });
+    }
   });
 
   window.CasinoUpgrader = {

@@ -383,10 +383,6 @@
     if (panel && panel.classList.contains('active')) drawWires();
   });
 
-  document.querySelectorAll('.tab-btn[data-tab="wires"]').forEach(btn => {
-    btn.addEventListener('click', () => setTimeout(drawWires, 40));
-  });
-
   window.CasinoWires = { refresh: () => { updateStatsUI(); drawWires(); } };
   newRound();
 })();

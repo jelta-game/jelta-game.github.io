@@ -230,36 +230,20 @@
     for (const uid of [...selectedNftUids]) {
       if (!eligibleSet.has(uid)) selectedNftUids.delete(uid);
     }
-    nftPicker.innerHTML = '';
-    if (st.nfts.length === 0) {
-      nftPicker.innerHTML = '<div class="subtle-hint" style="grid-column:1/-1;margin:4px 0">У вас нет NFT яиц — ставьте золотые яйца ползунком выше</div>';
-      return;
-    }
-    st.nfts.forEach(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      if (!def) return;
-      const locked = isLimitedNft(def);
-      const isSel = !locked && selectedNftUids.has(item.uid);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `nft-pick-item${isSel ? ' active' : ''}${locked ? ' nft-locked' : ''}`;
-      btn.disabled = phase === 'running';
-      btn.innerHTML = `${window.CasinoNFTs.renderNftSVG(def, 34)}<span>${def.name}</span><small>${locked ? '❄️ Лимитку нельзя' : `#${item.serial || '—'} • ${CasinoApp.formatNum(def.price)}`}</small>`;
-      btn.addEventListener('click', () => {
-        if (phase === 'running') return;
-        if (locked) {
-          CasinoAudio.eggCrack();
-          CasinoApp.toast('❄️ Лимитные NFT-яйца нельзя ставить в играх казино!', 'error');
-          return;
-        }
-        CasinoAudio.chip();
-        if (isSel) selectedNftUids.delete(item.uid);
-        else selectedNftUids.add(item.uid);
-        renderNftPicker();
-        updateBetSummary();
-      });
-      nftPicker.appendChild(btn);
-    });
+    if (!document.getElementById('panel-eggcrash').classList.contains('active')) return;
+    CasinoNFTs.renderStakePicker(nftPicker, st.nfts, selectedNftUids, isLimitedNft, phase === 'running', (uid, locked) => {
+      if (phase === 'running') return;
+      if (locked) {
+        CasinoAudio.eggCrack();
+        CasinoApp.toast('❄️ Лимитные NFT-яйца нельзя ставить в играх казино!', 'error');
+        return;
+      }
+      CasinoAudio.chip();
+      if (selectedNftUids.has(uid)) selectedNftUids.delete(uid);
+      else selectedNftUids.add(uid);
+      renderNftPicker();
+      updateBetSummary();
+    }, 'У вас нет NFT яиц — ставьте золотые яйца ползунком выше');
     if (toggleAllNftBtn) {
       const allSel = eligible.length > 0 && selectedNftUids.size === eligible.length;
       toggleAllNftBtn.textContent = allSel ? 'Снять все' : 'Выбрать все';
@@ -900,12 +884,12 @@
     });
   });
 
-  document.querySelectorAll('.tab-btn[data-tab="eggcrash"]').forEach(btn => {
-    btn.addEventListener('click', () => {
+  window.addEventListener('jelta:tabchange', e => {
+    if (e.detail.tab === 'eggcrash') {
       renderNftPicker();
       updateBetSummary();
       drawScene();
-    });
+    }
   });
 
   window.CasinoEggCrash = {
