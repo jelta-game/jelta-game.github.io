@@ -21,16 +21,16 @@
   };
 
   const AMETHYST_MONOCHROME_MAP = {
-    am_classic:  ['bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28'],          // Классический аметист → Фуксия, Орхидея, Лаванда, Аметист, Слива, Ирис
-    am_lavender: ['bg_02', 'bg_03', 'bg_24', 'bg_25', 'bg_26', 'bg_28'],          // Лаванда → Фарфор, Жемчуг, Орхидея, Лаванда, Аметист, Ирис
-    am_royal:    ['bg_24', 'bg_26', 'bg_27', 'bg_28', 'bg_29', 'bg_30'],          // Королевский → Орхидея, Аметист, Слива, Ирис, Черника, Индиго
-    am_orchid:   ['bg_20', 'bg_21', 'bg_22', 'bg_23', 'bg_24', 'bg_26'],          // Орхидея → Пыльная роза, Малина, Пион, Фуксия, Орхидея, Аметист
-    am_plum:     ['bg_19', 'bg_21', 'bg_23', 'bg_24', 'bg_26', 'bg_27'],          // Слива → Бордо, Малина, Фуксия, Орхидея, Аметист, Слива
-    am_indigo:   ['bg_25', 'bg_26', 'bg_28', 'bg_29', 'bg_30', 'bg_32'],          // Индиго → Лаванда, Аметист, Ирис, Черника, Индиго, Сапфир
-    am_smoky:    ['bg_05', 'bg_06', 'bg_07', 'bg_26', 'bg_27', 'bg_29', 'bg_50'], // Дымчатый тёмный → Сланец, Графит, Сталь, Аметист, Слива, Черника, Чёрный!
-    am_stained:  ['bg_23', 'bg_24', 'bg_26', 'bg_27', 'bg_28', 'bg_30'],          // Витраж → Фуксия, Орхидея, Аметист, Слива, Ирис, Индиго
-    am_astral:   ['bg_25', 'bg_28', 'bg_29', 'bg_30', 'bg_32', 'bg_50'],          // Астральный тёмный → Лаванда, Ирис, Черника, Индиго, Сапфир, Чёрный!
-    am_imperial: ['bg_24', 'bg_26', 'bg_27', 'bg_28', 'bg_29', 'bg_50']           // Императорский тёмный → Орхидея, Аметист, Слива, Ирис, Черника, Чёрный!
+    am_classic:  ['bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28', 'bg_29'],
+    am_lavender: ['bg_02', 'bg_03', 'bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28', 'bg_29'],
+    am_royal:    ['bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28', 'bg_29', 'bg_30'],
+    am_orchid:   ['bg_20', 'bg_21', 'bg_22', 'bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27'],
+    am_plum:     ['bg_19', 'bg_20', 'bg_21', 'bg_22', 'bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28'],
+    am_indigo:   ['bg_24', 'bg_25', 'bg_26', 'bg_28', 'bg_29', 'bg_30', 'bg_31', 'bg_32', 'bg_33'],
+    am_smoky:    ['bg_03', 'bg_04', 'bg_05', 'bg_06', 'bg_07', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28', 'bg_29', 'bg_50'],
+    am_stained:  ['bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28', 'bg_29', 'bg_30'],
+    am_astral:   ['bg_24', 'bg_25', 'bg_26', 'bg_28', 'bg_29', 'bg_30', 'bg_31', 'bg_32', 'bg_33', 'bg_34', 'bg_50'],
+    am_imperial: ['bg_23', 'bg_24', 'bg_25', 'bg_26', 'bg_27', 'bg_28', 'bg_29', 'bg_30', 'bg_50']
   };
 
   if (window.CasinoNftBackdrops && window.CasinoNftBackdrops.PALETTE_MONOCHROME_MAP) {
@@ -740,13 +740,25 @@
     const mat = def.amethystMat || 'stained';
     const uid = `am_${def.amethystNum || 1}_${++svgUidCounter}`;
     const aura = tier >= 6
-      ? `<circle cx="60" cy="60" r="50" fill="${acc}" opacity="${tier >= 9 ? '0.24' : '0.13'}"/>`
+      ? `<ellipse cx="60" cy="60" rx="54" ry="60" fill="url(#${uid}_halo)"/>`
       : '';
     const shell = renderMaterialShell(mat, uid, p, acc);
     const detail = renderDetail(def.amethystMotif, p, acc, uid);
-    // Outer glossy glass rim & specular highlight to make EVERY egg look dimensional & detailed
-    const glassRim = `<path d="${EGG_D}" fill="none" stroke="${p.rim}" stroke-width="${tier >= 7 ? 2.6 : 2.1}"/>
-      <ellipse cx="44" cy="36" rx="6.5" ry="14" transform="rotate(-17 44 36)" fill="#FFFFFF" opacity="0.28"/>`;
+    const trim = tier >= 7 ? '#ffc454' : '#afbde6';
+    const glassRim = `<g clip-path="url(#${uid}_clip)">
+      <path d="M25 67 34 31 60 14 45 34Z M35 93 60 107 48 94 27 68Z M78 30 95 69 92 42Z" fill="#fff" opacity=".23"/>
+      <path d="M60 14 80 37 96 65 91 23Z M60 107 84 80 95 65 93 100Z" fill="${p.sec}" opacity=".28"/>
+      <path d="M25 66 40 33 60 14 81 36 95 66 78 94 60 107 41 93Z" fill="none" stroke="#fff" opacity=".36" stroke-width=".8"/>
+      <path d="M31 57 Q36 19 63 18 Q43 22 31 57 M36 70 Q37 94 59 102 Q33 96 36 70" fill="white" opacity=".76"/>
+      <path d="M84 42 Q96 70 81 90 Q90 68 84 42" fill="${p.hi}" opacity=".67"/>
+    </g>
+    <path d="${EGG_D}" fill="none" stroke="${p.lead}" stroke-width="4"/>
+    <path d="${EGG_D}" fill="none" stroke="url(#${uid}_trim)" stroke-width="${tier >= 7 ? 3 : 2.2}"/>`;
+    const glints = tier < 7 ? '' : [[32,35,4],[91,82,3],...(tier >= 9 ? [[75,19,3],[41,102,2]] : [])]
+      .map(([x,y,r], i) => `<path transform="translate(${x} ${y}) scale(${r})" fill="#fff9db" d="M0 -1.6 Q.12 -.1 1.15 0 Q.12 .1 0 1.6 Q-.12 .1 -1.15 0 Q-.12 -.1 0 -1.6Z">
+        ${size >= 160 && window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
+          ? `<animate attributeName="opacity" values=".4;1;.4" dur="3s" begin="-${i * .65}s" repeatCount="indefinite"/>` : ''}
+      </path>`).join('');
     return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" class="nft-egg-svg">
       <defs>
         <radialGradient id="${uid}_bg" cx="34%" cy="26%" r="74%">
@@ -754,12 +766,20 @@
           <stop offset="46%" stop-color="${p.mid}"/>
           <stop offset="100%" stop-color="${p.dark}"/>
         </radialGradient>
+        <linearGradient id="${uid}_trim" x1="0" y1="0" x2=".82" y2="1">
+          <stop stop-color="${trim}"/><stop offset=".23" stop-color="#fff"/>
+          <stop offset=".44" stop-color="${trim}"/><stop offset=".58" stop-color="${p.mid}"/>
+          <stop offset=".81" stop-color="#fff6de"/><stop offset="1" stop-color="${trim}"/>
+        </linearGradient>
+        <radialGradient id="${uid}_halo">
+          <stop offset=".48" stop-color="${acc}" stop-opacity=".48"/><stop offset="1" stop-color="${acc}" stop-opacity="0"/>
+        </radialGradient>
         <clipPath id="${uid}_clip"><path d="${EGG_D}"/></clipPath>
       </defs>
       ${aura}
       ${shell}
       <g clip-path="url(#${uid}_clip)">${detail}</g>
-      ${glassRim}
+      ${glassRim}${glints}
     </svg>`;
   }
 

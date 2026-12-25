@@ -1911,7 +1911,7 @@
 
   <!-- Holographic NFT Card Inspector -->
   <div class="modal-backdrop hidden" id="nftInspectModal" role="dialog" aria-modal="true" style="z-index:1300">
-    <div class="nft-inspect-wrap">
+    <div class="nft-inspect-wrap" style="max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:8px 14px">
       <div class="holo-card" id="holoCard">
         <div class="holo-glare" id="holoGlare"></div>
         <div class="holo-rarity" id="holoRarity">ЛЕГЕНДАРНОЕ</div>
@@ -1920,6 +1920,10 @@
         <div class="holo-price" id="holoPrice">68 000</div>
         <div class="holo-tip">Двигайте курсором для голографического перелива</div>
       </div>
+      <details id="holoMono" hidden style="width:280px;margin-top:8px;color:#f8efd9;font-size:.78rem;background:#1a1825;border:1px solid #ffffff24;border-radius:12px;padding:8px 10px">
+        <summary style="cursor:pointer">Монохром <span id="holoMonoChips"></span></summary>
+        <div id="holoMonoNames" style="max-height:18vh;overflow:auto;line-height:1.75;margin-top:6px"></div>
+      </details>
       <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftInspectModal" style="margin-top:14px">Закрыть</button>
     </div>
   </div>
@@ -2858,10 +2862,10 @@
   <script src="audio.js?v=20261210v5"></script>
   <script src="app.js?v=20261218v2"></script>
   <script src="tg-app.js?v=20261217v13"></script>
-  <script src="bronze-upgrades.js?v=obsidian1"></script>
-  <script src="amethyst-upgrades.js?v=prices3"></script>
-  <script src="obsidian-upgrades.js?v=prices3"></script>
-  <script src="nfts.js?v=prices3"></script>
+  <script src="bronze-upgrades.js?v=facets1"></script>
+  <script src="amethyst-upgrades.js?v=facets1"></script>
+  <script src="obsidian-upgrades.js?v=facets1"></script>
+  <script src="nfts.js?v=facets1"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>

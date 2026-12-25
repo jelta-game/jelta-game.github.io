@@ -2221,7 +2221,25 @@
     return changed;
   }
 
+  function showMonoBackdrops(nft, activeId) {
+    const panel = document.getElementById('holoMono');
+    if (!panel) return;
+    const api = window.CasinoNftBackdrops;
+    panel.open = false;
+    panel.hidden = true;
+    if (!api || !isUpgradedModel(nft)) return;
+    const matches = api.BACKDROPS.map(bg => ({bg, bonus: api.getBackdropSellBonus(bg.id, nft)}))
+      .filter(entry => entry.bonus.isMonochrome);
+    if (!matches.length) return;
+    const dot = bg => `<span aria-hidden="true" style="display:inline-block;width:12px;height:12px;vertical-align:middle;margin:0 1px;border-radius:50%;background:${api.getBackdropGradient(bg)};border:1px solid ${bg.id === activeId ? '#ffda72' : '#ffffff66'}"></span>`;
+    document.getElementById('holoMonoChips').innerHTML = matches.map(({bg}) => dot(bg)).join('');
+    document.getElementById('holoMonoNames').innerHTML = matches.map(({bg,bonus}) =>
+      `<div>${dot(bg)} ${bg.name} · ${bonus.tag}${bg.id === activeId ? ' ✓' : ''}</div>`).join('');
+    panel.hidden = false;
+  }
+
   function openHoloInspector(nft, serial = null, backdropId = null) {
+    showMonoBackdrops(nft, backdropId);
     activeHoloNft = nft;
     holoCard.className = `holo-card holo-rarity-${nft.rarity}${nft.crafted ? ' is-crafted-ultra craft-theme-' + nft.pat : ''}`;
     holoCard.style.setProperty('--hc1', nft.c1);
@@ -2883,14 +2901,13 @@
       });
       const prev = invBackdropFilter;
       let html = `<option value="all">Все фоны</option>`;
-      if (blackCnt > 0) html += `<option value="__black__">🖤 Блэк ×3 (${blackCnt})</option>`;
-      if (monoCnt > 0) html += `<option value="__monochrome__">✨ Монохром +25% (${monoCnt})</option>`;
+      if (blackCnt > 0) html += `<option value="__black__">🖤 Блэк (${blackCnt})</option>`;
+      if (monoCnt > 0) html += `<option value="__monochrome__">✨ Монохром (${monoCnt})</option>`;
       if (noneCnt > 0) html += `<option value="__none__">Без фона (${noneCnt})</option>`;
       [...bgCounts.entries()].sort((a, b) => b[1] - a[1]).forEach(([bgId, cnt]) => {
         const bgDef = window.CasinoNftBackdrops?.getBackdrop?.(bgId);
         const name = bgDef ? bgDef.name : bgId;
-        const tag = bgId === 'bg_50' ? ' (×3)' : '';
-        html += `<option value="${bgId}">🎨 ${name}${tag} (${cnt})</option>`;
+        html += `<option value="${bgId}">🎨 ${name} (${cnt})</option>`;
       });
       invBackdropFilterEl.innerHTML = html;
       const valid = prev === 'all' || (prev === '__black__' && blackCnt > 0) || (prev === '__monochrome__' && monoCnt > 0) || (prev === '__none__' && noneCnt > 0) || bgCounts.has(prev);

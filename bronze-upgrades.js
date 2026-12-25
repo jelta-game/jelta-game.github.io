@@ -145,15 +145,23 @@
 
   function gemSvg(cx, cy, r, color) {
     if (!color) return '';
-    return `<polygon points="${cx},${cy-r} ${cx+r*0.82},${cy} ${cx},${cy+r} ${cx-r*0.82},${cy}" fill="${color}" stroke="#FFE8B8" stroke-width="0.9"/>
-      <polygon points="${cx},${cy-r*0.58} ${cx+r*0.36},${cy-r*0.08} ${cx},${cy+r*0.2} ${cx-r*0.36},${cy-r*0.08}" fill="#fff" opacity="0.52"/>`;
+    return `<g transform="translate(${cx} ${cy}) scale(${r/10})">
+      <path d="M0 -11 9 0 0 11 -9 0Z" fill="${color}" stroke="#412415" stroke-width="3"/>
+      <path d="M0 -11 9 0 0 11 -9 0Z" fill="none" stroke="#ffe8b8" stroke-width="1.6"/>
+      <path d="M0 -10 0 10 -8 0Z" fill="#fff" opacity=".34"/>
+      <path d="M-8 0 0 10 8 0 0 3Z" fill="#250b20" opacity=".52"/>
+      <path d="M-5 -2 0 -8 3 -3 -1 -1Z" fill="#fff" opacity=".78"/></g>`;
   }
 
   function eggShell(g, p, sw = 2, customD = EGG_D) {
     return `<path d="${customD}" fill="${g}" stroke="${p.rim}" stroke-width="${sw}"/>
-      <path d="${customD}" fill="none" stroke="${p.dark}" stroke-width="${sw+1.4}" opacity="0.28"/>
-      <ellipse cx="46" cy="38" rx="7" ry="14" transform="rotate(-17 46 38)" fill="#ffffff" opacity="0.22"/>
-      <ellipse cx="60" cy="98" rx="18" ry="4" fill="${p.rim}" opacity="0.16"/>`;
+      <g transform="translate(60 61) scale(.91 .93) translate(-60 -61)" fill="none">
+        <path d="${customD}" stroke="${p.dark}" stroke-width="1.35" opacity=".62"/>
+        <path d="${customD}" stroke="${p.rim}" stroke-width="1" stroke-dasharray="1 3" opacity=".8"/>
+      </g>
+      ${customD === EGG_D ? `<path d="M35 55 Q39 24 61 24 Q45 28 35 55" fill="#fff8d7" opacity=".85"/>
+        <path d="M36 77 Q44 97 64 96 Q81 94 87 73 Q82 103 58 100 Q40 97 36 77" fill="${p.rim}" opacity=".36"/>
+        <path d="M78 36 Q88 50 86 74" fill="none" stroke="${p.rim}" stroke-width="1.2" opacity=".7"/>` : ''}`;
   }
 
   function rivets(pts, col) {
@@ -162,7 +170,9 @@
 
   function plinth(g, r, d) {
     return `<path d="M40,98 L80,98 L84,105 L36,105 Z" fill="${g}" stroke="${r}" stroke-width="1.5"/>
-      <line x1="42" y1="101" x2="78" y2="101" stroke="${d}" stroke-width="1.4"/>`;
+      <path d="M38 104H82L80 101H40Z" fill="${d}" opacity=".72"/>
+      <path d="M41 100H79 M46 103H74" stroke="${r}" stroke-width=".85"/>
+      <path d="M55 100H65L60 104Z" fill="#fff1bc"/>`;
   }
 
   function renderSculptedEgg(shape, g, p, gem) {
@@ -735,8 +745,9 @@
 
   function renderSvg(def, size = 72) {
     if (!def || !def.upgradedBronze) return '';
-    const p = PALETTES[def.bronzePalette] || PALETTES.raw;
     const tier = def.bronzeTier || 1;
+    const metal = PALETTES[def.bronzePalette] || PALETTES.raw;
+    const p = tier >= 8 ? { ...metal, rim: '#ffda86' } : metal;
     const gid = `bzu${def.bronzeNum}_${++svgUidCounter}`;
     let aura = '';
     if (tier >= 5) {
@@ -753,14 +764,16 @@
     const art = renderSculptedEgg(def.bronzeShape, `url(#${gid})`, p, def.bronzeGem);
     return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
-        <radialGradient id="${gid}" cx="35%" cy="27%" r="72%">
-          <stop offset="0%" stop-color="${p.hi}"/><stop offset="54%" stop-color="${p.mid}"/><stop offset="100%" stop-color="${p.dark}"/>
+        <radialGradient id="${gid}" cx="50%" cy="48%" fx="29%" fy="19%" r="58%">
+          <stop stop-color="${p.rim}"/><stop offset=".2" stop-color="${p.hi}"/>
+          <stop offset=".5" stop-color="${p.mid}"/><stop offset=".8" stop-color="${p.dark}"/>
+          <stop offset=".94" stop-color="${p.mid}"/><stop offset="1" stop-color="${p.hi}"/>
         </radialGradient>
         <radialGradient id="${gid}A" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stop-color="${p.rim}" stop-opacity="0.9"/><stop offset="100%" stop-color="${p.mid}" stop-opacity="0"/>
         </radialGradient>
       </defs>
-      ${aura}${art}${sp}
+      ${aura}<ellipse cx="60" cy="107" rx="28" ry="3" fill="#10080a" opacity=".32"/>${art}${sp}
     </svg>`;
   }
 
@@ -860,20 +873,28 @@
   const BLACK_BACKDROP_IDS = new Set(['bg_50']);
 
   // Monochrome = backdrop color visually matches the NFT model's metal/color palette!
-  // Curated 5-6 closest visual shades per palette + bg_50 (Чёрный) for dark/black models (combo Блэк Монохром ×3.25!)
+  // Match the metal's body and reflected shades. Black stacks only on eligible models.
   const PALETTE_MONOCHROME_MAP = {
-    raw:       ['bg_08', 'bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_14'], // Сырая бронза → Пустынный шёлк, Янтарный мёд, Охра, Терракота, Какао, Кофейный бархат
-    copper:    ['bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_15', 'bg_16'], // Красная медь → Янтарный мёд, Охра, Терракота, Какао, Персик, Коралл
-    patina:    ['bg_35', 'bg_36', 'bg_39', 'bg_40', 'bg_41', 'bg_49'], // Зелёная патина → Морской туман, Бирюза Нила, Мятный иней, Нефрит, Малахит, Полярная бирюза
-    champagne: ['bg_01', 'bg_08', 'bg_09', 'bg_10', 'bg_11'],          // Шампань-бронза → Слоновая кость, Пустынный шёлк, Шафран, Янтарный мёд, Охра
-    rose:      ['bg_12', 'bg_15', 'bg_16', 'bg_19', 'bg_20', 'bg_22'], // Розовая бронза → Терракота, Персик, Коралл, Бордо, Пыльная роза, Пион
-    smoked:    ['bg_04', 'bg_05', 'bg_06', 'bg_07', 'bg_13', 'bg_14', 'bg_50'], // Копчёная тёмная → Пепел, Сланец, Графит, Сталь, Какао, Кофе, Чёрный!
-    burnished: ['bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13'],          // Полированное золото → Пустынный шёлк, Шафран, Янтарный мёд, Охра, Какао
-    corinth:   ['bg_05', 'bg_06', 'bg_07', 'bg_13', 'bg_14', 'bg_50'], // Коринфская чёрная → Сланец, Графит, Сталь, Какао, Кофе, Чёрный!
-    molten:    ['bg_09', 'bg_10', 'bg_11', 'bg_12', 'bg_16', 'bg_17'], // Расплавленная бронза → Шафран, Янтарь, Охра, Терракота, Коралл, Киноварь
-    museum:    ['bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13']           // Музейная бронза → Пустынный шёлк, Шафран, Янтарный мёд, Охра, Какао
+    raw:       ['bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_14', 'bg_15'],
+    copper:    ['bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_14', 'bg_15', 'bg_16'],
+    patina:    ['bg_35', 'bg_36', 'bg_37', 'bg_38', 'bg_39', 'bg_40', 'bg_41', 'bg_42', 'bg_43', 'bg_46', 'bg_48', 'bg_49'],
+    champagne: ['bg_01', 'bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13'],
+    rose:      ['bg_11', 'bg_12', 'bg_13', 'bg_15', 'bg_16', 'bg_17', 'bg_18', 'bg_19', 'bg_20', 'bg_21', 'bg_22'],
+    smoked:    ['bg_04', 'bg_05', 'bg_06', 'bg_07', 'bg_08', 'bg_11', 'bg_12', 'bg_13', 'bg_14', 'bg_50'],
+    burnished: ['bg_01', 'bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13', 'bg_14'],
+    corinth:   ['bg_04', 'bg_05', 'bg_06', 'bg_07', 'bg_11', 'bg_12', 'bg_13', 'bg_14', 'bg_50'],
+    molten:    ['bg_09', 'bg_10', 'bg_11', 'bg_12', 'bg_13', 'bg_15', 'bg_16', 'bg_17'],
+    museum:    ['bg_01', 'bg_08', 'bg_09', 'bg_10', 'bg_11', 'bg_13', 'bg_14']
   };
 
+  // Large colored motifs can match a second family independently of the shell.
+  const motifMatches = new Map([
+    ['am_013', ['bg_31', 'bg_32', 'bg_33', 'bg_34']],
+    ['am_055', ['bg_20', 'bg_21', 'bg_22']],
+    ['ob_063', ['bg_09', 'bg_10']],
+    ['ob_070', ['bg_09', 'bg_10']],
+    ['ob_075', ['bg_37', 'bg_38']]
+  ]);
   function getBackdropSellBonus(backdropId, nftDef = null) {
     if (!backdropId) return { pct: 0, label: '', tag: '', isBlack: false, isMonochrome: false };
     const isBlack = BLACK_BACKDROP_IDS.has(backdropId);
@@ -882,6 +903,7 @@
     const isDarkMat = Boolean(nftDef && (nftDef.amethystMat === 'plasma' || nftDef.amethystMat === 'cosmic' || nftDef.amethystMat === 'geode' || nftDef.amethystMat === 'kintsugi'));
     const isMonochrome = Boolean(
       (matches && matches.includes(backdropId)) ||
+      motifMatches.get(nftDef?.id)?.includes(backdropId) ||
       (isBlack && isDarkMat)
     );
 
