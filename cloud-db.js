@@ -475,10 +475,12 @@
     const gp = Number(s.gamesPlayed) || 0;
     const cl = Number(s.clicks) || 0;
     const nftsLen = Array.isArray(s.nfts) ? s.nfts.length : 0;
-    return (bal === 1000 || bal === 0) && gp === 0 && cl === 0 && nftsLen === 0;
+    return (bal === 1000 || bal === 0) && gp === 0 && cl === 0 && nftsLen === 0 &&
+      !s.studioAvatars?.length && !s.duelNet;
   };
 
   function buildPlayerPayload() {
+    CasinoApp.migrateStudioAvatars?.();
     const st = CasinoApp.getState();
     const pinnedIds = (st.profile.pinnedNfts || [])
       .map(uid => st.nfts.find(x => x.uid === uid)?.id)
@@ -511,6 +513,19 @@
       fullSave: slimSave,
       updatedAt: ts
     };
+  }
+
+  // Firebase RTDB strictly rejects any JSON object key containing . $ # [ ] / (HTTP 400).
+  // Sanitize recursively right before PUT so dirty keys like "$GRAM" can NEVER freeze cloud saving!
+  function sanitizeFirebaseKeys(val) {
+    if (val === null || val === undefined || typeof val !== 'object') return val;
+    if (Array.isArray(val)) return val.map(sanitizeFirebaseKeys);
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      const safeKey = String(k).replace(/[.$#[\]/]/g, '').trim() || '_';
+      out[safeKey] = sanitizeFirebaseKeys(v);
+    }
+    return out;
   }
 
   function getNftEffectivePrice(item) {
@@ -577,6 +592,38 @@
   let queuedSync = false;
   let syncWaiters = [];
 
+  // Conditional writes prevent an open Mini App from undoing a Telegram duel.
+  let playerVersion = null;
+  async function versionForSave(url) {
+    const state = CasinoApp.getState();
+    if (playerVersion?.url === url && playerVersion.net === (state.duelNet || 0)) return playerVersion.tag;
+    const res = await fetch(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store'});
+    const tag = res.headers.get('etag');
+    if (!res.ok || !tag) throw Error('Cannot verify cloud save');
+    const player = await res.json();
+    if (player?.revoked || player?.duelLock?.until > Date.now() ||
+        player?.id && player.id !== playerId) throw Error('Profile unavailable');
+    const cloud = player?.fullSave;
+    if (cloud && (cloud.duelNet || 0) !== (state.duelNet || 0)) {
+      const balance = state.balance + (cloud.duelNet || 0) - (state.duelNet || 0);
+      if (!Number.isSafeInteger(balance) || balance < 0) {
+        CasinoApp.applyRemoteState(cloud,player.updatedAt);
+        CasinoApp.toast('Баланс изменился в дуэли. Загружено серверное сохранение.');
+      } else {
+        const history = state.gameHistory || [];
+        const missing = (cloud.gameHistory || []).filter(op => op.game === 'Дуэль' &&
+          !history.some(local => local.game === op.game && local.t === op.t));
+        CasinoApp.applyRemoteState({...state, balance, duelNet:cloud.duelNet || 0,
+          saveRev:Math.max(state.saveRev || 0,cloud.saveRev || 0)+1,
+          peakBalance:Math.max(balance,state.peakBalance || 0,cloud.peakBalance || 0),
+          totalOperations:(state.totalOperations || 0)+missing.length,
+          gameHistory:[...missing,...history].sort((a,b)=>b.t-a.t).slice(0,1000)
+        }, Math.max(Date.now(),player.updatedAt || 0));
+      }
+    }
+    return tag;
+  }
+
   async function syncNow(opts = {}) {
     if (!isCloudConfigured()) return false;
     if (!initialPullDone && !opts.force) {
@@ -590,29 +637,32 @@
       return new Promise(resolve => { syncWaiters.push(resolve); });
     }
     isSyncingNow = true;
-    const revAtStart = Number(CasinoApp.getState().saveRev) || 0;
-    const playerBody = JSON.stringify(buildPlayerPayload());
-    const lbBody = JSON.stringify(buildLeaderboardPayload());
-    // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
-    const useKeepalivePlayer = Boolean(opts.keepalive) && playerBody.length < 60000;
-    const useKeepaliveLb = Boolean(opts.keepalive) && lbBody.length < 60000;
     let ok = false;
     try {
-      const [pRes] = await Promise.all([
-        fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json?print=silent`, {
+      const url = `${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`;
+      const tag = await versionForSave(url);
+      const revAtStart = Number(CasinoApp.getState().saveRev) || 0;
+      const net = CasinoApp.getState().duelNet || 0;
+      const playerBody = JSON.stringify(sanitizeFirebaseKeys(buildPlayerPayload()));
+      const lbBody = JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()));
+      // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
+      const useKeepalivePlayer = Boolean(opts.keepalive) && playerBody.length < 60000;
+      const useKeepaliveLb = Boolean(opts.keepalive) && lbBody.length < 60000;
+      const pRes = await fetch(url, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'If-Match':tag, 'X-Firebase-ETag':'true' },
           keepalive: useKeepalivePlayer,
           body: playerBody
-        }),
-        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
+        });
+      const newTag = pRes.headers.get('etag');
+      playerVersion = pRes.ok && newTag ? {url,tag:newTag,net} : null;
+      if (pRes.ok) {
+        await fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           keepalive: useKeepaliveLb,
           body: lbBody
-        }).catch(() => null)
-      ]);
-      if (pRes && pRes.ok) {
+        }).catch(() => null);
         ok = true;
         const curRev = Number(CasinoApp.getState().saveRev) || 0;
         if (curRev <= revAtStart) {
@@ -667,7 +717,7 @@
         const tsRes = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}/updatedAt.json`, { cache: 'no-store' });
         if (!tsRes.ok) return false;
         const remoteTs = Number(await tsRes.json()) || 0;
-        if (!remoteTs || remoteTs <= localTsCheck + 1500) {
+        if (!remoteTs || remoteTs <= localTsCheck) {
           return false;
         }
       }
@@ -731,6 +781,7 @@
         (cloudOps > bootLocalOps)
       );
       const shouldAdoptCloud = Boolean(data.fullSave) && !cloudIsEmpty && !localHasUnsyncedAdvance && (
+        (data.fullSave.duelNet || 0) !== (st.duelNet || 0) ||
         (isStartup && (window.__jeltaMigrated || localIsEmpty || localTs === 0 || cloudHasMoreProgress || (cloudRev > 0 && bootLocalRev === 0) || (cloudTs > localTs + 1500))) ||
         (!isStartup && ((cloudRev > 0 && localRevNow > 0) ? (cloudRev > localRevNow) : (cloudTs > localTs + 2500)))
       );
@@ -761,7 +812,7 @@
           fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(buildLeaderboardPayload())
+            body: JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()))
           }).catch(() => {});
         }
       } else {
@@ -773,7 +824,7 @@
           fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(buildLeaderboardPayload())
+            body: JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()))
           }).catch(() => {});
         }
       }
@@ -1440,7 +1491,7 @@
             st.nfts.push(inst);
           });
           CasinoApp.saveState();
-          window.CasinoNFTs?.refreshAll();
+          try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
           recvParts.push(`NFT ${incomingNfts.map(n => `«${n.name || n.id}»`).join(', ')}`);
           autoCreditedAny = true;
         }
@@ -3511,11 +3562,11 @@
       selectEl.innerHTML = '<option value="">— Выбрать из топа —</option>';
       [...cachedPlayers]
         .filter(p => Number(p.shortId) !== 716)
-        .sort((a, b) => ((b.balance || 0) + (b.nftWorth || 0)) - ((a.balance || 0) + (a.nftWorth || 0)))
+        .sort((a, b) => calcPlayerNetWorth(b) - calcPlayerNetWorth(a))
         .forEach(p => {
           const opt = document.createElement('option');
           opt.value = String(p.shortId);
-          opt.textContent = `#${p.shortId} ${p.nick || 'Игрок'} • ${CasinoApp.formatNum((p.balance || 0) + (p.nftWorth || 0))} 🥚`;
+          opt.textContent = `#${p.shortId} ${p.nick || 'Игрок'} • ${CasinoApp.formatNum(calcPlayerNetWorth(p))} 🥚`;
           selectEl.appendChild(opt);
         });
       if (cur) selectEl.value = cur;
@@ -3541,7 +3592,9 @@
         if (nameEl) nameEl.textContent = `${p.nick || ('Игрок ' + num)} (#${num})${p.hidden ? ' [СКРЫТ]' : ''}`;
         if (statsEl) {
           const woodBanTag = (Number(p.woodEggBanUntil) || 0) > serverNow() ? ' • 🚫 Бан яйца' : '';
-          statsEl.textContent = `Баланс: ${CasinoApp.formatNum(p.balance || 0)} 🥚 • NFT: ${CasinoApp.formatNum(p.nftWorth || 0)} 🥚 • Игр: ${p.gamesPlayed || 0} • 🪵 Кликов: ${CasinoApp.formatNum(p.woodEggClicksV2 || 0)}${woodBanTag}`;
+          const liveNftWorth = calcPlayerNftWorth(p);
+          const liveNetWorth = calcPlayerNetWorth(p);
+          statsEl.textContent = `Капитал: ${CasinoApp.formatNum(liveNetWorth)} 🥚 (Баланс: ${CasinoApp.formatNum(p.balance || 0)} • NFT: ${CasinoApp.formatNum(liveNftWorth)}) • Игр: ${p.gamesPlayed || 0} • 🪵 Кликов: ${CasinoApp.formatNum(p.woodEggClicksV2 || 0)}${woodBanTag}`;
         }
         if (targetOpsListEl) {
           const ops = Array.isArray(p.recentOps) ? p.recentOps : (p.recentOps && typeof p.recentOps === 'object' ? Object.values(p.recentOps) : []);

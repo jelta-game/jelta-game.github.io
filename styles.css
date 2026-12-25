@@ -215,12 +215,33 @@ body.has-farm-fs::before {
 .profile-pill:hover { border-color: var(--border-strong); background: var(--surface-2); }
 
 .profile-avatar-mini {
+  flex: none;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
   width: 28px;
   height: 28px;
   border-radius: 6px;
   overflow: hidden;
   display: grid;
   place-items: center;
+}
+#headerAvatar > svg, #headerAvatar > .nft-avatar-tile {
+  display: flex;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: inherit;
+}
+#headerAvatar .nft-avatar-tile > svg { width: 94%; height: 94%; flex: none; }
+#panel-gram .gram-title-row { flex-wrap: wrap; }
+#panel-gram .gpos-stat strong { font-variant-numeric: tabular-nums; }
+#gramFee { color: #ffba83; }
+#gramBreakEven { color: #65e6fc; }
+@media (max-width: 520px) {
+  #panel-gram .card-header { flex-wrap: wrap; }
+  #panel-gram .gram-title-row { min-width: 0; gap: 6px; }
+  #panel-gram .gram-position-bar { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 6px; padding: 12px; }
+  #panel-gram .gram-position-bar.hidden { display:none; }
+  #panel-gram .gpos-stat strong { overflow-wrap: anywhere; font-size: .79rem; }
+  #panel-gram #gramCloseBtn { grid-column: 1 / -1; width: 100%; }
 }
 
 .profile-nick {

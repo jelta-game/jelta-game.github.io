@@ -144,6 +144,23 @@ const CasinoApp = (() => {
     }
   } catch (_) {}
 
+  // Keep the original serial, background, artwork reference and last claim time.
+  function migrateStudioAvatars() {
+    if (!Array.isArray(state.studioAvatars)) state.studioAvatars = [];
+    if (!state.nfts.some(n => n?.id?.startsWith('custom_'))) return;
+    const seen = new Set(state.studioAvatars.map(a => a.uid || a.id));
+    const moved = new Set();
+    state.nfts = state.nfts.filter(n => {
+      if (!n?.id?.startsWith('custom_')) return true;
+      moved.add(n.uid);
+      if (!seen.has(n.uid || n.id)) state.studioAvatars.push(n);
+      seen.add(n.uid || n.id);
+      return false;
+    });
+    state.profile.pinnedNfts = (state.profile.pinnedNfts || []).filter(uid => !moved.has(uid));
+  }
+  migrateStudioAvatars();
+
   // Hashed account check (no plaintext transfer code exposed in client JS!)
   const SPECIAL_HASH = '25fb05ed3f6759193f186729712d803c8648de21c543832076f76483208698b0';
   let isSpecialAccount = false;
@@ -366,6 +383,9 @@ const CasinoApp = (() => {
       };
     }
     state.nfts = Array.isArray(remoteSave.nfts) ? remoteSave.nfts : [];
+    state.studioAvatars = Array.isArray(remoteSave.studioAvatars) ? remoteSave.studioAvatars : [];
+    state.duelNet = Number(remoteSave.duelNet) || 0;
+    migrateStudioAvatars();
     state.achievements = (remoteSave.achievements && typeof remoteSave.achievements === 'object') ? remoteSave.achievements : {};
     state.seenAchievements = Array.isArray(remoteSave.seenAchievements) ? remoteSave.seenAchievements : [];
     if (remoteSave.dailyQuests && typeof remoteSave.dailyQuests === 'object') {
@@ -383,6 +403,10 @@ const CasinoApp = (() => {
     if (remoteSave.appliedAdminActions && typeof remoteSave.appliedAdminActions === 'object') {
       state.appliedAdminActions = { ...remoteSave.appliedAdminActions };
     }
+    if (remoteSave.gameStats && typeof remoteSave.gameStats === 'object') {
+      state.gameStats = { ...remoteSave.gameStats };
+    }
+    ensureGameStats();
     state.updatedAt = Number(remoteUpdatedAt) || Number(remoteSave.updatedAt) || Date.now();
 
     if (!opts.skipSave) save(true);
@@ -707,6 +731,12 @@ const CasinoApp = (() => {
     }
   }
 
+  function sanitizeStatKey(name) {
+    // Firebase RTDB rejects object keys containing . $ # [ ] / with HTTP 400 (e.g. "$GRAM")!
+    const cleaned = String(name || '').replace(/[.$#[\]/]/g, '').trim();
+    return cleaned || 'Игра';
+  }
+
   function ensureGameStats() {
     if (!state.gameStats || typeof state.gameStats !== 'object') {
       state.gameStats = {};
@@ -714,7 +744,7 @@ const CasinoApp = (() => {
         const skipOps = new Set(['Входящий перевод', 'Исходящий перевод', 'Покупка NFT', 'Продажа NFT', 'Продажа на маркете', 'Маркет NFT', 'Оффер NFT', 'Оффер принят', 'Оффер отменён', 'Вклад открыт', 'Вклад закрыт', 'Возврат средств', 'Студия NFT', 'Промокод']);
         state.gameHistory.forEach(h => {
           if (!h || !h.game || skipOps.has(h.game)) return;
-          const g = String(h.game);
+          const g = sanitizeStatKey(h.game);
           const b = Math.max(0, Math.round(Number(h.bet) || 0));
           const p = Math.max(0, Math.round(Number(h.payout) || 0));
           if (!state.gameStats[g]) state.gameStats[g] = { plays: 0, wagered: 0, won: 0, net: 0 };
@@ -724,13 +754,41 @@ const CasinoApp = (() => {
           state.gameStats[g].net += (p - b);
         });
       }
+    } else {
+      // Migrate any legacy dirty keys (like "$GRAM") that break Firebase RTDB sync (HTTP 400)
+      let fixedDirty = false;
+      Object.keys(state.gameStats).forEach(rawKey => {
+        if (!/[.$#[\]/]/.test(rawKey)) return;
+        const safeKey = sanitizeStatKey(rawKey);
+        const src = state.gameStats[rawKey];
+        if (src && typeof src === 'object') {
+          if (!state.gameStats[safeKey]) {
+            state.gameStats[safeKey] = {
+              plays: Number(src.plays) || 0,
+              wagered: Number(src.wagered) || 0,
+              won: Number(src.won) || 0,
+              net: Number(src.net) || 0
+            };
+          } else {
+            state.gameStats[safeKey].plays += Number(src.plays) || 0;
+            state.gameStats[safeKey].wagered += Number(src.wagered) || 0;
+            state.gameStats[safeKey].won += Number(src.won) || 0;
+            state.gameStats[safeKey].net += Number(src.net) || 0;
+          }
+        }
+        delete state.gameStats[rawKey];
+        fixedDirty = true;
+      });
+      if (fixedDirty) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
     }
     return state.gameStats;
   }
   function addGameStat(gameName, bet, payout) {
     if (!gameName) return;
     const gs = ensureGameStats();
-    const g = String(gameName);
+    const g = sanitizeStatKey(gameName);
     const b = Math.max(0, Math.round(Number(bet) || 0));
     const p = Math.max(0, Math.round(Number(payout) || 0));
     if (!gs[g]) gs[g] = { plays: 0, wagered: 0, won: 0, net: 0 };
@@ -832,7 +890,7 @@ const CasinoApp = (() => {
         const m = detail.match(/×([\d.]+)/);
         if (m && Number(m[1]) >= 10) unlockAchievement('plinko_10');
       }
-      if (gameName === '$GRAM') {
+      if (gameName === '$GRAM' || gameName === 'GRAM') {
         const m = detail.match(/\+([\d.]+)%/);
         if (m && Number(m[1]) >= 100) unlockAchievement('gram_100');
       }
@@ -1758,6 +1816,7 @@ const CasinoApp = (() => {
 
   return {
     getState: () => state,
+    migrateStudioAvatars,
     saveState: save,
     applyRemoteState,
     getBalance,

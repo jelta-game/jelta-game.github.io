@@ -106,8 +106,12 @@
     if (changed) CasinoApp.saveState();
   }
 
+  const STUDIO_CUTOFF = 1798236389059;
+  const holdItems = st => [...(st.nfts || []), ...(st.studioAvatars || [])];
   function calcHoldAccrued(item, def, now = getNow()) {
     if (!item || !def) return 0;
+    if (def.avatarOnly) return 0;
+    if (def.custom) now = Math.min(now, STUDIO_CUTOFF);
     const start = Number(item.holdAt) || now;
     const elapsed = Math.max(0, Math.min(HOLD_MAX_DAYS * DAY_MS, now - start));
     if (def.custom) {
@@ -124,7 +128,7 @@
   let holdRows = new Map();
   const customHeading = document.createElement('div');
   customHeading.className = 'founder-lb-kicker';
-  customHeading.textContent = '✨ Эксклюзивные NFT';
+  customHeading.textContent = '✨ Остаток до переноса в аватарки';
   const emptyHold = document.createElement('div');
   emptyHold.className = 'activity-empty';
   emptyHold.textContent = 'У вас пока нет NFT-яиц с доходом. Купите их в магазине NFT, чтобы получать +5% в день!';
@@ -140,7 +144,7 @@
       <div class="nft-exp-main">
         <div class="nft-exp-title"><strong></strong><span class="nft-exp-serial"></span></div>
         <div class="nft-exp-sub"><span></span><span>•</span>
-          <span class="${def.custom ? 'mono-gold' : ''}">+${CasinoApp.formatNum(Math.max(1,daily))} 🥚/день</span>
+          <span>${def.custom ? 'Разовая выплата' : '+' + CasinoApp.formatNum(Math.max(1,daily)) + ' 🥚/день'}</span>
         </div>
         <div class="nft-hold-accrued">Накоплено: <strong class="mono-gold"></strong></div>
       </div>
@@ -164,9 +168,10 @@
     const now = getNow();
     const regular = [], custom = [], next = new Map();
     let total = 0;
-    for (const item of CasinoApp.getState().nfts || []) {
+    for (const item of holdItems(CasinoApp.getState())) {
       const def = CasinoNFTs.getNftDef(item?.id);
       if (!def || !((def.custom ? def.dailyYield : def.price) > 0)) continue;
+      if (def.custom && calcHoldAccrued(item,def,now)<1) continue;
       let entry = holdRows.get(item.uid);
       if (!entry || entry.def !== def || entry.serial !== item.serial || entry.bg !== item.backdropId ||
           entry.price !== def.price || entry.daily !== def.dailyYield) entry = createHoldRow(item, def);
@@ -211,7 +216,7 @@
         await window.CasinoCloud.pull();
       }
       const st = CasinoApp.getState();
-      const item = (st.nfts || []).find(x => x.uid === uid);
+      const item = holdItems(st).find(x => x.uid === uid);
       const def = item && window.CasinoNFTs ? window.CasinoNFTs.getNftDef(item.id) : null;
       if (!item || !def) { renderNftHold(); return; }
       const now = getNow();
@@ -224,7 +229,7 @@
       item.holdAt = now;
       CasinoApp.credit(accrued, true);
       const rateNote = def.custom
-        ? `+${CasinoApp.formatNum(def.dailyYield)} 🥚/день`
+        ? 'остаток до переноса'
         : `+${HOLD_DAILY_PCT}%/день`;
       CasinoApp.logOperation('Холд NFT', `${def.name} #${item.serial || '—'} (${rateNote})`, accrued);
       CasinoApp.saveState();
@@ -246,7 +251,7 @@
         await window.CasinoCloud.pull();
       }
       const st = CasinoApp.getState();
-      const list = Array.isArray(st.nfts) ? st.nfts : [];
+      const list = holdItems(st);
       const now = getNow();
       let total = 0;
       let count = 0;

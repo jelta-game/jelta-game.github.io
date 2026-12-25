@@ -1630,7 +1630,8 @@
       const parts = st.profile.avatarId.split(':');
       const reqId = parts[1] || '';
       const reqBg = parts[2] || '';
-      const stillOwns = (st.nfts || []).some(x => x && x.id === reqId && (!reqBg || (x.backdropId || '') === reqBg));
+      const owned = reqId.startsWith('custom_') ? st.studioAvatars : st.nfts;
+      const stillOwns = (owned || []).some(x => x && x.id === reqId && (!reqBg || (x.backdropId || '') === reqBg));
       if (!stillOwns) {
         st.profile.avatarId = 'count';
         CasinoApp.saveState();
@@ -1874,7 +1875,7 @@
       nftAvatarGrid.innerHTML = '';
       const seenKeys = new Set();
       const uniqueEntries = [];
-      (Array.isArray(st.nfts) ? st.nfts : []).forEach(item => {
+      [...(st.studioAvatars || []), ...(st.nfts || [])].forEach(item => {
         if (!item) return;
         const def = getNftDef(item.id);
         if (!def) return;
@@ -1894,13 +1895,22 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = `avatar-option${isAct ? ' active' : ''}`;
-          btn.innerHTML = `${renderAvatarSVG(avKey, 52)}<span>${def.name}</span>${bgDef ? `<span class="avatar-price-tag" style="opacity:0.8">🎨 ${bgDef.name}</span>` : ''}`;
+          btn.innerHTML = renderAvatarSVG(avKey, 52);
+          const label = document.createElement('span');
+          label.textContent = def.name;
+          btn.appendChild(label);
+          if (def.custom || bgDef) {
+            const tag = document.createElement('span');
+            tag.className = 'avatar-price-tag';
+            tag.textContent = def.custom ? '✨ Эксклюзив' : '🎨 ' + bgDef.name;
+            btn.appendChild(tag);
+          }
           btn.addEventListener('click', async () => {
             if (st.profile.avatarId === avKey) return;
             st.profile.avatarId = avKey;
             CasinoApp.saveState();
             CasinoAudio.chip();
-            CasinoApp.toast(`Аватар изменён на NFT «${def.name}»${bgDef ? ` (${bgDef.name})` : ''}!`, 'win');
+            CasinoApp.toast(`Установлена аватарка «${def.name}»`, 'win');
             renderProfileHeader();
             renderAvatarPicker();
             if (window.CasinoCloud && window.CasinoCloud.syncNow) {
@@ -5761,7 +5771,6 @@
   const studioNameInput = document.getElementById('studioNameInput');
   const studioRarityInput = document.getElementById('studioRarityInput');
   const studioSerialInput = document.getElementById('studioSerialInput');
-  const studioDailyYieldInput = document.getElementById('studioDailyYieldInput');
   const studioPriceInput = document.getElementById('studioPriceInput');
   const studioPatternSelect = document.getElementById('studioPatternSelect');
   const studioCardBgInput = document.getElementById('studioCardBgInput');
@@ -5783,10 +5792,7 @@
   const studioCreateBtn = document.getElementById('studioCreateBtn');
 
   function registerCustomNftDef(def) {
-    if (!def || !def.id) return;
-    const idx = NFT_CATALOG.findIndex(x => x.id === def.id);
-    if (idx === -1) NFT_CATALOG.push(def);
-    else NFT_CATALOG[idx] = def;
+    if (!def?.custom || !/^custom_[a-z0-9_]+$/i.test(def.id)) return;
     nftById.set(def.id, def);
   }
 
@@ -5860,7 +5866,7 @@
     function renderStudioBg() {
       const tmpDef = {
         id: 'studio_prev',
-        name: studioNameInput?.value.trim() || 'Новое NFT',
+        name: studioNameInput?.value.trim() || 'Моя аватарка',
         rarity: 'custom',
         rarityLabel: studioRarityInput?.value.trim() || 'Эксклюзив',
         price: 0,
@@ -5989,17 +5995,16 @@
 
     studioCreateBtn?.addEventListener('click', async () => {
       if (!(CasinoApp.isFounder && CasinoApp.isFounder())) {
-        CasinoApp.toast('Студия NFT доступна только основателю!', 'error');
+        CasinoApp.toast('Мастерская аватарок доступна только основателю!', 'error');
         return;
       }
       const name = (studioNameInput?.value || '').trim().slice(0, 26);
       if (!name) {
-        CasinoApp.toast('Введите название NFT-яйца!', 'error');
+        CasinoApp.toast('Введите название аватарки!', 'error');
         return;
       }
       const rarityLabel = (studioRarityInput?.value || '').trim().slice(0, 20) || 'Эксклюзив';
       const price = 0;
-      const dailyYield = Math.max(0, Math.min(10000000, Math.floor(Number(studioDailyYieldInput?.value) || 0)));
       const serial = Math.max(1, Math.min(10000, Math.floor(Number(studioSerialInput?.value) || (1 + Math.floor(Math.random() * 10000)))));
       const id = `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
 
@@ -6009,7 +6014,7 @@
         rarity: 'custom',
         rarityLabel,
         price,
-        dailyYield,
+        avatarOnly: true,
         c1: '#ffffff',
         c2: '#e2e8f0',
         pat: 'none',
@@ -6028,27 +6033,27 @@
 
       studioCreateBtn.disabled = true;
       try {
-        registerCustomNftDef(def);
-        saveCustomNftLocal(def);
-        try {
-          await fetch(`${getDbBase()}/custom_nfts/${encodeURIComponent(id)}.json`, {
+        const res = await fetch(`${getDbBase()}/custom_nfts/${encodeURIComponent(id)}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(def)
-          });
-        } catch (_) {}
+        });
+        if (!res.ok) throw Error('Avatar upload failed');
+        registerCustomNftDef(def);
+        saveCustomNftLocal(def);
 
         const st = CasinoApp.getState();
-        const inst = createNftInstance(def.id, serial);
-        st.nfts.push(inst);
-        CasinoApp.logOperation('Студия NFT', `Создано «${def.name}» #${serial}`, 0);
+        (st.studioAvatars ||= []).push({id,uid:id,serial});
+        CasinoApp.logOperation('Аватарки', `Создана «${def.name}» #${serial}`, 0);
         CasinoApp.saveState();
         if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
         CasinoAudio.winTier(10);
         CasinoApp.burstCrystals(35);
-        CasinoApp.toast(`✨ Создано кастомное NFT «${def.name}» #${serial}!`, 'win');
+        CasinoApp.toast(`✨ Аватарка «${def.name}» добавлена в профиль`, 'win');
         refreshAll();
-        openHoloInspector(def, serial);
+        renderAvatarPicker();
+      } catch (_) {
+        CasinoApp.toast('Не удалось сохранить аватарку. Рисунок оставлен в мастерской.', 'error');
       } finally {
         studioCreateBtn.disabled = false;
       }
@@ -6080,6 +6085,7 @@
   }
 
   function refreshAll() {
+    CasinoApp.migrateStudioAvatars?.();
     try { dedupeOwnNfts(); } catch (_) {}
     try { syncStudioVisibility(); } catch (_) {}
     try { renderProfileHeader(); } catch (_) {}

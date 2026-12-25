@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=touch1" />
+  <link rel="stylesheet" href="styles.css?v=duel1" />
   <style>
     /* Skip offscreen profile artwork while retaining each tile's measured size. */
     @supports (content-visibility: auto) and (contain-intrinsic-block-size: auto 96px) {
@@ -947,9 +947,13 @@
               <div class="gpos-stat"><span>Позиция</span><strong id="gposSide">LONG ×10</strong></div>
               <div class="gpos-stat"><span>Вход</span><strong id="gposEntry">$1.0000</strong></div>
               <div class="gpos-stat"><span>Ликвидация</span><strong class="text-danger" id="gposLiq">$0.9080</strong></div>
-              <div class="gpos-stat"><span>PnL</span><strong id="gposPnl">0 (0.0%)</strong></div>
+              <div class="gpos-stat"><span>До комиссии</span><strong id="gramGross"></strong></div>
+              <div class="gpos-stat"><span>Комиссия</span><strong id="gramFee"></strong></div>
+              <div class="gpos-stat"><span>Безубыток</span><strong id="gramBreakEven"></strong></div>
+              <div class="gpos-stat"><span>Итог</span><strong id="gposPnl">0 (0.0%)</strong></div>
               <button type="button" class="btn-primary" id="gramCloseBtn">ЗАКРЫТЬ</button>
             </div>
+            <p class="subtle-hint">Комиссия от размера позиции с плечом — 0,16% при входе и 0,02% каждые 0,6 с. Итог округляется вниз до целых яиц.</p>
           </div>
 
           <div class="surface-card">
@@ -1766,7 +1770,7 @@
         <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
       </div>
       <div class="control-block">
-        <label class="control-label">Своё NFT-яйцо на аватар <small style="color:var(--text-muted);font-weight:500">(бесплатно из ваших NFT)</small></label>
+          <label class="control-label">Мои аватарки и NFT <small style="color:var(--text-muted);font-weight:500">(бесплатная установка)</small></label>
         <div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div>
       </div>
       <div class="control-block">
@@ -2192,7 +2196,7 @@
             <button type="button" class="subtab-btn" data-sub="explorer">Обзор NFT</button>
             <button type="button" class="subtab-btn" data-sub="offers">Офферы <span class="offers-badge hidden" id="nftOffersBadge">0</span></button>
             <button type="button" class="subtab-btn" data-sub="craft" id="nftCraftTabBtn" style="color:#fb923c">🍊 Крафт</button>
-            <button type="button" class="subtab-btn hidden" data-sub="studio" id="nftStudioTabBtn">🎨 Студия</button>
+            <button type="button" class="subtab-btn hidden" data-sub="studio" id="nftStudioTabBtn">🎨 Аватарки</button>
           </div>
         </div>
         <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftModal">✕</button>
@@ -2347,7 +2351,7 @@
                 <canvas id="studioBgCanvas" width="160" height="196"></canvas>
                 <canvas id="studioDrawCanvas" width="160" height="196"></canvas>
               </div>
-              <div class="nft-name" id="studioPreviewName">Новое NFT</div>
+              <div class="nft-name" id="studioPreviewName">Моя аватарка</div>
               <div class="nft-price" id="studioPreviewPrice">Эксклюзив</div>
             </div>
             <div class="studio-draw-tools">
@@ -2366,8 +2370,8 @@
 
           <div class="studio-form-col">
             <div class="control-block">
-              <label class="control-label">Название NFT-яйца</label>
-              <input type="text" id="studioNameInput" maxlength="26" placeholder="Например: Золотой Фаундер" value="Кастомное яйцо" />
+              <label class="control-label">Название аватарки</label>
+              <input type="text" id="studioNameInput" maxlength="26" placeholder="Например, Золотой Фаундер" value="Моя аватарка" />
             </div>
             <div class="studio-two-col">
               <div class="control-block">
@@ -2379,12 +2383,9 @@
                 <input type="number" id="studioSerialInput" min="1" max="10000" value="1" />
               </div>
             </div>
+            <p class="subtle-hint">Готовую аватарку можно выбрать в профиле. Доход на неё не начисляется.</p>
             <div class="control-block">
-              <label class="control-label">Доход в день (🥚 в «Холд NFT», 0 = без дохода)</label>
-              <input type="number" id="studioDailyYieldInput" min="0" max="10000000" step="100" value="0" />
-            </div>
-            <div class="control-block">
-              <label class="control-label">Цвета карточки и яйца</label>
+              <label class="control-label">Цвета аватарки</label>
               <div class="studio-colors-row">
                 <label><span>Фон верх</span><input type="color" id="studioCardBgInput" value="#1e1b4b" /></label>
                 <label><span>Фон низ</span><input type="color" id="studioCardBg2Input" value="#12100e" /></label>
@@ -2400,7 +2401,7 @@
                 <label><span>Подпись (низ)</span><input type="color" id="studioSubColorInput" value="#e2e8f0" /></label>
               </div>
             </div>
-            <button type="button" class="btn-primary btn-large" id="studioCreateBtn" style="margin-top:8px">✨ СОЗДАТЬ NFT В ИНВЕНТАРЬ</button>
+            <button type="button" class="btn-primary btn-large" id="studioCreateBtn" style="margin-top:8px">✨ СОЗДАТЬ АВАТАРКУ</button>
           </div>
         </div>
       </div>
@@ -2868,12 +2869,12 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=touch1"></script>
+  <script src="app.js?v=duel1"></script>
   <script src="tg-app.js?v=tgbot2"></script>
   <script src="bronze-upgrades.js?v=facets1"></script>
   <script src="amethyst-upgrades.js?v=facets1"></script>
   <script src="obsidian-upgrades.js?v=facets1"></script>
-  <script src="nfts.js?v=touch1"></script>
+  <script src="nfts.js?v=duel1"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>
@@ -2882,7 +2883,7 @@
   <script src="mines.js?v=20261208v9"></script>
   <script src="plinko.js?v=20261217v3"></script>
   <script src="dice.js?v=20261208v9"></script>
-  <script src="gram.js?v=20261218v1"></script>
+  <script src="gram.js?v=duel1"></script>
   <script src="clicker.js?v=20261218v2"></script>
   <script src="match3.js?v=obsidian1"></script>
   <script src="gudetama.js?v=20261217v3"></script>
@@ -2894,10 +2895,10 @@
   <script src="flappy.js?v=20261216v4"></script>
   <script src="tower.js?v=20261217v3"></script>
   <script src="panflip.js?v=20261217v3"></script>
-  <script src="deposits.js?v=touch1"></script>
+  <script src="deposits.js?v=duel1"></script>
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=obsidian1"></script>
   <script src="kaneki-wheel.js?v=obsidian1"></script>
-  <script src="cloud-db.js?v=capital2"></script>
+  <script src="cloud-db.js?v=duel1"></script>
 </body>
 </html>

@@ -28,6 +28,9 @@
   const gposEntry = document.getElementById('gposEntry');
   const gposLiq = document.getElementById('gposLiq');
   const gposPnl = document.getElementById('gposPnl');
+  const feeEl = document.getElementById('gramFee');
+  const grossEl = document.getElementById('gramGross');
+  const breakEl = document.getElementById('gramBreakEven');
   const closeBtn = document.getElementById('gramCloseBtn');
 
   const betInput = document.getElementById('gramBetInput');
@@ -100,10 +103,13 @@
       ? (price - pos.entry) / pos.entry
       : (pos.entry - price) / pos.entry;
     const ticksHeld = Math.max(0, pos.ticks || 0);
-    const totalFeeRoe = (SPREAD_RATE + FUNDING_RATE * ticksHeld) * pos.leverage;
-    const roe = pctMove * pos.leverage - totalFeeRoe;
-    const pnl = Math.floor(pos.margin * roe);
-    return { pnl, roePct: roe * 100 };
+    const feeRate = SPREAD_RATE + FUNDING_RATE * ticksHeld;
+    const breakEven = pos.entry * (1 + (pos.side === 'long' ? feeRate : -feeRate));
+    const size = pos.margin * pos.leverage;
+    const gross = pctMove * size, fee = feeRate * size;
+    const net = gross - fee;
+    const pnl = Math.floor(net + Number.EPSILON * size * 4);
+    return { pnl, roePct: pnl / pos.margin * 100, gross, fee, breakEven };
   }
 
   function openPosition(side) {
@@ -135,11 +141,13 @@
     posBar.classList.remove('hidden');
     gposSide.textContent = `${side === 'long' ? '📈 LONG' : '📉 SHORT'} ×${leverage}`;
     gposSide.style.color = side === 'long' ? '#34d399' : '#f87171';
-    gposEntry.textContent = `$${entry.toFixed(4)}`;
+    gposEntry.textContent = `$${entry.toFixed(6)}`;
     gposLiq.textContent = `$${liqPrice.toFixed(4)}`;
     longBtn.disabled = true;
     shortBtn.disabled = true;
     updatePositionUI();
+    showQuote();
+    drawChart();
     CasinoApp.toast(`Открыт ${side.toUpperCase()} ×${leverage} на $GRAM по $${entry.toFixed(4)}!`);
   }
 
@@ -157,19 +165,21 @@
       const pseudoChance = roePct >= 150 ? 6 : roePct >= 60 ? 15 : roePct >= 25 ? 30 : 50;
       CasinoApp.celebrateWin(pseudoChance);
       CasinoApp.toast(`Сделка $GRAM закрыта в плюс! +${CasinoApp.formatNum(pnl)} яиц (+${roePct.toFixed(1)}%) 🥚`, 'win');
-    } else {
+    } else if (pnl < 0) {
       CasinoAudio.lose();
       CasinoApp.toast(`Сделка $GRAM закрыта: ${CasinoApp.formatNum(pnl)} яиц (${roePct.toFixed(1)}%)`, 'error');
-    }
+    } else CasinoApp.toast('Сделка закрыта в ноль. Маржа возвращена.');
 
     CasinoApp.recordGame(
       '$GRAM',
       `${position.side.toUpperCase()} ×${position.leverage} (${roePct >= 0 ? '+' : ''}${roePct.toFixed(1)}%)`,
       position.margin,
-      pnl > 0 ? returned : 0
+      returned
     );
 
     position = null;
+    showQuote();
+    drawChart();
     CasinoApp.setGameActive('gram', false);
     posBar.classList.add('hidden');
     longBtn.disabled = false;
@@ -217,13 +227,26 @@
 
   function updatePositionUI() {
     if (!position) return;
-    const { pnl, roePct } = calcPnl(position, currentPrice);
+    const { pnl, roePct, fee, gross, breakEven } = calcPnl(position, currentPrice);
+    grossEl.textContent = (gross > 0 ? '+' : '') + gross.toFixed(2) + ' 🥚';
+    feeEl.textContent = '−' + fee.toFixed(2) + ' 🥚';
+    const long = position.side === 'long';
+    const limit = (long ? Math.ceil : Math.floor)(breakEven * 1e6) / 1e6;
+    breakEl.textContent = (long ? '≥ $' : '≤ $') + limit.toFixed(6);
     const sign = pnl >= 0 ? '+' : '';
     gposPnl.textContent = `${sign}${CasinoApp.formatNum(pnl)} (${sign}${roePct.toFixed(1)}%)`;
     gposPnl.style.color = pnl >= 0 ? '#34d399' : '#f87171';
   }
 
   // Pure zero-edge random walk (no predictable trend or wall bounce — impossible to farm!)
+  function showQuote() {
+    priceDisplay.textContent = '$' + currentPrice.toFixed(6);
+    const ref = position ? position.entry : basePrice;
+    const pct = (currentPrice / ref - 1) * 100;
+    changePill.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%' + (position ? ' от входа' : '');
+    changePill.className = 'gram-change-pill ' + (pct >= 0 ? 'up' : 'down');
+  }
+
   function tickPrice() {
     // Symmetric Box-Muller-like noise with occasional volatility spike
     const u = (Math.random() + Math.random() + Math.random() - 1.5) * 0.011;
@@ -244,11 +267,6 @@
     prices.push(currentPrice);
     if (prices.length > MAX_POINTS) prices.shift();
 
-    // Update header readout
-    priceDisplay.textContent = `$${currentPrice.toFixed(4)}`;
-    const chPct = ((currentPrice - basePrice) / basePrice) * 100;
-    changePill.textContent = `${chPct >= 0 ? '+' : ''}${chPct.toFixed(2)}%`;
-    changePill.className = `gram-change-pill ${chPct >= 0 ? 'up' : 'down'}`;
 
     // Check active position PnL & Liquidation (also liquidate if funding + loss drops equity <= 0)
     if (position) {
@@ -264,6 +282,7 @@
       }
     }
 
+    showQuote();
     if (!gramPanelEl || gramPanelEl.classList.contains('active')) {
       drawChart();
     }
@@ -288,9 +307,10 @@
     // Min/max price scaling (include entry & liqPrice if close enough)
     let minP = Math.min(...prices);
     let maxP = Math.max(...prices);
+    const threshold = position && calcPnl(position,currentPrice).breakEven;
     if (position) {
-      minP = Math.min(minP, position.entry, position.liqPrice);
-      maxP = Math.max(maxP, position.entry, position.liqPrice);
+      minP = Math.min(minP, position.entry, position.liqPrice, threshold);
+      maxP = Math.max(maxP, position.entry, position.liqPrice, threshold);
     }
     const span = Math.max(0.02, maxP - minP);
     minP -= span * 0.14;
@@ -316,7 +336,7 @@
     }
 
     // Price line color
-    const isUp = prices[prices.length - 1] >= prices[0];
+    const isUp = currentPrice >= (position ? position.entry : basePrice);
     const lineColor = isUp ? '#22C55E' : '#EF4444';
 
     // Area gradient under curve
@@ -361,7 +381,15 @@
       ctx.lineTo(w - padR, ey);
       ctx.stroke();
       ctx.fillStyle = '#F5C518';
-      ctx.fillText(`ВХОД $${position.entry.toFixed(3)}`, padL + 6, ey - 5);
+      ctx.fillText(`ВХОД $${position.entry.toFixed(4)}`, padL + 6, ey - 5);
+      const by = toY(threshold);
+      ctx.strokeStyle = ctx.fillStyle = '#65e6fc';
+      ctx.setLineDash([3,5]);
+      ctx.beginPath();
+      ctx.moveTo(padL,by);
+      ctx.lineTo(w-padR,by);
+      ctx.stroke();
+      ctx.fillText('БЕЗУБЫТОК $' + threshold.toFixed(5), w-padR-160, by-5);
 
       const ly = toY(position.liqPrice);
       ctx.strokeStyle = '#EF4444';
@@ -389,6 +417,8 @@
   }
 
   updateOrderPreview();
+  showQuote();
+  window.addEventListener('jelta:tabchange', e => { if (e.detail.tab === 'gram') drawChart(); });
   drawChart();
   setInterval(tickPrice, 600);
 })();
