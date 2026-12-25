@@ -4541,8 +4541,8 @@
     }
   });
 
-  const MARKET_NOTIFY_URL = 'https://jelta.makarsmirnov2010.workers.dev/api/market-notify';
-  const MARKET_UPDATE_URL = 'https://jelta.makarsmirnov2010.workers.dev/api/market-update';
+  const MARKET_NOTIFY_URL = 'https://jelta.makarminkov2010.workers.dev/api/market-notify';
+  const MARKET_UPDATE_URL = 'https://jelta.makarminkov2010.workers.dev/api/market-update';
 
   function notifyMarketStatusChange(listingId, action) {
     try {
