@@ -1,6 +1,6 @@
-// JELTA — Yolk & White ("Желток и Белок") 3D Coin Flip — Eggs (x1.98) or Unlimited NFTs (x2), Exact 99% RTP + 1% Bank
+// Equal-probability outcomes, 100% RTP.
 (() => {
-  const MULT = 1.98;
+  const MULT = 2;
   const coinWrap = document.getElementById('coinFlipWrap');
   const coin3D = document.getElementById('coinFlip3D');
   const statusEl = document.getElementById('coinStatus');
@@ -218,14 +218,13 @@
           return;
         }
         stakedNfts.push({ uid: item.uid, backdropId: item.backdropId || null, id: item.id, serial: Number(item.serial) || 0, name: def.name, price: def.price });
-        bet += def.price;
+        bet += window.CasinoNFTs.getInstantSellQuote(item,def).grossPrice;
       }
       if (stakedNfts.length === 0) return;
       const removeSet = new Set(stakedNfts.map(x => x.uid));
       st.nfts = st.nfts.filter(x => !removeSet.has(x.uid));
       st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !removeSet.has(u));
       selectedNftUids.clear();
-      CasinoApp.addBankCommission(bet);
       CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();
       if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
@@ -239,7 +238,6 @@
         CasinoApp.toast('Недостаточно золотых яиц!', 'error');
         return;
       }
-      CasinoApp.addBankCommission(bet);
     }
 
     flipping = true;
@@ -253,8 +251,8 @@
     let isWin = false;
     let resultSide = 'yolk';
     if (isNftRound) {
-      // Exact 99% RTP for x2 NFT payout (0.495 * 2 = 0.99)
-      isWin = Math.random() < 0.495;
+
+      isWin = Math.random() < 0.5;
       resultSide = isWin ? chosenSide : (chosenSide === 'yolk' ? 'white' : 'yolk');
     } else {
       resultSide = Math.random() < 0.5 ? 'yolk' : 'white';
@@ -292,12 +290,12 @@
             : (id, ser) => ({ uid: `${id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id, serial: ser || (1 + Math.floor(Math.random() * 10000)) });
           stakedNfts.forEach(item => {
             st.nfts.push(createInst(item.id, item.serial, item.backdropId));
-            st.nfts.push(createInst(item.id));
+            st.nfts.push(createInst(item.id, null, item.backdropId));
           });
           CasinoApp.saveState();
           if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();
           if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
-          CasinoApp.celebrateWin(49.5);
+          CasinoApp.celebrateWin(50);
           statusEl.className = 'slot-status win';
           statusEl.textContent = `ВЫПАЛ ${sideRu.toUpperCase()}! ПОЛУЧЕНО ${count * 2} NFT (×2)!`;
           CasinoApp.toast(`Желток и Белок: выиграно ${count * 2} NFT (×2)!`, 'win');
@@ -321,7 +319,7 @@
           statusEl.className = 'slot-status lose';
           statusEl.textContent = `ВЫПАЛ ${sideRu.toUpperCase()} — МИМО!`;
         }
-        CasinoApp.recordGame('Желток и Белок', `${sideRu} (${isWin ? '×1.98' : 'мимо'})`, bet, payout);
+        CasinoApp.recordGame('Желток и Белок', `${sideRu} (${isWin ? '×2' : 'мимо'})`, bet, payout);
       }
 
       flipping = false;

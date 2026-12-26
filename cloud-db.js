@@ -1,4 +1,4 @@
-// Cloud JSON Database (Firebase Realtime Database) — Leaderboard, 3-Digit IDs, Mail/Transfers (Eggs & NFTs), Bank Safe (4% RTP)
+// Cloud JSON Database (Firebase Realtime Database) — Leaderboard, 3-Digit IDs, Mail/Transfers (Eggs & NFTs)
 (() => {
   const CLOUD_JSON_DB_URL = 'https://jelta-v2-default-rtdb.firebaseio.com';
   const cleanBaseUrl = () => CLOUD_JSON_DB_URL.replace(/\/+$/, '');
@@ -430,13 +430,6 @@
     if (mailNoteModalBody) mailNoteModalBody.textContent = noteText;
     CasinoApp.openModal('mailNoteModal');
   }
-
-  // Bank Vault DOM
-  const headerBankVal = document.getElementById('headerBankVal');
-  const vaultAmountDisplay = document.getElementById('vaultAmountDisplay');
-  const vaultDialsEl = document.getElementById('vaultDials');
-  const vaultStatusEl = document.getElementById('vaultStatus');
-  const vaultCrackBtn = document.getElementById('vaultCrackBtn');
 
   function resolveDisplayNick(nick, sid) {
     const clean = String(nick || '').trim();
@@ -1751,252 +1744,6 @@
     fetchAndRenderMyPromos();
   });
 
-  // ==================== BANK VAULT (1% RTP COMMISSION + 6-DIGIT SAFE, 67,000 SEED) ====================
-  async function hashVaultCode(codeStr) {
-    const enc = new TextEncoder().encode(`jelta_vault_v2:${codeStr}`);
-    if (window.crypto && crypto.subtle) {
-      const buf = await crypto.subtle.digest('SHA-256', enc);
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-    return `fallback_${codeStr}`;
-  }
-
-  const VAULT_LOCKDOWN_MS = 5 * 60 * 1000; // 5-minute lockdown after any crack
-  let bankState = { balance: 67000, codeHash: null, code: null, crackedCodeHash: null, lastCrackedAt: 0, seeded67k: false };
-  try {
-    const localBank = JSON.parse(localStorage.getItem(LOCAL_BANK_KEY));
-    if (localBank && typeof localBank.balance === 'number') {
-      bankState = { ...bankState, ...localBank };
-      if (!bankState.seeded67k && bankState.balance < 67000) {
-        bankState.balance = 67000;
-        bankState.seeded67k = true;
-      }
-    }
-  } catch (_) {}
-
-  let dialValues = [0, 0, 0, 0, 0, 0];
-
-  function renderBankUI() {
-    if (headerBankVal) headerBankVal.textContent = CasinoApp.formatNum(bankState.balance);
-    if (vaultAmountDisplay) vaultAmountDisplay.textContent = CasinoApp.formatNum(bankState.balance);
-  }
-
-  function buildVaultDials() {
-    if (!vaultDialsEl) return;
-    vaultDialsEl.innerHTML = '';
-    for (let i = 0; i < 6; i++) {
-      const col = document.createElement('div');
-      col.className = 'vault-dial';
-      col.innerHTML = `
-        <button type="button" class="dial-arrow up" data-i="${i}">▲</button>
-        <div class="dial-drum" id="vaultDigit_${i}">${dialValues[i]}</div>
-        <button type="button" class="dial-arrow down" data-i="${i}">▼</button>
-      `;
-      col.querySelector('.up').addEventListener('click', () => stepDial(i, 1));
-      col.querySelector('.down').addEventListener('click', () => stepDial(i, -1));
-      col.querySelector('.dial-drum').addEventListener('click', () => stepDial(i, 1));
-      vaultDialsEl.appendChild(col);
-    }
-  }
-
-  function stepDial(idx, dir) {
-    dialValues[idx] = (dialValues[idx] + dir + 10) % 10;
-    const el = document.getElementById(`vaultDigit_${idx}`);
-    if (el) {
-      el.textContent = String(dialValues[idx]);
-      el.classList.remove('dial-spin');
-      void el.offsetWidth;
-      el.classList.add('dial-spin');
-    }
-    CasinoAudio.tick();
-  }
-
-  async function syncBankFromCloud() {
-    if (!isCloudConfigured()) return;
-    try {
-      const res = await fetch(`${cleanBaseUrl()}/bank.json`, { cache: 'no-store' });
-      const data = await res.json();
-      if (data && typeof data.balance === 'number') {
-        bankState.balance = data.seeded67k ? data.balance : Math.max(data.balance, 67000);
-        bankState.codeHash = (typeof data.codeHash === 'string' && data.codeHash.length > 10) ? data.codeHash : null;
-        bankState.crackedCodeHash = (typeof data.crackedCodeHash === 'string' && data.crackedCodeHash.length > 10) ? data.crackedCodeHash : null;
-        bankState.lastCrackedAt = Number(data.lastCrackedAt) || 0;
-        const rawCode = (data.code !== undefined && data.code !== null) ? String(data.code).trim().padStart(6, '0') : null;
-        bankState.code = (rawCode && /^\d{6}$/.test(rawCode)) ? rawCode : null;
-        const needSeedPush = !data.seeded67k;
-        bankState.seeded67k = true;
-        localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(bankState));
-        renderBankUI();
-        if (needSeedPush) {
-          const payload = { balance: bankState.balance, seeded67k: true };
-          if (bankState.codeHash) payload.codeHash = bankState.codeHash;
-          else if (bankState.code) payload.codeHash = await hashVaultCode(bankState.code);
-          await fetch(`${cleanBaseUrl()}/bank.json`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          }).catch(() => {});
-        }
-      } else {
-        // Initialize bank in Firebase with 67,000 and hashed random 6-digit code
-        const rndCode = String(100000 + Math.floor(Math.random() * 900000));
-        bankState = { balance: 67000, codeHash: await hashVaultCode(rndCode), code: null, crackedCodeHash: null, lastCrackedAt: 0, seeded67k: true };
-        localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(bankState));
-        renderBankUI();
-        await fetch(`${cleanBaseUrl()}/bank.json`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ balance: 67000, codeHash: bankState.codeHash, seeded67k: true })
-        }).catch(() => {});
-      }
-    } catch (_) {}
-  }
-
-  let bankSyncTimer = null;
-  let pendingBankFee = 0;
-  function addBankFee(fee) {
-    fee = Math.max(0, Math.round(fee));
-    if (fee <= 0) return;
-    bankState.balance += fee;
-    pendingBankFee += fee;
-    localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(bankState));
-    renderBankUI();
-    if (!isCloudConfigured()) return;
-    if (bankSyncTimer) clearTimeout(bankSyncTimer);
-    bankSyncTimer = setTimeout(async () => {
-      const delta = pendingBankFee;
-      if (delta <= 0) return;
-      pendingBankFee = 0;
-      try {
-        // Always read fresh cloud balance first so stale clients NEVER overwrite a cracked (0) vault
-        const res = await fetch(`${cleanBaseUrl()}/bank.json`, { cache: 'no-store' });
-        const cur = res.ok ? await res.json() : null;
-        const cloudBal = (cur && typeof cur.balance === 'number') ? cur.balance : 0;
-        const nextBal = Math.max(0, cloudBal) + delta;
-        bankState.balance = nextBal;
-        localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(bankState));
-        renderBankUI();
-        await fetch(`${cleanBaseUrl()}/bank.json`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ balance: nextBal, seeded67k: true })
-        });
-      } catch (_) {
-        pendingBankFee += delta;
-      }
-    }, 800);
-  }
-
-  if (vaultCrackBtn) {
-    vaultCrackBtn.addEventListener('click', async () => {
-      if (vaultCrackBtn.disabled) return;
-      vaultCrackBtn.disabled = true;
-      try {
-        if (bankSyncTimer) { clearTimeout(bankSyncTimer); bankSyncTimer = null; }
-        pendingBankFee = 0;
-        await syncBankFromCloud();
-        const entered = dialValues.join('');
-        const enteredHash = await hashVaultCode(entered);
-
-        // Block immediate re-crack during security lockdown
-        const sinceCrack = Date.now() - (Number(bankState.lastCrackedAt) || 0);
-        if (bankState.lastCrackedAt && sinceCrack >= 0 && sinceCrack < VAULT_LOCKDOWN_MS) {
-          const leftSec = Math.ceil((VAULT_LOCKDOWN_MS - sinceCrack) / 1000);
-          const mins = Math.floor(leftSec / 60);
-          const secs = leftSec % 60;
-          CasinoAudio.lose();
-          vaultStatusEl.style.color = '#F87171';
-          vaultStatusEl.textContent = `Сейф недавно взломали — замок заблокирован ещё на ${mins}м ${secs}с.`;
-          return;
-        }
-
-        // Block reusing a code that already cracked the vault (even if server env var hasn't been rotated yet)
-        if (bankState.crackedCodeHash && enteredHash === bankState.crackedCodeHash) {
-          CasinoAudio.lose();
-          vaultStatusEl.style.color = '#F87171';
-          vaultStatusEl.textContent = 'Этот код уже использован — сейф перекодирован!';
-          vaultDialsEl.classList.remove('vault-shake');
-          void vaultDialsEl.offsetWidth;
-          vaultDialsEl.classList.add('vault-shake');
-          return;
-        }
-
-        // Try server-side Netlify Function first (100% hidden from browser & Firebase if VAULT_SECRET_CODE is set)
-        let isMatch = false;
-        let checkedOnServer = false;
-        try {
-          const srvRes = await fetch('/.netlify/functions/vault', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code: entered })
-          });
-          if (srvRes.ok) {
-            const srvData = await srvRes.json();
-            if (srvData && srvData.configured) {
-              checkedOnServer = true;
-              isMatch = Boolean(srvData.ok);
-            }
-          }
-        } catch (_) {}
-
-        if (!checkedOnServer) {
-          isMatch = (bankState.codeHash && enteredHash === bankState.codeHash) ||
-                    (bankState.code && entered === String(bankState.code));
-        }
-
-        if (isMatch) {
-          const prize = bankState.balance;
-          if (prize <= 0) {
-            vaultStatusEl.style.color = '#F87171';
-            vaultStatusEl.textContent = 'Код верный, но сейф пока пуст!';
-            return;
-          }
-          // Crack success! Rotate code & lock vault in Firebase BEFORE crediting
-          const nextCode = String(100000 + Math.floor(Math.random() * 900000));
-          const nextHash = await hashVaultCode(nextCode);
-          const crackTime = Date.now();
-          if (isCloudConfigured()) {
-            const putRes = await fetch(`${cleanBaseUrl()}/bank.json`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                balance: 0,
-                codeHash: nextHash,
-                crackedCodeHash: enteredHash,
-                lastCrackedAt: crackTime,
-                seeded67k: true
-              })
-            });
-            if (!putRes.ok) {
-              vaultStatusEl.style.color = '#F87171';
-              vaultStatusEl.textContent = 'Ошибка связи с банком, попробуйте ещё раз.';
-              return;
-            }
-          }
-          bankState = { balance: 0, codeHash: nextHash, code: null, crackedCodeHash: enteredHash, lastCrackedAt: crackTime, seeded67k: true };
-          localStorage.setItem(LOCAL_BANK_KEY, JSON.stringify(bankState));
-          renderBankUI();
-
-          CasinoApp.credit(prize, true);
-          CasinoApp.celebrateWin(0.1, { skipPercent: true, kicker: 'СЕЙФ БАНКА', title: 'СЕЙФ ВЗЛОМАН!' });
-          vaultStatusEl.style.color = '#4ADE80';
-          vaultStatusEl.textContent = `СЕЙФ ВЗЛОМАН! Забрано +${CasinoApp.formatNum(prize)} золотых яиц!`;
-          CasinoApp.recordGame('Сейф Банка', 'взлом кода 6 цифр', 0, prize);
-          CasinoApp.toast(`СЕЙФ ВЗЛОМАН! Вы забрали весь банк: +${CasinoApp.formatNum(prize)}!`, 'win');
-        } else {
-          CasinoAudio.lose();
-          vaultStatusEl.style.color = '#F87171';
-          vaultStatusEl.textContent = `Код ${entered} неверный — замок сейфа заперт.`;
-          vaultDialsEl.classList.remove('vault-shake');
-          void vaultDialsEl.offsetWidth;
-          vaultDialsEl.classList.add('vault-shake');
-        }
-      } finally {
-        vaultCrackBtn.disabled = false;
-      }
-    });
-  }
-
   // Account ID copy & cloud load
   if (copyIdBtn) {
     copyIdBtn.addEventListener('click', () => {
@@ -2143,7 +1890,7 @@
 
     const totalEggsBudget = eggsVal * maxUses;
     const totalWorth = totalEggsBudget + (nftDef ? nftDef.price : 0);
-    const fee = isFounder ? 0 : (totalWorth > 0 ? Math.max(1, Math.ceil(totalWorth * 0.01)) : 0);
+    const fee = 0;
     const eggsToPay = totalEggsBudget + fee;
     return { eggsVal, nftItem, nftDef, maxUses, fee, eggsToPay };
   }
@@ -2305,7 +2052,7 @@
         return;
       }
       if (eggsToPay > 0 && CasinoApp.getBalance() < eggsToPay) {
-        CasinoApp.toast(`Недостаточно золотых яиц (нужно ${CasinoApp.formatNum(eggsToPay)} с учётом комиссии 1%)`, 'error');
+        CasinoApp.toast(`Недостаточно золотых яиц (нужно ${CasinoApp.formatNum(eggsToPay)})`, 'error');
         return;
       }
 
@@ -2319,7 +2066,7 @@
         }
 
         if (eggsToPay > 0 && !CasinoApp.spend(eggsToPay)) return;
-        if (fee > 0) addBankFee(fee);
+
 
         if (nftItem) {
           const st = CasinoApp.getState();
@@ -3125,7 +2872,7 @@
     isNickTaken,
     pull: pullFromCloud,
     refresh: refreshLeaderboard,
-    addBankFee,
+
     postFeed,
     openMail: () => { renderMailLists(); if(document.querySelector("#mailSubtabs .active")?.dataset.msub==="send") renderTransferNftPicker(); fetchMail(true); },
     openLeaderboard: async () => {
@@ -3133,14 +2880,11 @@
       else await pullFromCloud();
       refreshLeaderboard();
     },
-    openBank: () => { syncBankFromCloud(); renderBankUI(); },
+
     openPromo: () => { renderPromoNftPicker(); updatePromoCostUI(); },
     openChat: () => { fetchChat(true); }
   };
 
-  buildVaultDials();
-  renderBankUI();
-  syncBankFromCloud();
   CasinoApp.onHistoryChange((hist, isRemote) => {
     if (!isRemote) scheduleCloudSync();
   });

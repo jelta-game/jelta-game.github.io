@@ -1,4 +1,4 @@
-// Rolling Egg Crash ("Яйцо-краш") — Unified % Slider + NFT Stake, Live NFT Tier Conversion, Lightweight Canvas Animation (99% RTP)
+// Rolling Egg Crash ("Яйцо-краш") — Unified % Slider + NFT Stake, Live NFT Tier Conversion, Lightweight Canvas Animation (100% RTP)
 (() => {
   const canvas = document.getElementById('eggCrashCanvas');
   const multEl = document.getElementById('crashMultDisplay');
@@ -187,7 +187,7 @@
     let nftVal = 0;
     nftItems.forEach(item => {
       const d = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(item.id) : null;
-      if (d) nftVal += d.price;
+      if (d) nftVal += window.CasinoNFTs.getInstantSellQuote(item,d).grossPrice;
     });
     return { coinStake, nftItems, total: coinStake + nftVal };
   }
@@ -629,15 +629,10 @@
       window.CasinoNFTs?.refreshAll();
     }
 
-    CasinoApp.addBankCommission(total);
 
     activeStake = total;
-    // Fair 99% RTP crash distribution
-    const r = Math.random();
-    crashPoint = Math.max(1.00, Math.min(250, Math.floor((0.99 / Math.max(0.0001, 1 - r)) * 100) / 100));
-    if (CasinoApp.consumeLuck()) {
-      crashPoint = +(crashPoint * 1.10).toFixed(2);
-    }
+    // Pr(reaching x) = 1/x, including an automatic exit at the cap.
+    crashPoint = 1 / (1 - Math.random());
 
     phase = 'running';
     CasinoApp.setGameActive('eggcrash', true);
@@ -685,15 +680,15 @@
         });
       }
 
-      if (currentMult >= crashPoint) {
-        currentMult = crashPoint;
-        triggerCrash();
+      const target = lockedAutoTarget >= 1.05 ? Math.min(250,lockedAutoTarget) : 250;
+      if (currentMult >= target && target <= crashPoint) {
+        currentMult = target;
+        cashOut();
         return;
       }
-
-      if (lockedAutoTarget >= 1.05 && lockedAutoTarget < crashPoint && currentMult >= lockedAutoTarget) {
-        currentMult = lockedAutoTarget;
-        cashOut();
+      if (currentMult > crashPoint) {
+        currentMult = crashPoint;
+        triggerCrash();
         return;
       }
 
@@ -755,7 +750,7 @@
     cashedAtMult = currentMult;
     if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
 
-    const winVal = Math.round(activeStake * currentMult);
+    const winVal = CasinoApp.fairRound(activeStake * currentMult);
     const prize = convertValueToPrize(winVal);
 
     if (prize.nft) {
@@ -794,7 +789,7 @@
     if (autoInputEnd) autoInputEnd.disabled = false;
     renderNftPicker();
     updateBetSummary();
-    if (watchBtn && crashPoint > cashedAtMult) {
+    if (watchBtn && crashPoint > cashedAtMult && cashedAtMult < 250) {
       watchBtn.classList.remove('hidden');
       watchBtn.disabled = false;
       watchBtn.textContent = '👀 ДОСМОТРЕТЬ ДО КРАША';

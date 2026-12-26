@@ -1,6 +1,6 @@
-// JELTA — Shell Game ("Напёрстки") Casino Game — 3 Cracked Eggshells, Eggs (x2.97) or Unlimited NFTs (x3), Exact 99% RTP + 1% Bank
+// Equal-probability outcomes, 100% RTP.
 (() => {
-  const MULT = 2.97; // 1/3 * 2.97 = 0.99 (99% RTP + 1% Bank commission)
+  const MULT = 3;
   const stageEl = document.getElementById('cupsStage');
   const betInput = document.getElementById('cupsBetInput');
   const eggsBlockEl = document.getElementById('cupsEggsBlock');
@@ -178,7 +178,7 @@
           return;
         }
         stakedNfts.push({ uid: item.uid, backdropId: item.backdropId || null, id: item.id, serial: Number(item.serial) || 0, name: def.name, price: def.price });
-        totalVal += def.price;
+        totalVal += window.CasinoNFTs.getInstantSellQuote(item,def).grossPrice;
       }
       if (stakedNfts.length === 0) return;
       const removeSet = new Set(stakedNfts.map(x => x.uid));
@@ -186,7 +186,6 @@
       st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !removeSet.has(u));
       selectedNftUids.clear();
       currentBet = totalVal;
-      CasinoApp.addBankCommission(totalVal);
       CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();
       if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
@@ -200,7 +199,6 @@
         CasinoApp.toast('Недостаточно золотых яиц!', 'error');
         return;
       }
-      CasinoApp.addBankCommission(bet);
       currentBet = bet;
     }
 
@@ -237,8 +235,8 @@
       let isWin = false;
       let winIdx = 0;
       if (isNftRound) {
-        // Exact 99% RTP for x3 NFT payout (0.33 * 3 = 0.99)
-        isWin = Math.random() < 0.33;
+
+        isWin = Math.random() < 1 / 3;
         if (isWin) {
           winIdx = idx;
         } else {
@@ -246,7 +244,7 @@
           winIdx = others[Math.floor(Math.random() * others.length)];
         }
       } else {
-        // Exact 99% RTP for x2.97 Eggs payout (1/3 * 2.97 = 0.99)
+
         winIdx = Math.floor(Math.random() * 3);
         isWin = idx === winIdx;
       }
@@ -277,8 +275,8 @@
             : (id, ser) => ({ uid: `${id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id, serial: ser || (1 + Math.floor(Math.random() * 10000)) });
           stakedNfts.forEach(item => {
             st.nfts.push(createInst(item.id, item.serial, item.backdropId));
-            st.nfts.push(createInst(item.id));
-            st.nfts.push(createInst(item.id));
+            st.nfts.push(createInst(item.id, null, item.backdropId));
+            st.nfts.push(createInst(item.id, null, item.backdropId));
           });
           CasinoApp.saveState();
           if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();

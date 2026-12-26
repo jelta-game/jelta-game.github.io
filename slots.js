@@ -1,7 +1,7 @@
-// JELTA 3-Reel Slot Machine ("Слоты") — 6 Custom SVG Symbols, Exact 98.95% RTP (1% Bank Commission)
+// JELTA 3-Reel Slot Machine ("Слоты") — 6 Custom SVG Symbols, 100% RTP
 (() => {
   const SYMBOLS = [
-    { id: 'seven', name: 'Семёрка',        tripleProb: 1.0, tripleMult: 15,  pairProb: 2.5, pairMult: 1.8 },
+    { id: 'seven', name: 'Семёрка',        tripleProb: 1.0, tripleMult: 16.05,  pairProb: 2.5, pairMult: 1.8 },
     { id: 'melon', name: 'Арбуз',          tripleProb: 1.5, tripleMult: 9,   pairProb: 3.5, pairMult: 1.2 },
     { id: 'apple', name: 'Зелёное яблоко', tripleProb: 2.0, tripleMult: 6.5, pairProb: 4.5, pairMult: 0.85 },
     { id: 'grape', name: 'Виноград',       tripleProb: 3.0, tripleMult: 4.5, pairProb: 5.5, pairMult: 0.6 },
@@ -192,7 +192,6 @@
       CasinoApp.toast('Недостаточно золотых яиц', 'error');
       return;
     }
-    CasinoApp.addBankCommission(bet);
 
     spinning = true;
     CasinoApp.setGameActive('slots', true);
@@ -204,10 +203,6 @@
     }
 
     let outcome = rollOutcome();
-    const hadLuck = CasinoApp.consumeLuck();
-    if (hadLuck && outcome.kind === 'lose' && Math.random() < 0.10) {
-      outcome = rollOutcome();
-    }
 
     const cellH = 96;
     const stopTimes = fastMode ? [460, 700, 950] : [900, 1450, 2000];
@@ -241,7 +236,7 @@
       currentReels = outcome.reels;
       renderStaticReels(currentReels);
 
-      const payout = outcome.mult > 0 ? Math.floor(bet * outcome.mult) : 0;
+      const payout = outcome.mult > 0 ? CasinoApp.fairRound(bet * outcome.mult) : 0;
       const isProfit = outcome.mult >= 1;
 
       if (historyEl) {

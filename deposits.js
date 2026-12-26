@@ -27,11 +27,12 @@
       ratePct: 2.5,
       min: 500,
       max: 1000000,
-      policy: 'penalty', // early withdrawal returns 97% (-3% penalty)
-      penaltyPct: 3,
-      badgeText: 'Штраф -3%',
+      policy: 'flexible',
+      badgeText: 'Можно снять',
+
+
       badgeCls: 'warn',
-      desc: '6 часов • досрочный вывод со штрафом -3% от суммы'
+      desc: '6 часов • досрочно без процентов'
     },
     {
       id: 'ny_premium',
@@ -403,12 +404,7 @@
         actionHtml = dep.isNft
           ? `<button type="button" class="btn-secondary btn-sm dep-early-btn" data-uid="${dep.uid}">Забрать NFT досрочно (0%)</button>`
           : `<button type="button" class="btn-secondary btn-sm dep-early-btn" data-uid="${dep.uid}">Снять досрочно (${CasinoApp.formatNum(dep.principal)})</button>`;
-      } else if (plan.policy === 'penalty') {
-        const fee = Math.max(1, Math.floor(dep.principal * ((plan.penaltyPct || 3) / 100)));
-        const back = Math.floor(dep.principal * (1 - (plan.penaltyPct || 3) / 100));
-        actionHtml = dep.isNft
-          ? `<button type="button" class="btn-secondary btn-sm dep-early-btn" data-uid="${dep.uid}">Забрать NFT (штраф -${CasinoApp.formatNum(fee)} 🥚)</button>`
-          : `<button type="button" class="btn-secondary btn-sm dep-early-btn" data-uid="${dep.uid}">Снять (-${plan.penaltyPct}% → ${CasinoApp.formatNum(back)})</button>`;
+
       } else {
         actionHtml = `<span class="dep-locked-note">🔒 Заморожен до окончания срока</span>`;
       }
@@ -578,17 +574,9 @@
       if (dep.isNft) {
         const nftDef = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(dep.nftId) : null;
         const nftTitle = `${nftDef ? nftDef.name : dep.nftId} #${dep.nftSerial || '—'}`;
-        if (plan.policy === 'penalty') {
-          const fee = Math.max(1, Math.floor(dep.principal * ((plan.penaltyPct || 3) / 100)));
-          if (CasinoApp.getBalance() < fee) {
-            CasinoApp.toast(`Для досрочного снятия нужен штраф ${CasinoApp.formatNum(fee)} 🥚 на балансе!`, 'error');
-            return;
-          }
-          if (!confirm(`Досрочно забрать NFT «${nftTitle}»?\nШтраф -${plan.penaltyPct}%: спишется ${CasinoApp.formatNum(fee)} 🥚 (без процентов).`)) return;
-          if (!CasinoApp.spend(fee)) return;
-        } else {
+
           if (!confirm(`Досрочно забрать NFT «${nftTitle}» без процентов?`)) return;
-        }
+
         deps.splice(idx, 1);
         const st = CasinoApp.getState();
         const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
@@ -605,13 +593,9 @@
         return;
       }
 
-      const back = plan.policy === 'penalty'
-        ? Math.floor(dep.principal * (1 - (plan.penaltyPct || 3) / 100))
-        : dep.principal;
+      const back = dep.principal;
+      const msg = 'Снять вклад без процентов? Вернётся '+CasinoApp.formatNum(back)+' 🥚';
 
-      const msg = plan.policy === 'penalty'
-        ? `Досрочно закрыть вклад «${plan.name}»?\nБудет удержан штраф -${plan.penaltyPct}% — вернётся ${CasinoApp.formatNum(back)} 🥚 (без процентов).`
-        : `Досрочно снять вклад «${plan.name}»?\nВернётся ${CasinoApp.formatNum(back)} 🥚 без начисленных процентов.`;
       if (!confirm(msg)) return;
 
       deps.splice(idx, 1);

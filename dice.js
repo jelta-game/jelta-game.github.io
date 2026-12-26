@@ -1,12 +1,12 @@
 // Las Vegas 3D Dice Game (2D6)
 (() => {
   const MODES = {
-    under7: { label: 'Меньше 7', chance: '41.7%', chanceNum: 41.7, mult: 2.37, check: (a, b) => (a + b) < 7 },
-    exact7: { label: 'Ровно 7',  chance: '16.7%', chanceNum: 16.7, mult: 5.94, check: (a, b) => (a + b) === 7 },
-    over7:  { label: 'Больше 7', chance: '41.7%', chanceNum: 41.7, mult: 2.37, check: (a, b) => (a + b) > 7 },
-    double: { label: 'Дубль',    chance: '16.7%', chanceNum: 16.7, mult: 5.94, check: (a, b) => a === b },
-    even:   { label: 'Чётная',   chance: '50.0%', chanceNum: 50.0, mult: 1.98, check: (a, b) => (a + b) % 2 === 0 },
-    odd:    { label: 'Нечётная', chance: '50.0%', chanceNum: 50.0, mult: 1.98, check: (a, b) => (a + b) % 2 === 1 }
+    under7: { label: 'Меньше 7', chance: '41.7%', chanceNum: 41.7, mult: 2.4, check: (a, b) => (a + b) < 7 },
+    exact7: { label: 'Ровно 7',  chance: '16.7%', chanceNum: 16.7, mult: 6, check: (a, b) => (a + b) === 7 },
+    over7:  { label: 'Больше 7', chance: '41.7%', chanceNum: 41.7, mult: 2.4, check: (a, b) => (a + b) > 7 },
+    double: { label: 'Дубль',    chance: '16.7%', chanceNum: 16.7, mult: 6, check: (a, b) => a === b },
+    even:   { label: 'Чётная',   chance: '50.0%', chanceNum: 50.0, mult: 2, check: (a, b) => (a + b) % 2 === 0 },
+    odd:    { label: 'Нечётная', chance: '50.0%', chanceNum: 50.0, mult: 2, check: (a, b) => (a + b) % 2 === 1 }
   };
 
   // Base rotations to bring each face to the front
@@ -84,7 +84,6 @@
       CasinoApp.toast('Недостаточно яиц! 🥚', 'error');
       return;
     }
-    CasinoApp.addBankCommission(bet);
 
     rolling = true;
     CasinoApp.setGameActive('dice', true);
@@ -97,11 +96,6 @@
     let d1 = 1 + Math.floor(Math.random() * 6);
     let d2 = 1 + Math.floor(Math.random() * 6);
 
-    if (CasinoApp.consumeLuck() && !mode.check(d1, d2) && Math.random() < 0.10) {
-      // +10% luck boost: 10% chance of a second roll on miss
-      d1 = 1 + Math.floor(Math.random() * 6);
-      d2 = 1 + Math.floor(Math.random() * 6);
-    }
     spinCount += 2;
 
     // Both dice start spinning simultaneously; die 1 stops first (0.75s), die 2 stops second (1.35s)
@@ -120,7 +114,7 @@
       CasinoAudio.tick();
       const sum = d1 + d2;
       const isWin = mode.check(d1, d2);
-      const payout = isWin ? Math.round(bet * mode.mult) : 0;
+      const payout = isWin ? CasinoApp.fairRound(bet * mode.mult) : 0;
 
       sumNumEl.textContent = `${sum} (${d1}+${d2})`;
 

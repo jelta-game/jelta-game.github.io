@@ -16,7 +16,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const byId = id => document.getElementById(id);
     const dock = byId('yolkDock');
-    for (const id of ['balanceDisplay','headerBankVal']) {
+    for (const id of ['balanceDisplay']) {
       const el = byId(id);
       const fit = () => el.classList.toggle('compact', el.textContent.trim().length > 8);
       fit();

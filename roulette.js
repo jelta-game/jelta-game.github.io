@@ -426,7 +426,8 @@
     const col = getColor(winNum);
     bets.forEach((amt, key) => {
       const [type, val] = key.split(':');
-      if (type === 'number' && parseInt(val, 10) === winNum) payout += amt * 36;
+      if (winNum===0 && type!=='number') payout += amt;
+      else if (type === 'number' && parseInt(val, 10) === winNum) payout += amt * 37;
       else if (type === 'color' && val === col) payout += amt * 2;
       else if (type === 'even' && winNum !== 0 && winNum % 2 === 0) payout += amt * 2;
       else if (type === 'odd' && winNum % 2 === 1) payout += amt * 2;
@@ -463,7 +464,6 @@
     }
 
     lastRoundBets = new Map(bets);
-    CasinoApp.addBankCommission(betTotal);
     spinning = true;
     setControlsDisabled(true);
 
@@ -493,9 +493,7 @@
     const winChancePct = Math.max(2.7, (winningIndices.length / WHEEL_ORDER.length) * 100);
 
     let winIndex = Math.floor(Math.random() * WHEEL_ORDER.length);
-    if (CasinoApp.consumeLuck() && evaluateBets(WHEEL_ORDER[winIndex]) === 0 && Math.random() < 0.10) {
-      winIndex = Math.floor(Math.random() * WHEEL_ORDER.length);
-    }
+
     const winNum = WHEEL_ORDER[winIndex];
     const slice = (Math.PI * 2) / WHEEL_ORDER.length;
 
@@ -564,7 +562,10 @@
 
     if (lastWinEl) lastWinEl.textContent = CasinoApp.formatNum(payout);
 
-    if (payout > 0) {
+    if (winNum===0 && payout===betTotal && !bets.has('number:0')) {
+      CasinoApp.credit(payout, false);
+      subEl.textContent = 'Зеро • возврат групповых ставок';
+    } else if (payout > 0) {
       CasinoApp.credit(payout, true);
       CasinoApp.celebrateWin(winChancePct);
       subEl.textContent = `${colRu} • Выигрыш +${CasinoApp.formatNum(payout)}`;

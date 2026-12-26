@@ -14,7 +14,7 @@ const CasinoApp = (() => {
     { id: 'win_sub10',    title: 'Снайпер (<10%)',       desc: 'Выиграть в любой игре с шансом ниже 10%' },
     { id: 'win_sub1',     title: 'Ювелир (≤1%)',         desc: 'Выиграть в Апгрейдере с шансом 1% или ниже' },
     { id: 'win_001',      title: 'Избранный (≤0.1%)',    desc: 'Выиграть с шансом 0.1% или 0.01%' },
-    { id: 'roulette_36',  title: 'Точно в цель (×36)',   desc: 'Угадать точное число в Рулетке' },
+    { id: 'roulette_36',  title: 'Точно в цель (×37)',   desc: 'Угадать точное число в Рулетке' },
     { id: 'mines_8',      title: 'Мастер скорлупы',      desc: 'Очистить 8+ яиц за один раунд в Минах' },
     { id: 'plinko_10',    title: 'Край пирамиды',        desc: 'Попасть в слот ×10 или выше в Плинко' },
     { id: 'gram_100',     title: 'Волк с $GRAM',         desc: 'Закрыть сделку в $GRAM с прибылью от +100%' },
@@ -465,12 +465,10 @@ const CasinoApp = (() => {
     renderWallet();
   }
 
-  function addBankCommission(betAmount) {
-    if (isSpecialAccount) return; // No bank vault commission from founder's games
-    const fee = Math.max(1, Math.round(betAmount * 0.01));
-    if (fee > 0 && window.CasinoCloud && window.CasinoCloud.addBankFee) {
-      window.CasinoCloud.addBankFee(fee);
-    }
+  // Randomized rounding preserves expected returns in integer currency.
+  function fairRound(value) {
+    const low = Math.floor(value);
+    return low + (Math.random() < value - low ? 1 : 0);
   }
 
   function getBalance() { return state.balance; }
@@ -1245,9 +1243,7 @@ const CasinoApp = (() => {
     if (id === 'mailModal' && window.CasinoCloud && window.CasinoCloud.openMail) {
       window.CasinoCloud.openMail();
     }
-    if (id === 'bankModal' && window.CasinoCloud && window.CasinoCloud.openBank) {
-      window.CasinoCloud.openBank();
-    }
+
     if (id === 'promoModal' && window.CasinoCloud && window.CasinoCloud.openPromo) {
       window.CasinoCloud.openPromo();
     }
@@ -1292,7 +1288,7 @@ const CasinoApp = (() => {
   document.getElementById('historyOpenBtn').addEventListener('click', () => { CasinoAudio.chip(); openModal('historyModal'); });
   document.getElementById('achievementsOpenBtn').addEventListener('click', () => { CasinoAudio.chip(); openModal('achievementsModal'); });
   document.getElementById('mailOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('mailModal'); });
-  document.getElementById('bankOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('bankModal'); });
+
   document.getElementById('promoOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('promoModal'); });
   document.getElementById('dailyOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('dailyModal'); });
   document.getElementById('chatOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('chatModal'); });
@@ -1797,7 +1793,7 @@ const CasinoApp = (() => {
     spend,
     penalizePercent,
     credit,
-    addBankCommission,
+    fairRound,
     recordGame,
     logOperation,
     unlockAchievement,

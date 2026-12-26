@@ -97,7 +97,7 @@ body:not(.modal-open):not(.has-farm-fs) #snowCanvas:not([hidden]) { display:bloc
   .yolk .balance-display-wrap { min-width:0; gap:4px }
   .yolk #balanceDisplay { overflow-wrap:anywhere; min-width:0 }
   .yolk .top-bar-right { gap:0; row-gap:9px }
-  .yolk .balance-group,.yolk .bank-pill { background:var(--surface-2); border:var(--edge); box-shadow:var(--lift); height:60px }
+  .yolk .balance-group { background:var(--surface-2); border:var(--edge); box-shadow:var(--lift); height:60px }
   .yolk .balance-group { border-radius:16px 0 0 16px; border-right:0; flex:1; min-width:0 }
   .yolk .balance-display-wrap { position:relative; padding:17px 5px 0 10px }
   .yolk .balance-display-wrap::before { content:"Баланс"; position:absolute; top:0; left:12px; color:var(--text-muted); font:600 11px sans-serif }
@@ -299,7 +299,7 @@ html.yolk:not(.daylight) {
 @media(max-width:768px) and (max-height:745px) {
   .yolk .app-shell { padding-top:7px }
   .yolk .top-bar { padding-bottom:5px; gap:4px }
-  .yolk .balance-group,.yolk .bank-pill { height:52px }
+  .yolk .balance-group { height:52px }
   .yolk #modeSplitBtn { height:40px; padding:2px }
   .yolk #coinFlipWrap { width:114px; height:114px; --coin-r:55px }
   .yolk #coinEggsBlock .input-currency-row { padding-block:4px }
@@ -320,7 +320,7 @@ html.yolk:not(.daylight) {
 .game-page.modal-backdrop { flex-direction:column; justify-content:flex-start }
 .game-page.modal-backdrop>.modal-box { min-height:0; flex:1 1 0; height:auto; padding-bottom:14px }
 .game-page>.modal-box>.card-header { padding-left:0 }
-.game-page .modal-close[hidden],#profileCosmetics[hidden],#paidSummary[hidden] { display:none!important }
+.game-page .modal-close[hidden],#profileCosmetics[hidden] { display:none!important }
 .game-page #pubProfTabs { flex-wrap:nowrap }
 #pubProfTabs button { min-width:0; font-size:clamp(11px,3.3vw,14px) }
 #profileModal .card-header .modal-close {
@@ -333,11 +333,8 @@ html.yolk:not(.daylight) {
 }
 #yolkDock button[aria-current="page"],#yolkDock #novaOpenBtn[aria-current="page"] { color:var(--accent) }
 #yolkDock button[aria-current="page"] svg { stroke-width:2 }
-#paidSummary { margin-top:16px; padding:16px; background:var(--surface-2); border-radius:16px }
-#paidSummary strong,#paidSummary span { display:block }
-#paidSummary span,#paidStatus:not(:empty) { font-size:13px; line-height:1.45; color:var(--text-muted); margin-top:5px }
+#paidStatus:not(:empty) { font-size:13px; line-height:1.45; color:var(--text-muted); margin-top:5px }
 #profileModal .closet-tabs button { font-size:clamp(12px,3.4vw,14px) }
-#profileModal:has([data-closet=paid][aria-pressed=true]) :is(#nickColorGrid,#avatarPickerGrid):not(:has(button)) { display:block; font-size:14px }
 @media(min-width:769px) {
   #yolkDock button,#yolkDock #novaOpenBtn {
     display:grid; justify-items:center; gap:5px; flex:1; padding:10px 0; height:auto;
@@ -392,3 +389,4 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
 #cosmeticItems .profile-swatches:not(:has(button)) { font-size:13px }
 #toastContainer { bottom:calc(70px + env(safe-area-inset-bottom)); pointer-events:none }
 #novaBox .nova-buy[hidden],#novaBox .nova-terms[hidden] { display:none }
+@media(max-width:768px){.yolk .top-bar-right .balance-group {flex:1 0 100%;border-radius:16px;border-right:var(--edge)}}

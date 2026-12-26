@@ -1,7 +1,7 @@
 // Mines — Egg Peeling Game (5x5: Peel boiled golden eggs, avoid raw eggs that splatter!)
 (() => {
   const TOTAL = 25;
-  const RTP = 0.99;
+  const RTP = 1;
 
   const gridEl = document.getElementById('minesGrid');
   if (!gridEl) return;
@@ -25,7 +25,7 @@
     for (let i = 0; i < opened; i++) {
       prob *= (TOTAL - mines - i) / (TOTAL - i);
     }
-    return Math.max(1.01, +(RTP / prob).toFixed(2));
+    return RTP / prob;
   }
 
   function updateControlsUI() {
@@ -78,17 +78,6 @@
 
   function handleTileClick(idx, tileEl) {
     if (!active || revealed.has(idx)) return;
-
-    if (CasinoApp.consumeLuck() && rawSet.has(idx) && Math.random() < 0.10) {
-      // +10% luck boost: 10% chance to dodge a raw egg
-      for (let k = 0; k < TOTAL; k++) {
-        if (!revealed.has(k) && !rawSet.has(k)) {
-          rawSet.delete(idx);
-          rawSet.add(k);
-          break;
-        }
-      }
-    }
 
     if (rawSet.has(idx)) {
       // SPLAT! Raw egg!
@@ -144,7 +133,7 @@
   function cashout() {
     if (!active || revealed.size === 0) return;
     const mult = calcMultiplier(revealed.size, mineCount);
-    const payout = Math.floor(currentBet * mult);
+    const payout = CasinoApp.fairRound(currentBet * mult);
     const winProbPct = (RTP / mult) * 100;
 
     active = false;
@@ -168,7 +157,6 @@
       CasinoApp.toast('Недостаточно золотых яиц', 'error');
       return;
     }
-    CasinoApp.addBankCommission(bet);
 
     currentBet = bet;
     revealed.clear();

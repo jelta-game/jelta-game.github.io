@@ -1,6 +1,6 @@
-// Unified Upgrader — Stake Eggs, NFT, or Both -> Win Eggs or NFT (99% RTP, Fair Play)
+// Unified Upgrader — Stake Eggs, NFT, or Both -> Win Eggs or NFT (100% RTP, Fair Play)
 (() => {
-  const HOUSE_EDGE = 0.99;
+  const HOUSE_EDGE = 1;
   const RADIUS = 118;
   const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
@@ -57,9 +57,9 @@
 
   function getMultiplier(ch) {
     const fairMult = 100 / ch;
-    if (ch <= 98) return HOUSE_EDGE * fairMult;
-    // For 98.01%..99.9%: keep tiny real profit (>1.00x) while staying strictly <100% EV (no infinite farm)
-    return 1 + (fairMult - 1) * 0.85;
+    return fairMult;
+
+
   }
 
   function formatMult(m) {
@@ -92,7 +92,7 @@
     const srcDefs = [];
     srcItems.forEach(item => {
       const d = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(item.id) : null;
-      if (d) { nftVal += d.price; srcDefs.push(d); }
+      if (d) { nftVal += window.CasinoNFTs.getInstantSellQuote(item,d).grossPrice; srcDefs.push(d); }
     });
     const totalStake = coinBet + nftVal;
     return { coinBet, srcItems, srcDefs, nftVal, totalStake };
@@ -104,7 +104,7 @@
     if (!tgtDef || tgtDef.maxSupply || tgtDef.rarity === 'limited' || tgtDef.custom || tgtDef.crafted || tgtDef.upgradeBase || tgtDef.price <= totalStake) return null;
     if (window.CasinoNFTs.getRemainingSupply && window.CasinoNFTs.getRemainingSupply(tgtDef.id) <= 0) return null;
     const rawChance = (totalStake / tgtDef.price) * HOUSE_EDGE * 100;
-    const nftChance = Math.min(95, Math.max(0.01, Math.round(rawChance * 100) / 100));
+    const nftChance = rawChance;
     const nftMult = +(tgtDef.price / totalStake).toFixed(2);
     return { tgtDef, nftChance, nftMult };
   }
@@ -148,7 +148,7 @@
     }
 
     targets.forEach(def => {
-      const ch = Math.min(95, Math.max(0.01, Math.round((totalStake / def.price) * HOUSE_EDGE * 10000) / 100));
+      const ch = totalStake / def.price * 100;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `nft-pick-item ${def.id === selectedTargetId ? 'active' : ''}`;
@@ -386,7 +386,6 @@
       try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
     }
 
-    CasinoApp.addBankCommission(totalStake);
 
     spinBtn.disabled = true;
     chanceSlider.disabled = true;
@@ -396,16 +395,6 @@
 
     let roll = Math.random() * 100;
     let isWin = flipped ? roll >= (100 - activeChance) : roll < activeChance;
-
-    const hadLuck = CasinoApp.consumeLuck();
-    if (!isWin && hadLuck) {
-      const extraProb = Math.min(99.9, activeChance * 1.10) - activeChance;
-      if (Math.random() * 100 < extraProb) {
-        isWin = true;
-        const innerOffset = activeChance * (0.12 + Math.random() * 0.76);
-        roll = flipped ? (100 - activeChance + innerOffset) : innerOffset;
-      }
-    }
 
     const targetDegMod = (roll / 100) * 360;
     const currentMod = ((currentNeedleDeg % 360) + 360) % 360;
@@ -498,7 +487,7 @@
           CasinoApp.recordGame('Апгрейдер', `неудача → ${targetNftDef.name} (${chLabel})`, totalStake, 0);
         }
       } else {
-        const payout = isWin ? Math.floor(totalStake * activeMult) : 0;
+        const payout = isWin ? CasinoApp.fairRound(totalStake * activeMult) : 0;
         if (isWin) {
           CasinoApp.credit(payout, true);
           CasinoApp.celebrateWin(activeChance);

@@ -65,7 +65,7 @@
     const margin = Math.max(0, Math.floor(Number(betInput.value) || 0));
     levBadge.textContent = `Плечо ×${leverage}`;
     sizePreview.textContent = CasinoApp.formatNum(margin * leverage);
-    const liqMove = (85 / leverage).toFixed(leverage >= 50 ? 2 : 1);
+    const liqMove = (100 / leverage).toFixed(leverage >= 50 ? 2 : 1);
     liqPctPreview.textContent = `±${liqMove}%`;
   }
 
@@ -95,20 +95,14 @@
     });
   });
 
-  const SPREAD_RATE = 0.0016;  // 0.16% exchange spread on position size
-  const FUNDING_RATE = 0.0002; // 0.02% funding per 600ms tick on position size
-
   function calcPnl(pos, price) {
     const pctMove = pos.side === 'long'
       ? (price - pos.entry) / pos.entry
       : (pos.entry - price) / pos.entry;
-    const ticksHeld = Math.max(0, pos.ticks || 0);
-    const feeRate = SPREAD_RATE + FUNDING_RATE * ticksHeld;
-    const breakEven = pos.entry * (1 + (pos.side === 'long' ? feeRate : -feeRate));
     const size = pos.margin * pos.leverage;
-    const gross = pctMove * size, fee = feeRate * size;
-    const net = gross - fee;
-    const pnl = Math.floor(net + Number.EPSILON * size * 4);
+    const gross = pctMove * size, fee = 0, breakEven = pos.entry;
+    const pnl = gross;
+
     return { pnl, roePct: pnl / pos.margin * 100, gross, fee, breakEven };
   }
 
@@ -126,17 +120,16 @@
       CasinoApp.toast('Недостаточно яиц! 🥚', 'error');
       return;
     }
-    CasinoApp.addBankCommission(margin);
 
     CasinoAudio.chip();
     const entry = currentPrice;
-    const liqMove = 0.85 / leverage;
+    const liqMove = 1 / leverage;
     const liqPrice = side === 'long'
       ? entry * (1 - liqMove)
       : entry * (1 + liqMove);
 
-    const hasLuck = CasinoApp.consumeLuck();
-    position = { side, margin, leverage, entry, liqPrice, hasLuck, ticks: 0 };
+    position = { side, margin, leverage, entry, liqPrice };
+
     CasinoApp.setGameActive('gram', true);
     posBar.classList.remove('hidden');
     gposSide.textContent = `${side === 'long' ? '📈 LONG' : '📉 SHORT'} ×${leverage}`;
@@ -153,8 +146,8 @@
 
   function closePosition() {
     if (!position) return;
-    const { pnl, roePct } = calcPnl(position, currentPrice);
-    const returned = Math.max(0, position.margin + pnl);
+    const returned = CasinoApp.fairRound(Math.max(0, position.margin + calcPnl(position,currentPrice).pnl));
+    const pnl = returned-position.margin, roePct = 100*pnl/position.margin;
 
     if (returned > 0) {
       CasinoApp.credit(returned, pnl > 0);
@@ -229,12 +222,12 @@
     if (!position) return;
     const { pnl, roePct, fee, gross, breakEven } = calcPnl(position, currentPrice);
     grossEl.textContent = (gross > 0 ? '+' : '') + gross.toFixed(2) + ' 🥚';
-    feeEl.textContent = '−' + fee.toFixed(2) + ' 🥚';
+    feeEl.textContent = '' + fee.toFixed(2) + ' 🥚';
     const long = position.side === 'long';
     const limit = (long ? Math.ceil : Math.floor)(breakEven * 1e6) / 1e6;
     breakEl.textContent = (long ? '≥ $' : '≤ $') + limit.toFixed(6);
     const sign = pnl >= 0 ? '+' : '';
-    gposPnl.textContent = `${sign}${CasinoApp.formatNum(pnl)} (${sign}${roePct.toFixed(1)}%)`;
+    gposPnl.textContent = `${sign}${pnl.toFixed(2)} (${sign}${roePct.toFixed(1)}%)`;
     gposPnl.style.color = pnl >= 0 ? '#34d399' : '#f87171';
   }
 
@@ -252,23 +245,23 @@
     const u = (Math.random() + Math.random() + Math.random() - 1.5) * 0.011;
     let delta = Math.random() < 0.06 ? u * 2.1 : u;
 
-    if (position) {
-      position.ticks = (position.ticks || 0) + 1;
-      if (position.hasLuck && position.ticks <= 5) {
-        delta += (position.side === 'long' ? 1 : -1) * 0.001;
-      }
-    } else {
-      // Gently re-center ONLY when no trade is open so chart stays readable
-      if (currentPrice > 4.0) delta -= 0.004;
+    if (!position) {
+      if (currentPrice > 4) delta -= 0.004;
       if (currentPrice < 0.20) delta += 0.004;
     }
+    // Symmetric increments, capped on both sides at the distance to liquidation.
+    let move = currentPrice * delta;
+    let bound = currentPrice * 0.99;
+    if (position) bound = Math.min(bound, Math.abs(currentPrice-position.liqPrice));
+    if (position && Math.abs(move)>=bound && Math.sign(move)===Math.sign(position.liqPrice-currentPrice)) {
+      currentPrice=position.liqPrice;
+    } else currentPrice += Math.sign(move)*Math.min(bound,Math.abs(move));
 
-    currentPrice = Math.max(0.05, currentPrice * Math.exp(delta));
     prices.push(currentPrice);
     if (prices.length > MAX_POINTS) prices.shift();
 
 
-    // Check active position PnL & Liquidation (also liquidate if funding + loss drops equity <= 0)
+    // Check active position PnL & Liquidation
     if (position) {
       const { pnl } = calcPnl(position, currentPrice);
       const hitLiq =

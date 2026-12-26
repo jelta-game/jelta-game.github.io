@@ -1,4 +1,4 @@
-// Classic Plinko — Golden Egg rolling down triangular pegs (~96% RTP)
+// Classic Plinko — Golden Egg rolling down triangular pegs (100% RTP)
 (() => {
   const canvas = document.getElementById('plinkoCanvas');
   if (!canvas) return;
@@ -7,7 +7,7 @@
   const dropBtn = document.getElementById('plinkoDropBtn');
   const recentEl = document.getElementById('plinkoRecent');
 
-  // Calibrated ~99% RTP multiplier tables
+  // Calibrated 100% RTP multiplier tables
   const TABLES = {
     8: {
       low:  [5.6, 2.1, 1.1, 1.0, 0.5, 1.0, 1.1, 2.1, 5.6],
@@ -26,6 +26,17 @@
     }
   };
 
+  // Each left/right path is equally likely. Normalize by its binomial mass.
+  for (const [count,levels] of Object.entries(TABLES)) {
+    for (const table of Object.values(levels)) {
+      let paths=1, sum=0;
+      table.forEach((value,k)=>{
+        sum+=paths*value;
+        paths=paths*(count-k)/(k+1);
+      });
+      for(let k=0;k<table.length;k++) table[k]*=2**count/sum;
+    }
+  }
   let rows = 12;
   let risk = 'med';
   let balls = [];
@@ -71,36 +82,9 @@
       CasinoApp.toast('Недостаточно золотых яиц', 'error');
       return;
     }
-    CasinoApp.addBankCommission(bet);
 
     // Decide path of left(0)/right(1) bounces
-    const forceLose = CasinoApp.isForceLose();
-    const forceWin = CasinoApp.isForceWin();
-    const luck = CasinoApp.consumeLuck();
-    const dirs = [];
-    if (forceLose) {
-      // Steer straight into the lowest-multiplier center bucket!
-      const targetIdx = Math.floor(rows / 2);
-      for (let r = 0; r < rows; r++) dirs.push(r < targetIdx ? 1 : 0);
-      // Shuffle bounces so path looks natural while landing on exact center
-      for (let i = dirs.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
-      }
-    } else {
-      for (let r = 0; r < rows; r++) {
-        if (forceWin) {
-          dirs.push(1);
-        } else {
-          let pRight = 0.5;
-          if (luck) {
-            const curRight = dirs.reduce((a, b) => a + b, 0);
-            pRight = curRight >= r / 2 ? 0.53 : 0.47;
-          }
-          dirs.push(Math.random() < pRight ? 1 : 0);
-        }
-      }
-    }
+    const dirs = Array.from({length:rows}, () => Math.random()<0.5 ? 1 : 0);
 
     const bucketIdx = dirs.reduce((a, b) => a + b, 0);
     const mult = TABLES[rows][risk][bucketIdx];
@@ -140,7 +124,7 @@
   }
 
   function finishBall(ball) {
-    const payout = Math.round(ball.bet * ball.mult);
+    const payout = CasinoApp.fairRound(ball.bet * ball.mult);
     bucketFlashes.set(ball.bucketIdx, performance.now());
 
     if (payout > 0) {
@@ -159,11 +143,11 @@
 
     const pill = document.createElement('span');
     pill.className = `uh-pill ${ball.mult >= 1 ? 'win' : 'lose'}`;
-    pill.textContent = `×${ball.mult}`;
+    pill.textContent = `×${+ball.mult.toFixed(3)}`;
     recentEl.prepend(pill);
     while (recentEl.children.length > 12) recentEl.lastElementChild.remove();
 
-    CasinoApp.recordGame('Плинко', `×${ball.mult} (${ball.rowsAtDrop} рядов)`, ball.bet, ball.mult >= 1 ? payout : 0);
+    CasinoApp.recordGame('Плинко', `×${+ball.mult.toFixed(3)} (${ball.rowsAtDrop} рядов)`, ball.bet, payout);
   }
 
   function bucketColor(m) {
@@ -234,7 +218,7 @@
       ctx.font = `700 ${rows >= 16 ? 9 : 11}px "JetBrains Mono", monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${mults[i]}×`, b.x, b.y + 1 + bump);
+      ctx.fillText(`${+mults[i].toPrecision(3)}×`, b.x, b.y + 1 + bump);
     }
 
     // Update & Draw Falling Golden Eggs (slower, smoother drop)

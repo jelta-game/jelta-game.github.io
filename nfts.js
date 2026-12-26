@@ -1492,7 +1492,7 @@
     `;
   }
 
-  // ==================== 5 BALANCED NFT CASES (~98.8% RTP) ====================
+  // ==================== 5 BALANCED NFT CASES (100% по номиналу) ====================
   const NFT_CASES = [
     {
       id: 'basic_case',
@@ -1557,6 +1557,21 @@
     }
   ];
 
+  // Match expected catalogue value while keeping the existing rarity order.
+  for (const box of NFT_CASES) {
+    const tiers = box.weights;
+    for (const tier of tiers) {
+      tier.pool = NFT_CATALOG.filter(n=>n.rarity===tier.rarity && !n.maxSupply && !n.custom && !n.crafted && !isUpgradedModel(n));
+      tier.mean = tier.pool.reduce((a,n)=>a+n.price,0)/tier.pool.length;
+    }
+    const total = tiers.reduce((a,x)=>a+x.w,0);
+    const mean = tiers.reduce((a,x)=>a+x.w*x.mean,0)/total;
+    const edge = mean > box.price ? tiers[0] : tiers[tiers.length-1];
+    const mix = (box.price-mean)/(edge.mean-mean);
+    if (!(mix>=0 && mix<=1)) throw Error('Invalid case prices '+box.id);
+    for(const tier of tiers) tier.w=100*((1-mix)*tier.w/total+(tier===edge?mix:0));
+    box.oddsText = tiers.map(x=>(RARITY_LABELS[x.rarity]||x.rarity)+' '+Number(x.w.toFixed(4))+'%').join(' • ');
+  }
   function rollCaseNft(caseDef) {
     const totalW = caseDef.weights.reduce((s, x) => s + x.w, 0);
     let r = Math.random() * totalW;
@@ -1615,7 +1630,6 @@
 
   const headerAvatarEl = document.getElementById('headerAvatar');
   const headerNickEl = document.getElementById('headerNick');
-  const headerPinnedEl = document.getElementById('headerPinnedNfts');
   const nickInput = document.getElementById('nickInput');
   const saveNickBtn = document.getElementById('saveNickBtn');
   const bioInput = document.getElementById('bioInput');
@@ -1662,21 +1676,6 @@
     if (document.activeElement !== nickInput && nickInput.value !== nick) nickInput.value = nick;
     const bio = st.profile.bio || '';
     if (bioInput && document.activeElement !== bioInput && bioInput.value !== bio) bioInput.value = bio;
-
-    const pins = (st.profile.pinnedNfts || []).slice(0, 3).map(uid => {
-      const owned = (st.nfts || []).find(x => x && x.uid === uid);
-      return owned && getNftDef(owned.id);
-    }).filter(Boolean);
-    if (pins.length === headerCache.pins?.length && pins.every((def, i) => def === headerCache.pins[i])) return;
-    const badges = pins.map(def => {
-      const badge = document.createElement('span');
-      badge.className = 'pinned-nft-mini';
-      badge.title = def.name;
-      badge.innerHTML = renderNftSVG(def, 18);
-      return badge;
-    });
-    headerPinnedEl.replaceChildren(...badges);
-    headerCache.pins = pins;
   }
 
   const profileColors = [
@@ -1705,7 +1704,7 @@
     grid.replaceChildren();
     for (const [id,name] of profileColors) {
       const owned = id === 'default' || unlocked.includes(id);
-      if (editor ? !owned : (shopping === owned || (paidOnly && id === 'default'))) continue;
+      if (editor ? !owned : (shopping === owned)) continue;
       const active = (profile.profileColor || 'default') === id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1742,12 +1741,10 @@
   const profileItems = document.getElementById('profileItems');
   const shopItems = document.getElementById('shopItems');
   let shopping = false;
-  let paidOnly = false;
   function showCosmetics(tab) {
     const shop = tab === 'shop';
-    paidOnly = tab === 'paid';
     shopping = shop;
-    document.getElementById('paidSummary').hidden = !paidOnly;
+    document.getElementById('paidStatus').hidden = tab !== 'mine';
     (shop ? shopItems : profileItems).append(cosmeticItems);
     profileEditor.querySelectorAll('[data-closet]').forEach(btn =>
       btn.setAttribute('aria-pressed',String(btn.dataset.closet === tab)));
@@ -1785,7 +1782,7 @@
     NICK_COLORS.forEach(c => {
       const price = c.free ? 0 : (c.cost || NICK_COLOR_COST);
       const owned = Boolean(c.free) || st.profile.unlockedNickColors.includes(c.id);
-      if (owned === shopping || (paidOnly && c.free)) return;
+      if (owned === shopping) return;
       const isAct = curId === c.id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1828,7 +1825,7 @@
       });
       nickColorGrid.appendChild(btn);
     });
-    if (!nickColorGrid.childElementCount) nickColorGrid.textContent = paidOnly ? 'Пока нет купленных цветов' : 'Все цвета уже у вас';
+    if (!nickColorGrid.childElementCount) nickColorGrid.textContent = 'Все цвета уже у вас';
   }
 
   const nftAvatarGrid = document.getElementById('nftAvatarPickerGrid');
@@ -1936,7 +1933,7 @@
     AVATARS.forEach(av => {
       const price = av.free ? 0 : (av.cost || AVATAR_PREMIUM_COST);
       const owned = Boolean(av.free) || st.profile.unlockedAvatars.includes(av.id);
-      if (owned === shopping || (paidOnly && av.free)) return;
+      if (owned === shopping) return;
       const isAct = st.profile.avatarId === av.id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1972,10 +1969,9 @@
       avatarGrid.appendChild(btn);
     });
 
-    if (!avatarGrid.childElementCount) avatarGrid.textContent = paidOnly ? 'Пока нет аватарок за яйца' : 'Все аватарки за яйца уже у вас';
+    if (!avatarGrid.childElementCount) avatarGrid.textContent = 'Все аватарки за яйца уже у вас';
     if (shopping) return;
     window.NovaBox?.renderOwned();
-    if (paidOnly) return;
     // Owned NFT eggs as custom avatar
     if (nftAvatarGrid) {
       nftAvatarGrid.innerHTML = '';
@@ -3080,7 +3076,7 @@
       : { pct: 0, label: '', tag: '' };
     const bonusEggs = bgBonus.pct > 0 ? Math.round(basePrice * (bgBonus.pct / 100)) : 0;
     const grossPrice = basePrice + bonusEggs;
-    const sellFee = Math.max(1, Math.round(grossPrice * 0.01));
+    const sellFee = 0;
     const sellPrice = Math.max(1, grossPrice - sellFee);
     return { basePrice, bonusEggs, grossPrice, sellFee, sellPrice, bgBonus };
   }
@@ -3310,7 +3306,7 @@
           <button type="button" class="btn-secondary btn-sm market-list-btn" title="Выставить на маркет игроков">На маркет</button>
           ${isLimited
             ? ''
-            : `<button type="button" class="btn-secondary btn-sm sell-btn" title="Продать за ${CasinoApp.formatNum(sellPrice)} (комиссия 1% в Банк${bgBonus.pct > 0 ? `, наценка за фон ${bgBonus.tag}` : ''})">Продать сразу</button>`}
+            : `<button type="button" class="btn-secondary btn-sm sell-btn" title="Продать за ${CasinoApp.formatNum(sellPrice)} (без комиссии${bgBonus.pct > 0 ? `, наценка за фон ${bgBonus.tag}` : ''})">Продать сразу</button>`}
         `}
       </div>
     `;
@@ -3650,7 +3646,7 @@
         <div>Выбрано к продаже: <strong>${sellable.length} шт.</strong></div>
         <div style="font-size:1.08rem;color:#4ade80;font-weight:800;margin-top:6px">Итого вы получите: +${CasinoApp.formatNum(totalNet)} 🥚</div>
         ${totalBonus > 0 ? `<div style="font-size:0.8rem;color:#fde047;margin-top:4px">✨ Наценка за Блэк/Монохром фон (${bonusCount} шт.): +${CasinoApp.formatNum(totalBonus)} 🥚</div>` : ''}
-        <div class="subtle-hint" style="margin:4px 0 0;font-size:0.76rem">Комиссия 1% в Банк: −${CasinoApp.formatNum(totalFee)} 🥚</div>
+
       </div>
       <p class="subtle-hint" style="margin:10px 0 0">Все выбранные NFT исчезнут из инвентаря и вернутся в магазин, а яйца сразу зачислятся на баланс.</p>
     `;
@@ -3687,9 +3683,7 @@
       renderExplorer();
       renderShop();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-      if (!(CasinoApp.isFounder && CasinoApp.isFounder()) && window.CasinoCloud && window.CasinoCloud.addBankFee) {
-        window.CasinoCloud.addBankFee(actualFee);
-      }
+
     });
   });
 
@@ -3862,10 +3856,7 @@
         CasinoApp.closeModal('nftBulkActionModal');
         return;
       }
-      const fee = Math.max(1, Math.round(totalCost * 0.01));
-      if (!(CasinoApp.isFounder && CasinoApp.isFounder()) && window.CasinoCloud && window.CasinoCloud.addBankFee) {
-        window.CasinoCloud.addBankFee(fee);
-      }
+
       const bases = new Set(baseByUid.values());
       const bulkOpTitle = bases.size === 1 ? upgradeTitle([...bases][0]) : 'Улучшение NFT';
       CasinoApp.logOperation(bulkOpTitle, `Массовое улучшение: ${results.length} шт. (оценка ${CasinoApp.formatNum(totalValue)} 🥚)`, -totalCost);
@@ -3946,8 +3937,8 @@
     if (sellConfirmPriceEl) sellConfirmPriceEl.textContent = `+${CasinoApp.formatNum(sellPrice)} 🥚`;
     if (sellConfirmFeeEl) {
       sellConfirmFeeEl.textContent = bgBonus.pct > 0
-        ? `✨ Фон ${bgBonus.label} (${bgBonus.tag}: +${CasinoApp.formatNum(bonusEggs)} 🥚) • Комиссия 1%: −${CasinoApp.formatNum(sellFee)} 🥚`
-        : `Комиссия 1% в Банк: −${CasinoApp.formatNum(sellFee)} 🥚`;
+        ? `✨ Фон ${bgBonus.label} (${bgBonus.tag}: +${CasinoApp.formatNum(bonusEggs)} 🥚)`
+        : `Без комиссии`;
     }
     if (sellConfirmBtnEl) {
       sellConfirmBtnEl.disabled = false;
@@ -3986,9 +3977,7 @@
       if (window.CasinoCups && window.CasinoCups.refresh) window.CasinoCups.refresh();
       if (window.CasinoCoinFlip && window.CasinoCoinFlip.refresh) window.CasinoCoinFlip.refresh();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-      if (!(CasinoApp.isFounder && CasinoApp.isFounder()) && window.CasinoCloud && window.CasinoCloud.addBankFee) {
-        window.CasinoCloud.addBankFee(sellFee);
-      }
+
     } finally {
       sellConfirmBtnEl.disabled = false;
     }
@@ -4022,7 +4011,7 @@
     const list = upgSys.CATALOG_ENTRIES;
     const hint = document.getElementById('upgradeChanceHint');
     const odds = list.map(m => m.chanceNum);
-    if (hint) hint.textContent = `Нажмите на модель для 3D-осмотра • Шансы от ${Math.min(...odds)}% до ${Math.max(...odds)}%`;
+    if (hint) hint.textContent = `Нажмите на модель для 3D-осмотра • Шансы от ${+Math.min(...odds).toFixed(5)}% до ${+Math.max(...odds).toFixed(5)}%`;
     bronzeUpgCatalogGrid.innerHTML = list.map(m => {
       const tierNum = m.obsidianTier || m.amethystTier || m.bronzeTier || 1;
       return `
@@ -4318,7 +4307,6 @@
       CasinoApp.toast(`Недостаточно золотых яиц (нужно ${CasinoApp.formatNum(cost)} 🥚)!`, 'error');
       return;
     }
-    CasinoApp.addBankCommission(cost);
 
     const cardEl = invGrid ? invGrid.querySelector(`.nft-card[data-uid="${CSS.escape(pendingBronzeUpgItem.uid)}"]`) : null;
 
@@ -4588,7 +4576,6 @@
     casesGrid.querySelectorAll('.open-case-btn,.case-qty button').forEach(b=>b.disabled=true);
     results.replaceChildren();
     caseStage.classList.add('hidden');
-    CasinoApp.addBankCommission(cost);
     for(const {nft} of drops) CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${nft.name}`, caseDef.price, nft.price);
     if(count>1){
       const best=drops.reduce((a,b)=>a.nft.price>=b.nft.price?a:b);
@@ -5282,11 +5269,8 @@
       CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
 
-      const fee = Math.max(1, Math.round(m.price * 0.01));
-      const sellerGets = Math.max(1, m.price - fee);
-      if (!(CasinoApp.isFounder && CasinoApp.isFounder()) && window.CasinoCloud && window.CasinoCloud.addBankFee) {
-        window.CasinoCloud.addBankFee(fee);
-      }
+      const sellerGets = m.price;
+
       await deliverViaMail(m.sellerShortId, {
         kind: 'market_sale',
         amount: sellerGets,
@@ -6376,6 +6360,46 @@
       ]
     }
   };
+  // Match expected instant-sale value, including all equally likely backdrop bonuses.
+  function balanceDrops(entries, target, weightKey) {
+    const backgrounds = window.CasinoNftBackdrops?.BACKDROPS || [];
+    const values = entries.map(e => {
+      const def = getNftDef(e.id);
+      if (!backgrounds.length) return def.price;
+      return backgrounds.reduce((sum,bg) =>
+        sum + getInstantSellQuote({backdropId:bg.id},def).grossPrice,0) / backgrounds.length;
+    });
+    let low=-8, high=8;
+    const weights = entries.map(e=>e[weightKey]);
+    for(let i=0;i<54;i++){
+      const tilt=(low+high)/2;
+      let total=0, gross=0;
+      for(let j=0;j<entries.length;j++){
+        weights[j]=entries[j][weightKey]*Math.pow(values[j]/target,tilt);
+        total+=weights[j];
+        gross+=weights[j]*values[j];
+      }
+      if(gross/total<target)low=tilt;else high=tilt;
+    }
+    const total = weights.reduce((sum,v)=>sum+v,0);
+    entries.forEach((entry,i)=>{entry[weightKey]=weights[i]*100/total});
+  }
+  for(const [baseId,system] of upgradeSystems){
+    const models=system.CATALOG_ENTRIES;
+    balanceDrops(models,getNftDef(baseId).price+system.UPGRADE_COST,'chanceNum');
+    for(const entry of models){
+      entry.chancePct=Number(entry.chanceNum.toFixed(5))+'%';
+      Object.assign(getNftDef(entry.id),{chancePct:entry.chancePct,chanceNum:entry.chanceNum});
+    }
+    system.rollModel=()=>{
+      let ticket=Math.random()*100;
+      for(const entry of models) if((ticket-=entry.chanceNum)<0)return entry;
+      return models[models.length-1];
+    };
+  }
+  for(const [baseId,recipe] of Object.entries(CRAFT_RECIPES)){
+    balanceDrops(recipe.pool,3*getNftDef(baseId).price,'weight');
+  }
   let activeCraftBaseId = 'ny_blizzard';
   const craftModeTabsEl = document.getElementById('craftModeTabs');
   const craftAltarEgg = document.getElementById('craftAltarEgg');
@@ -6438,7 +6462,7 @@
     const filledItems = slotItems.filter(Boolean);
     const def = getNftDef(activeCraftBaseId);
     const cnt = filledItems.length;
-    const chance = cnt * 33;
+    const chance = cnt * 100 / 3;
     const inheritedSerial = slotItems[0] ? Number(slotItems[0].serial) : (filledItems[0] ? Number(filledItems[0].serial) : null);
 
     if (craftSelectedCountEl) {
@@ -6447,7 +6471,7 @@
         : `Выбрано: ${cnt} / 3`;
     }
     if (craftChancePctEl) {
-      craftChancePctEl.textContent = `${chance}%`;
+      craftChancePctEl.textContent = `${+chance.toFixed(2)}%`;
       craftChancePctEl.style.color = chance >= 99 ? '#4ade80' : (chance >= 66 ? '#fde047' : '#fb923c');
     }
 
@@ -6476,7 +6500,7 @@
         slotEl.innerHTML = i === 0
           ? '<span class="craft-socket-plus">+</span><span class="craft-socket-serial" style="opacity:0.85">👑 #номер</span>'
           : '<span class="craft-socket-plus">+</span>';
-        slotEl.title = i === 0 ? 'Верхний слот определяет #номер нового яйца' : `Слот ${i + 1} (+33%)`;
+        slotEl.title = i === 0 ? 'Верхний слот определяет #номер нового яйца' : `Слот ${i + 1} (+33⅓%)`;
         slotEl.onclick = null;
       }
     }
@@ -6501,7 +6525,7 @@
           } else {
             const emptyIdx = craftSlotUids.indexOf(null);
             if (emptyIdx === -1) {
-              CasinoApp.toast('В алтарь помещается максимум 3 яйца (99%)', 'info');
+              CasinoApp.toast('В алтарь помещается максимум 3 яйца (100%)', 'info');
               return;
             }
             craftSlotUids[emptyIdx] = item.uid;
@@ -6518,10 +6542,10 @@
     const pool = recipe.pool || [];
     const poolReady = pool.length > 0;
     if (craftPoolNotice) {
-      craftPoolNotice.textContent = `👑 Верхний слот задаёт #номер нового яйца • каждое яйцо +33%`;
+      craftPoolNotice.textContent = `👑 Верхний слот задаёт #номер нового яйца • каждое яйцо +33⅓%`;
     }
     if (craftConfirmBtn) {
-      craftConfirmBtn.textContent = `${recipe.emoji} СКРАФТИТЬ (${chance}%)`;
+      craftConfirmBtn.textContent = `${recipe.emoji} СКРАФТИТЬ (${+chance.toFixed(2)}%)`;
       craftConfirmBtn.disabled = isCraftingNow || cnt === 0;
     }
 
@@ -6539,7 +6563,7 @@
         tile.style.borderColor = cDef.borderColor || cDef.c1;
         tile.style.boxShadow = `0 0 16px ${cDef.craftGlow || 'rgba(245,197,24,0.35)'}`;
         tile.innerHTML = `
-          <span class="craft-drop-pct" style="color:${cDef.borderColor || '#fde047'}">${entry.weight}%</span>
+          <span class="craft-drop-pct" style="color:${cDef.borderColor || '#fde047'}">${+entry.weight.toFixed(4)}%</span>
           ${renderNftSVG(cDef, 48)}
           <span class="craft-drop-name">${cDef.name}</span>
         `;
@@ -6570,7 +6594,7 @@
 
     isCraftingNow = true;
     craftConfirmBtn.disabled = true;
-    const chance = chosen.length * 33;
+    const chance = chosen.length * 100 / 3;
     const burnedUids = new Set(chosen.map(x => x.uid));
     const burnedSerials = chosen.map(x => `#${x.serial}`).join(', ');
 
@@ -6601,11 +6625,11 @@
         if (CasinoAudio.craftSuccess) CasinoAudio.craftSuccess();
         else CasinoAudio.winTier(10);
         CasinoApp.burstCrystals(65);
-        CasinoApp.logOperation(recipe.opLabel, `Успех (${chance}%): ${burnedSerials} → ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 0);
+        CasinoApp.logOperation(recipe.opLabel, `Успех (${+chance.toFixed(2)}%): ${burnedSerials} → ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 0);
         CasinoApp.saveState();
         if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
         if (window.CasinoCloud && window.CasinoCloud.postFeed && resultDef) {
-          window.CasinoCloud.postFeed(`${recipe.emoji} скрафтил «${resultDef.name}» #${inst.serial} (шанс ${chance}%)!`, 'nft');
+          window.CasinoCloud.postFeed(`${recipe.emoji} скрафтил «${resultDef.name}» #${inst.serial} (шанс ${+chance.toFixed(2)}%)!`, 'nft');
         }
         CasinoApp.toast(`🎉 КРАФТ УСПЕШЕН! Получено: ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 'win');
         renderShop();
@@ -6619,10 +6643,10 @@
         craftAltarEgg.classList.add('is-fail');
         if (CasinoAudio.craftFail) CasinoAudio.craftFail();
         else CasinoAudio.lose();
-        CasinoApp.logOperation(recipe.opLabel, `Неудача (${chance}%): сгорело ${burnedSerials}`, 0);
+        CasinoApp.logOperation(recipe.opLabel, `Неудача (${+chance.toFixed(2)}%): сгорело ${burnedSerials}`, 0);
         CasinoApp.saveState();
         if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-        CasinoApp.toast(`💨 Крафт (${chance}%) не удался — яйца сгорели!`, 'error');
+        CasinoApp.toast(`💨 Крафт (${+chance.toFixed(2)}%) не удался — яйца сгорели!`, 'error');
         renderShop();
         renderInventory();
         renderExplorer();
