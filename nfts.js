@@ -1885,7 +1885,7 @@
         const avKey = bgId ? `nft:${def.id}:${bgId}` : `nft:${def.id}`;
         if (seenKeys.has(avKey)) return;
         seenKeys.add(avKey);
-        uniqueEntries.push({ def, bgId, avKey });
+        uniqueEntries.push({ def, bgId, avKey,serial:Number(item.serial)||0 });
       });
 
       if (uniqueEntries.length === 0) {
@@ -1895,7 +1895,7 @@
         const appendAvatars=()=>{
         const batch=uniqueEntries.slice(nextAvatar,nextAvatar+16);
         nextAvatar+=batch.length;
-        batch.forEach(({ def, bgId, avKey }) => {
+        batch.forEach(({ def, bgId, avKey, serial }) => {
           const isAct = st.profile.avatarId === avKey;
           const bgDef = (bgId && window.CasinoNftBackdrops) ? window.CasinoNftBackdrops.getBackdrop(bgId) : null;
           const btn = document.createElement('button');
@@ -1908,7 +1908,7 @@
           if (def.custom || bgDef) {
             const tag = document.createElement('span');
             tag.className = 'avatar-price-tag';
-            tag.textContent = def.custom ? '✨ Эксклюзив' : '🎨 ' + bgDef.name;
+            tag.textContent = def.custom ? '✨ Эксклюзив'+(serial?' #'+serial:'') : '🎨 ' + bgDef.name;
             btn.appendChild(tag);
           }
           btn.addEventListener('click', async () => {
@@ -5237,7 +5237,7 @@
       list.forEach(item => {
         if (!item || !item.id) return;
         const def = getNftDef(item.id);
-        if (!def) return;
+        if (!def||def.custom) return;
         rows.push({ def, serial: Number(item.serial) || 0, backdropId: item.backdropId || null, ownerNick, ownerSid: pSid, isMe });
       });
     });
@@ -5246,7 +5246,7 @@
       const ownerNick = getMyNick();
       st.nfts.forEach(item => {
         const def = getNftDef(item.id);
-        if (!def) return;
+        if (!def||def.custom) return;
         rows.push({ def, serial: Number(item.serial) || 0, backdropId: item.backdropId || null, ownerNick, ownerSid: mySid, isMe: true });
       });
     }
@@ -5941,6 +5941,7 @@
         renderExplorer();
         renderProfileHeader();
         renderAvatarPicker();
+        window.CasinoCloud?.refreshStudioArt?.();
         if (window.CasinoDeposits && window.CasinoDeposits.refresh) window.CasinoDeposits.refresh();
       }
     } catch (_) {}

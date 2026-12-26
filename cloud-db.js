@@ -14,7 +14,18 @@
   const SEEN_MAIL_KEY = 'jelta_seen_mail_v1';
   const LOCAL_BANK_KEY = 'jelta_bank_local_v1';
 
-  function resolveValidAvatarId(avatarId, ownedNfts) {
+  const isStudioItem=x=>/^custom_[a-z0-9_]+$/i.test(x?.id);
+  function splitStudioItems(p){
+    const items=x=>Array.isArray(x)?x:x?.id?[x]:Object.values(x||{});
+    const all=items(p.ownedNfts).filter(x=>x?.id);
+    const studio=items(p.studioAvatars).filter(isStudioItem);
+    for(const item of all)if(isStudioItem(item)&&!studio.some(a=>a.id===item.id&&a.serial===item.serial))studio.push(item);
+    p.studioAvatars=studio;
+    p.ownedNfts=all.filter(x=>!isStudioItem(x));
+    if(all.length)p.nftsCount=p.ownedNfts.length;
+    if(Array.isArray(p.pinnedIds))p.pinnedIds=p.pinnedIds.filter(id=>!String(id).startsWith('custom_'));
+  }
+  function resolveValidAvatarId(avatarId, ownedNfts, studio=[]) {
     const raw = String(avatarId || 'count');
     if (!raw.startsWith('nft:')) return raw;
     const list = Array.isArray(ownedNfts)
@@ -23,6 +34,8 @@
     const parts = raw.split(':');
     const reqId = parts[1] || '';
     const reqBg = parts[2] || '';
+    // Older cards saved only the selected studio portrait.
+    if(isStudioItem({id:reqId}))return !studio.length||studio.some(a=>a.id===reqId&&(!reqBg||a.backdropId===reqBg))?raw:'count';
     const hasIt = list.some(x => x && x.id === reqId && (!reqBg || (x.backdropId || '') === reqBg));
     return hasIt ? raw : 'count';
   }
@@ -541,10 +554,13 @@
   }
 
   function localAssets(st) {
-    const ownedNfts = (st.nfts || []).filter(x => x && x.id).map(x => ({
+    const ownedNfts = (st.nfts || []).filter(x => x && x.id&&!isStudioItem(x)).map(x => ({
       id: x.id, serial: Number(x.serial) || 0, ...(x.backdropId ? { backdropId: x.backdropId } : {})
     }));
     return {
+      studioAvatars:(st.studioAvatars||[]).filter(isStudioItem).map(x=>({
+        id:x.id,serial:Number(x.serial)||0,...(x.backdropId?{backdropId:x.backdropId}:{})
+      })),
       balance: st.balance, ownedNfts, nftsCount: ownedNfts.length,
       nftWorth: calcPlayerNftWorth({ ownedNfts }),
       depositedWorth: calcPlayerDepositWorth({ fullSave: st }),
@@ -1169,6 +1185,7 @@
       const activeList = [];
       const serialList = [];
       for (const p of rawList) {
+        splitStudioItems(p);
         const sidNum = Number(p.shortId);
         if (BANNED_SHORT_IDS.has(sidNum) || remoteBannedSids.has(sidNum)) continue;
         if (isInactiveGhost(p)) {
@@ -1180,7 +1197,7 @@
         serialList.push(p);
         if (p.hidden) continue;
         if (reserves) p.promoWorth = reserves.get(sidNum) || 0;
-        const validAvId = resolveValidAvatarId(p.avatarId || 'count', p.ownedNfts);
+        const validAvId = resolveValidAvatarId(p.avatarId || 'count', p.ownedNfts,p.studioAvatars);
         p.avatarHtml = window.CasinoNFTs?.renderAvatarSVG
           ? window.CasinoNFTs.renderAvatarSVG(validAvId, 34)
           : '🥚';
@@ -2652,7 +2669,7 @@
               || (m.senderId && m.senderId === playerId)
               || (Number(m.shortId) > 0 && Number(m.shortId) === Number(shortId));
             const chatOwner = authors.get(Number(m.shortId));
-            const chatAvId = chatOwner ? resolveValidAvatarId(m.avatarId || 'count', chatOwner.ownedNfts) : (m.avatarId || 'count');
+            const chatAvId = chatOwner ? resolveValidAvatarId(m.avatarId || 'count', chatOwner.ownedNfts,chatOwner.studioAvatars) : (m.avatarId || 'count');
             const color = (Number(m.shortId) === Number(shortId)
               ? st.profile.nickColor || m.nickColor : m.nickColor || chatOwner?.nickColor) || '';
             const founder = Number(m.shortId) === FOUNDER_SHORT_ID;
@@ -2925,10 +2942,17 @@
         if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint">Профиль игрока не найден.</div>';
         return;
       }
+      splitStudioItems(prof);
       const owned = Array.isArray(prof.ownedNfts)
         ? prof.ownedNfts.filter(x => x && x.id)
         : (prof.ownedNfts && typeof prof.ownedNfts === 'object' ? Object.values(prof.ownedNfts).filter(x => x && x.id) : []);
-      const validAvId = resolveValidAvatarId(prof.avatarId || 'count', owned);
+      const validAvId = resolveValidAvatarId(prof.avatarId || 'count', owned,prof.studioAvatars);
+      const badges=prof.studioAvatars.map(a=>{
+        const def=window.CasinoNFTs?.getNftDef(a.id);
+        if(!def)return '';
+        const key='nft:'+a.id+(a.backdropId?':'+a.backdropId:'');
+        return `<span>${window.CasinoNFTs.renderAvatarSVG(key,28)}${escapeHtml(def.name)}${Number(a.serial)>0?' #'+Number(a.serial):''}</span>`;
+      }).join('');
       const avHtml = window.CasinoNFTs?.renderAvatarSVG
         ? window.CasinoNFTs.renderAvatarSVG(validAvId, 60)
         : '🥚';
@@ -2953,6 +2977,7 @@
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Капитал</div><div class="pub-prof-kpi-val" style="color:#fde047">${CasinoApp.formatNum(netWorth)} 🥚</div></div>
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Сыграно игр</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(Number(prof.gamesPlayed) || 0)}</div></div>
             </div>
+            ${badges?'<div class="studio-badges" aria-label="Эксклюзивные аватарки">'+badges+'</div>':''}
             ${bioHtml}
           </div>
         `;
@@ -3085,6 +3110,14 @@
     getPlayerId: () => playerId,
     getShortId: () => shortId,
     getLeaderboardPlayers: () => cachedPlayers,
+    refreshStudioArt:()=>{
+      if(!cachedPlayers.length)return;
+      for(const p of cachedPlayers){
+        if(!String(p.avatarId).startsWith('nft:custom_'))continue;
+        p.avatarHtml=window.CasinoNFTs.renderAvatarSVG(resolveValidAvatarId(p.avatarId,p.ownedNfts,p.studioAvatars),34);
+      }
+      renderLeaderboardRows(cachedPlayers,lbPage);
+    },
     getAllSerialPlayers: () => (allPlayersForSerials.length ? allPlayersForSerials : cachedPlayers),
     applyInstantLeaderboardDelta,
     sync: scheduleCloudSync,

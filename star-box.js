@@ -37,7 +37,7 @@
   const api=async(action,item)=>{
     const res=await fetch('https://jelta.makarminkov2010.workers.dev/api/star-box',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action,item,initData:tg.initData,terms:'nova1'}),signal:AbortSignal.timeout(12000)
+      body:JSON.stringify({action,item,initData:tg.initData,terms:'nova2'}),signal:AbortSignal.timeout(12000)
     });
     if(!res.ok)throw Error(String(res.status));
     return res.json();
@@ -51,7 +51,7 @@
     get('.nova-name').textContent=selected.name;
     get('.nova-terms').hidden=!!mine;
     get('.nova-msg').textContent=message;
-    get('.nova-buy').textContent=busy?'Проверяем…':active?'На аватарке':mine?'Надеть':!owned?'Проверить покупки':'Купить «'+selected.name+'» · 50 ⭐';
+    get('.nova-buy').textContent=busy?'Проверяем…':active?'На аватарке':mine?'Надеть':!owned?'Проверить покупки':'Купить «'+selected.name+'» · 10 ⭐';
     get('.nova-buy').disabled=busy||active||(!mine&&!!owned&&!get('input').checked);
     get('.nova-refresh').disabled=busy;
   }
@@ -110,5 +110,15 @@
     }
   });
   get('input').onchange=draw;
+  const shortcut=document.getElementById('novaOpenBtn');
+  if(shortcut){
+    shortcut.querySelector('span').innerHTML=svg('nova-moon',28);
+    shortcut.addEventListener('click',()=>{
+      CasinoAudio.chip();
+      CasinoApp.openModal('profileModal');
+      window.CasinoNFTs?.refreshProfileModal();
+      requestAnimationFrame(()=>root.scrollIntoView({block:'center',behavior:'instant'}));
+    });
+  }
   window.NovaBox={svg,open(){draw();if(!owned||Date.now()-last>15000)load();},check(){if(all.some(a=>a.id===current())){if(!owned)load();else reconcile();}}};
 })();
