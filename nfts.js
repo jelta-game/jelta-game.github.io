@@ -21,6 +21,7 @@
   ];
 
   function renderAvatarSVG(id, size = 44) {
+    if(typeof id==='string'&&id.startsWith('nova-'))return window.NovaBox?.svg(id,size)||'';
     // Support using any owned NFT egg as an avatar ('nft:<nftId>' or 'nft:<nftId>:<backdropId>')
     if (typeof id === 'string' && id.startsWith('nft:')) {
       const parts = id.slice(4).split(':');
@@ -1987,6 +1988,7 @@
 
   // Fast, lightweight refresh ONLY for Profile Settings modal (no network calls, no Shop/Inventory re-render!)
   function refreshProfileModal() {
+    window.NovaBox?.open();
     const st = CasinoApp.getState();
     if (nickInput) nickInput.value = st.profile.nick || 'Игрок';
     if (bioInput) bioInput.value = st.profile.bio || '';
@@ -6194,6 +6196,7 @@
   }
 
   function refreshAll() {
+    window.NovaBox?.check();
     CasinoApp.migrateStudioAvatars?.();
     try { dedupeOwnNfts(); } catch (_) {}
     try { syncStudioVisibility(); } catch (_) {}
@@ -6541,6 +6544,7 @@
     ensureAllSerials,
     renderNftSVG,
     renderAvatarSVG,
+    renderProfileHeader,
     refreshAll,
     openNftModalFast,
     refreshProfileModal,
@@ -6553,6 +6557,7 @@
   loadCustomNftsLocal();
   syncStudioVisibility();
   renderProfileHeader();
+  window.NovaBox?.check();
   fetchCustomNftsCloud();
   Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]).then(renderShop);
   renderInventory();
