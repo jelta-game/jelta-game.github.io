@@ -588,7 +588,9 @@
     }
   }
 
+  let woodFrame=0;
   function loop(ts) {
+    woodFrame=0;
     const isOpen = modalEl && !modalEl.classList.contains('hidden') && !document.hidden;
     if (isOpen) {
       const dt = lastTs ? Math.min(0.04, (ts - lastTs) / 1000) : 0.016;
@@ -597,8 +599,9 @@
       draw();
     } else {
       lastTs = 0;
+      return;
     }
-    requestAnimationFrame(loop);
+    woodFrame=requestAnimationFrame(loop);
   }
 
   function openWoodEggModal() {
@@ -620,5 +623,12 @@
   });
 
   window.CasinoWoodEgg = { refresh: renderLeaderboardAndCounters };
-  requestAnimationFrame(loop);
+  function syncWoodLoop(){
+    if(!woodFrame&&!document.hidden&&!modalEl.classList.contains('hidden'))woodFrame=requestAnimationFrame(loop);
+  }
+  if(modalEl){
+    new MutationObserver(syncWoodLoop).observe(modalEl,{attributes:true,attributeFilter:['class']});
+    document.addEventListener('visibilitychange',syncWoodLoop);
+    syncWoodLoop();
+  }
 })();

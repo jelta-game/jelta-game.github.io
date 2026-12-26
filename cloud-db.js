@@ -54,7 +54,7 @@
         body: JSON.stringify(payload)
       });
       // Reverse index so 1 JELTA account cannot be hijacked by a 2nd Telegram account on the same phone
-      fetch(`${cleanBaseUrl()}/tg_links_by_pid/${encodeURIComponent(pid)}.json`, {
+      await fetch(`${cleanBaseUrl()}/tg_links_by_pid/${encodeURIComponent(pid)}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tgId: String(tgId), shortId: Number(sid) || 0, updatedAt: Date.now() })
@@ -608,11 +608,11 @@
       const balance = state.balance + (cloud.duelNet || 0) - (state.duelNet || 0);
       if (!Number.isSafeInteger(balance) || balance < 0) {
         CasinoApp.applyRemoteState(cloud,player.updatedAt);
-        CasinoApp.toast('Баланс изменился в дуэли. Загружено серверное сохранение.');
+        CasinoApp.toast('Баланс изменился в Telegram. Загружено серверное сохранение.');
       } else {
         const history = state.gameHistory || [];
-        const missing = (cloud.gameHistory || []).filter(op => op.game === 'Дуэль' &&
-          !history.some(local => local.game === op.game && local.t === op.t));
+        const missing = (cloud.gameHistory || []).filter(op => (op.duelId || op.game === 'Дуэль') &&
+          !history.some(local => op.duelId ? local.duelId===op.duelId : local.game===op.game && local.t===op.t));
         CasinoApp.applyRemoteState({...state, balance, duelNet:cloud.duelNet || 0,
           saveRev:Math.max(state.saveRev || 0,cloud.saveRev || 0)+1,
           peakBalance:Math.max(balance,state.peakBalance || 0,cloud.peakBalance || 0),
@@ -1258,29 +1258,15 @@
     for (const uid of [...selectedTransferNftUids]) {
       if (!ownedSet.has(uid)) selectedTransferNftUids.delete(uid);
     }
-    transferNftPicker.innerHTML = '';
-    if (st.nfts.length === 0) {
-      selectedTransferNftUids.clear();
-      transferNftPicker.innerHTML = '<div class="subtle-hint" style="grid-column:1/-1;margin:6px 0">У вас нет NFT яиц для отправки</div>';
-      return;
-    }
-    st.nfts.forEach(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      if (!def) return;
-      if (def.custom && (item.soulbound || !(CasinoApp.isFounder && CasinoApp.isFounder()))) return;
-      const isSel = selectedTransferNftUids.has(item.uid);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `nft-pick-item ${isSel ? 'active' : ''}`;
-      btn.innerHTML = `${window.CasinoNFTs.renderNftSVG(def, 36)}<span>${def.name}</span><small>#${item.serial || '—'} • ${CasinoApp.formatNum(def.price)}</small>`;
-      btn.addEventListener('click', () => {
-        CasinoAudio.chip();
-        if (isSel) selectedTransferNftUids.delete(item.uid);
-        else selectedTransferNftUids.add(item.uid);
-        renderTransferNftPicker();
-      });
-      transferNftPicker.appendChild(btn);
+    const available=st.nfts.filter(item=>{
+      const def=CasinoNFTs.getNftDef(item.id);
+      return def&&(!def.custom||(!item.soulbound&&CasinoApp.isFounder?.()));
     });
+    CasinoNFTs.renderStakePicker(transferNftPicker,available,selectedTransferNftUids,()=>false,false,uid=>{
+      CasinoAudio.chip();
+      if(!selectedTransferNftUids.delete(uid))selectedTransferNftUids.add(uid);
+      renderTransferNftPicker();
+    },'У вас нет NFT яиц для отправки');
   }
 
   function renderMailLists() {
@@ -1535,7 +1521,7 @@
         st.lastSeenMailT = Math.max(maxT, Date.now());
         CasinoApp.saveState();
       }
-      renderMailLists();
+      if(mailModal&&!mailModal.classList.contains("hidden"))renderMailLists();
       updateMailBadge();
     } catch (_) {}
     finally {
@@ -1700,7 +1686,7 @@
         txPayload.credited = false;
         if (rawNote) txPayload.note = rawNote;
 
-        await Promise.all([
+        const [delivered]=await Promise.all([
           fetch(`${cleanBaseUrl()}/mail/${targetShort}/inbox/${txId}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -1714,6 +1700,8 @@
           applyInstantLeaderboardDelta(targetShort, amt, nftList),
           syncNow()
         ]);
+        if(!delivered.ok)throw Error('Inbox unavailable');
+        notifyGameEvent('mail',targetShort,txId);
         CasinoApp.logOperation('Перевод', `Кому: ${recipNick} (#${targetShort}) — ${formatTransferPayloadText(txPayload)}`, -amt);
         CasinoAudio.chip();
         CasinoApp.toast(`Перевод отправлен игроку ${recipNick} (#${targetShort}) — зачислится автоматически!`, 'win');
@@ -2155,32 +2143,16 @@
   function renderPromoNftPicker() {
     if (!promoNftPicker || !window.CasinoNFTs) return;
     const st = CasinoApp.getState();
-    promoNftPicker.innerHTML = '';
-    if (selectedPromoNftUid && !st.nfts.some(x => x.uid === selectedPromoNftUid)) {
-      selectedPromoNftUid = null;
-    }
-    if (st.nfts.length === 0) {
-      selectedPromoNftUid = null;
-      promoNftPicker.innerHTML = '<div class="subtle-hint" style="grid-column:1/-1;margin:6px 0">У вас нет NFT яиц</div>';
-      updatePromoCostUI();
-      return;
-    }
-    st.nfts.forEach(item => {
-      const def = window.CasinoNFTs.getNftDef(item.id);
-      if (!def) return;
-      if (def.custom && (item.soulbound || !(CasinoApp.isFounder && CasinoApp.isFounder()))) return;
-      const isSel = item.uid === selectedPromoNftUid;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `nft-pick-item ${isSel ? 'active' : ''}`;
-      btn.innerHTML = `${window.CasinoNFTs.renderNftSVG(def, 36)}<span>${def.name}</span><small>#${item.serial || '—'} • ${CasinoApp.formatNum(def.price)}</small>`;
-      btn.addEventListener('click', () => {
-        CasinoAudio.chip();
-        selectedPromoNftUid = isSel ? null : item.uid;
-        renderPromoNftPicker();
-      });
-      promoNftPicker.appendChild(btn);
+    const items=st.nfts.filter(item=>{
+      const def=CasinoNFTs.getNftDef(item.id);
+      return def&&(!def.custom||(!item.soulbound&&CasinoApp.isFounder?.()));
     });
+    if(!items.some(x=>x.uid===selectedPromoNftUid))selectedPromoNftUid=null;
+    CasinoNFTs.renderStakePicker(promoNftPicker,items,new Set([selectedPromoNftUid]),()=>false,false,uid=>{
+      CasinoAudio.chip();
+      selectedPromoNftUid=uid===selectedPromoNftUid?null:uid;
+      renderPromoNftPicker();
+    },'У вас нет NFT яиц');
     updatePromoCostUI();
   }
 
@@ -3097,7 +3069,17 @@
     }
   });
 
+  function notifyGameEvent(kind,sid,id){
+    const initData=window.Telegram?.WebApp?.initData;
+    if(!tgId||!initData)return;
+    fetch('https://jelta.makarminkov2010.workers.dev/api/game-event',{
+      method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',keepalive:true,
+      body:JSON.stringify({kind,sid:Number(sid),id,initData})
+    }).catch(()=>{});
+  }
   window.CasinoCloud = {
+    notifyGameEvent,
     openPlayerProfile: openPublicPlayerProfile,
     now: serverNow,
     isTimeSynced: () => serverAnchorMs !== null,
@@ -3119,7 +3101,7 @@
     refresh: refreshLeaderboard,
     addBankFee,
     postFeed,
-    openMail: () => { renderTransferNftPicker(); fetchMail(true); },
+    openMail: () => { renderMailLists(); if(document.querySelector("#mailSubtabs .active")?.dataset.msub==="send") renderTransferNftPicker(); fetchMail(true); },
     openLeaderboard: async () => {
       if (hasPendingLocalSync) await syncNow();
       else await pullFromCloud();
@@ -3903,7 +3885,7 @@
   resolveTelegramSession().then(shouldContinue => {
     if (!shouldContinue) return;
     return pullFromCloud({ isStartup: true }).then(async () => {
-      if (tgId) await saveTelegramLink(playerId, shortId);
+      if (tgId && await saveTelegramLink(playerId, shortId)) notifyGameEvent('register',shortId);
       await applyAccountRollbacks();
       await checkAdminActions();
       await fetchMail(false, { full: true });

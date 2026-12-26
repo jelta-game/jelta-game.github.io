@@ -277,14 +277,12 @@ const CasinoApp = (() => {
   function animateBalanceDelta(diff) {
     if (!diff || !balanceEl) return;
     const isUp = diff > 0;
-    balanceEl.classList.remove('bump-up', 'bump-down');
-    void balanceEl.offsetWidth;
-    balanceEl.classList.add(isUp ? 'bump-up' : 'bump-down');
+    balanceEl.classList.toggle('bump-up',isUp);
+    balanceEl.classList.toggle('bump-down',!isUp);
     if (balanceDeltaEl) {
       balanceDeltaEl.textContent = `${isUp ? '+' : ''}${formatNum(diff)}`;
-      balanceDeltaEl.className = 'balance-delta';
-      void balanceDeltaEl.offsetWidth;
-      balanceDeltaEl.classList.add(isUp ? 'show-up' : 'show-down');
+      balanceDeltaEl.className = 'balance-delta '+(isUp?'show-up':'show-down');
+      balanceDeltaEl.getAnimations?.().forEach(a=>{a.currentTime=0;a.play()});
     }
     if (deltaAnimTimeout) clearTimeout(deltaAnimTimeout);
     deltaAnimTimeout = setTimeout(() => {
@@ -435,7 +433,8 @@ const CasinoApp = (() => {
     if (achModal && !achModal.classList.contains('hidden')) renderAchievementsModal();
   }
 
-  function formatNum(n) { return Math.round(n).toLocaleString('ru-RU'); }
+  const numberFormat = new Intl.NumberFormat('ru-RU');
+  function formatNum(n) { return numberFormat.format(Math.round(n)); }
 
   function pushHistoryPoint() {
     state.peakBalance = Math.max(state.peakBalance, state.balance);
@@ -453,13 +452,13 @@ const CasinoApp = (() => {
   }
 
   function renderWallet() {
-    balanceEl.textContent = formatNum(state.balance);
-    if (statGamesEl) statGamesEl.textContent = formatNum(state.gamesPlayed);
-    if (statWonEl) statWonEl.textContent = formatNum(state.totalWon);
+    setLabel(balanceEl,formatNum(state.balance));
+    setLabel(statGamesEl,formatNum(state.gamesPlayed));
+    setLabel(statWonEl,formatNum(state.totalWon));
     if (achCounterBadge) {
       const seenSet = new Set(state.seenAchievements || []);
       const unseenCount = Object.keys(state.achievements).filter(id => !seenSet.has(id)).length + countClaimableQuests();
-      achCounterBadge.textContent = String(unseenCount);
+      setLabel(achCounterBadge,String(unseenCount));
       achCounterBadge.classList.toggle('hidden', unseenCount <= 0);
     }
     updateRefillBtnState();
@@ -688,8 +687,10 @@ const CasinoApp = (() => {
   let historyPage = 1;
   const HISTORY_PER_PAGE = 10;
 
+  function setLabel(el,value){if(el&&el.textContent!==value)el.textContent=value}
+  const operationDate=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   function renderGameHistory(page = historyPage) {
-    if (!activityListEl) return;
+    if (!activityListEl || document.getElementById('historyModal')?.classList.contains('hidden')) return;
     const list = Array.isArray(state.gameHistory) ? state.gameHistory : [];
     const pagEl = document.getElementById('historyPagination');
     if (list.length === 0) {
@@ -704,7 +705,7 @@ const CasinoApp = (() => {
 
     activityListEl.innerHTML = slice.map(entry => {
       const isWin = entry.payout > 0;
-      const dt = new Date(entry.t || Date.now()).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const dt = operationDate.format(Number(entry.t)||Date.now());
       return `
         <div class="activity-item ${isWin ? 'win' : 'lose'}">
           <span><strong>${entry.game}</strong> — ${entry.detail} <small style="color:var(--text-muted)">(${dt})</small></span>
@@ -1228,7 +1229,7 @@ const CasinoApp = (() => {
   });
 
   function syncModalBodyLock() {
-    const anyOpen = Array.from(document.querySelectorAll('.modal-backdrop')).some(m => !m.classList.contains('hidden'));
+    const anyOpen = !!document.querySelector('.modal-backdrop:not(.hidden)');
     document.body.classList.toggle('modal-open', anyOpen);
   }
 
@@ -1239,6 +1240,7 @@ const CasinoApp = (() => {
     syncModalBodyLock();
     // Defer heavy modal rendering to next frame so the modal opens INSTANTLY with zero tap lag!
     requestAnimationFrame(() => {
+      if (el.classList.contains('hidden')) return;
       if (id === 'progressModal' && window.CasinoProgress) window.CasinoProgress.render();
       if (id === 'historyModal') renderGameHistory(1);
       if (id === 'achievementsModal') {
@@ -1294,6 +1296,7 @@ const CasinoApp = (() => {
       window.CasinoCloud.openPlayerProfile(window.CasinoCloud.getShortId());
     } else {
       openModal('profileModal');
+      window.CasinoNFTs?.refreshProfileModal();
     }
   });
   document.getElementById('miniProgressBtn').addEventListener('click', () => { CasinoAudio.chip(); openModal('progressModal'); });

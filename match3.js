@@ -81,7 +81,9 @@
     }
   }
 
-  setInterval(updateShuffleBtnUI, 500);
+  setInterval(()=>{
+    if(!document.hidden && shuffleBtn?.disabled && boardEl.closest('.game-panel.active'))updateShuffleBtnUI();
+  }, 500);
 
   function randEgg() {
     return Math.floor(Math.random() * NFT_IDS.length);
@@ -167,28 +169,35 @@
     return Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => randEgg()));
   }
 
+  const cells=[];
   function renderBoard(popSet = null, dropSet = null) {
-    boardEl.innerHTML = '';
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
-        const cell = document.createElement('button');
-        cell.type = 'button';
+        const index=r*SIZE+c;
+        let cell=cells[index];
+        if(!cell){
+          cell=cells[index]=document.createElement('button');
+          cell.type='button';
+          cell.dataset.r=String(r);cell.dataset.c=String(c);
+          boardEl.appendChild(cell);
+        }
         const t = grid[r][c];
         const key = `${r},${c}`;
-        cell.className = 'm3-cell';
-        if (selected && selected.r === r && selected.c === c) cell.classList.add('selected');
-        if (popSet && popSet.has(key)) cell.classList.add('popping');
-        if (dropSet && dropSet.has(key)) cell.classList.add('dropping');
-        cell.dataset.r = String(r);
-        cell.dataset.c = String(c);
-        cell.innerHTML = t >= 0 ? renderEggMarkup(t) : '';
-        boardEl.appendChild(cell);
+        const cls='m3-cell'+(selected?.r===r&&selected.c===c?' selected':'')+
+          (popSet?.has(key)?' popping':'')+(dropSet?.has(key)?' dropping':'');
+        if(cell.className!==cls)cell.className=cls;
+        const art=t>=0?NFT_IDS[t]:'';
+        if(cell.eggArt!==art||cell.style.zIndex){
+          cell.style.zIndex='';
+          cell.eggArt=art;
+          cell.innerHTML=t>=0?renderEggMarkup(t):'';
+        }
       }
     }
   }
 
   function getCellEl(r, c) {
-    return boardEl.querySelector(`.m3-cell[data-r="${r}"][data-c="${c}"]`);
+    return cells[r*SIZE+c];
   }
 
   function spawnFloat(r, c, text) {
@@ -411,7 +420,12 @@
 
   pickRandomMatch3Eggs();
   grid = generateBoard();
-  renderBoard();
+  function showBoard(){
+    if(!cells.length)renderBoard();
+    updateShuffleBtnUI();
+  }
+  window.addEventListener('jelta:tabchange',e=>{if(e.detail.tab==='match3')showBoard()});
+  if(boardEl.closest('.game-panel.active'))showBoard();
   updateTotalUI();
   updateShuffleBtnUI();
 })();

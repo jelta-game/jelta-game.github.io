@@ -106,7 +106,9 @@
     }
   }
 
+  window.addEventListener('jelta:tabchange',e=>{if(e.detail.tab==='coinflip')renderNftPicker()});
   function renderNftPicker() {
+    if(stakeMode!=='nft'||!nftPickerEl?.closest('.game-panel.active'))return;
     if (!nftPickerEl || !window.CasinoNFTs) return;
     const st = CasinoApp.getState();
     const list = Array.isArray(st.nfts) ? st.nfts : [];
@@ -116,20 +118,7 @@
       if (!eligibleSet.has(uid)) selectedNftUids.delete(uid);
     }
 
-    nftPickerEl.innerHTML = '';
-    if (list.length === 0) {
-      nftPickerEl.innerHTML = '<div class="subtle-hint" style="grid-column:1/-1;margin:4px 0">У вас нет NFT яиц — купите их в магазине NFT</div>';
-    } else {
-      list.forEach(item => {
-        const def = window.CasinoNFTs.getNftDef(item.id);
-        if (!def) return;
-        const locked = isLimitedNft(def);
-        const isSel = !locked && selectedNftUids.has(item.uid);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `nft-pick-item${isSel ? ' active' : ''}${locked ? ' nft-locked' : ''}`;
-        btn.innerHTML = `${window.CasinoNFTs.renderNftSVG(def, 34)}<span>${def.name}</span><small>${locked ? '❄️ НГ нельзя' : `#${item.serial || '—'} • ${CasinoApp.formatNum(def.price)}`}</small>`;
-        btn.addEventListener('click', () => {
+    CasinoNFTs.renderStakePicker(nftPickerEl,list,selectedNftUids,isLimitedNft,false,(uid,locked)=>{
           if (flipping) return;
           if (locked) {
             CasinoAudio.lose();
@@ -139,13 +128,10 @@
             return;
           }
           CasinoAudio.chip();
-          if (isSel) selectedNftUids.delete(item.uid);
-          else selectedNftUids.add(item.uid);
+          if (selectedNftUids.has(uid)) selectedNftUids.delete(uid);
+          else selectedNftUids.add(uid);
           renderNftPicker();
-        });
-        nftPickerEl.appendChild(btn);
-      });
-    }
+    },'У вас нет NFT яиц — купите их в магазине NFT');
 
     if (toggleAllBtn) {
       const allSel = eligible.length > 0 && selectedNftUids.size === eligible.length;
