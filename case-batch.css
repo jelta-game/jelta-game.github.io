@@ -1,0 +1,19 @@
+.case-card { min-width: 0; }
+.case-qty, .case-results { display:grid; width:100%; gap:5px; }
+.case-qty { grid-template-columns:repeat(5,1fr); margin-top:auto; }
+.case-qty button,.case-result {
+  min-width:0; border-radius:10px; background:var(--surface); color:var(--text);
+  border:1px solid var(--border-strong); font:inherit; font-size:13px;
+  min-height:40px; cursor:pointer; padding:4px;
+}
+.case-qty button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:#facc1514; font-weight:800; }
+.case-results:empty { display:none; }
+.case-results { grid-template-columns:repeat(auto-fit,minmax(98px,1fr)); gap:7px; }
+.case-results strong { grid-column:1/-1; font-size:13px; padding:5px 0; }
+.case-result { display:grid; justify-items:center; gap:4px; padding:8px 4px; font-size:11px; }
+.case-result span { overflow-wrap:anywhere; }
+.case-result b { color:var(--accent); }
+@media (prefers-reduced-motion:no-preference) {
+  .case-result { animation:case-reveal .32s ease-out backwards; }
+  @keyframes case-reveal { from { opacity:0; transform:translateY(9px) scale(.93); } }
+}

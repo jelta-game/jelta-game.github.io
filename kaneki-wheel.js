@@ -5,6 +5,10 @@
   const DB_BASE = 'https://jelta-v2-default-rtdb.firebaseio.com';
   const ROOT_PATH = `${DB_BASE}/bank/kaneki_wheel`;
   const MSK_OFFSET_MS = 3 * 60 * 60 * 1000; // UTC+3
+  const FINAL_SPIN = Date.UTC(2026,11,27,9);
+  const FINAL_ID = '2026-12-27_1200_MSK';
+  const finalKey = 'wheel-paid-'+FINAL_ID;
+  let retired=false, fetching=false, finalRetryAt=0;
   // Epoch day: 2026-12-13 12:00 MSK = index 0 (Natsuki), 14.12 = 1 (Kaneki), 15.12 = 2 (Bateman), then Gojo, Naruto, Joker, Gosling, Steve, Makima, Shelby!
   const ROTATION_EPOCH_UTC_MS = Date.UTC(2026, 11, 13, 9, 0, 0);
   const ROTATION_ORDER = [
@@ -459,6 +463,7 @@
   function pad2(n) { return String(n).padStart(2, '0'); }
 
   function getRoundInfo(nowMs) {
+    nowMs=Math.min(nowMs,FINAL_SPIN-1);
     const msk = new Date(nowMs + MSK_OFFSET_MS);
     let y = msk.getUTCFullYear();
     let m = msk.getUTCMonth();
@@ -513,9 +518,9 @@
     if (btnArtEl) btnArtEl.src = currentTheme.art;
     if (btnTitleEl) btnTitleEl.textContent = currentTheme.btnTitle;
     if (modalTitleEl) modalTitleEl.textContent = currentTheme.title;
-    if (modalBadgeEl) modalBadgeEl.textContent = currentTheme.badge;
+    if (modalBadgeEl) modalBadgeEl.textContent = currentRound.roundId===FINAL_ID?'ПОСЛЕДНИЙ РОЗЫГРЫШ':currentTheme.badge;
     if (betEggsBtn) betEggsBtn.textContent = currentTheme.betBtnLabel;
-    if (roundLabelEl) roundLabelEl.textContent = `${currentTheme.subPrefix}: ${currentRound.dateLabel}`;
+    if (roundLabelEl) roundLabelEl.textContent = currentRound.roundId===FINAL_ID?'Финал • '+currentRound.dateLabel:`${currentTheme.subPrefix}: ${currentRound.dateLabel}`;
   }
 
   // ==================== DETERMINISTIC PROVABLY-FAIR HASH ====================
@@ -903,34 +908,37 @@
 
   // ==================== FIREBASE SYNC & SETTLEMENT ====================
   async function settleRoundIfNeeded(roundId, betsObj) {
-    if (!roundId || settlingRounds.has(roundId) || historyMap[roundId]) return null;
+    if (!roundId || settlingRounds.has(roundId) || (historyMap[roundId]&&roundId!==FINAL_ID)) return null;
     const betsArr = betsObj && typeof betsObj === 'object' ? Object.values(betsObj) : [];
     if (betsArr.filter(b => b && b.totalValue > 0).length === 0) return null;
 
     settlingRounds.add(roundId);
     try {
       const checkRes = await fetch(`${ROOT_PATH}/history/${encodeURIComponent(roundId)}.json`, { cache: 'no-store' });
-      const existing = checkRes.ok ? await checkRes.json() : null;
-      if (existing && existing.winnerShortId) {
-        historyMap[roundId] = existing;
-        return existing;
-      }
-
-      const result = computeRoundResult(roundId, betsArr);
+      if(!checkRes.ok)return null;
+      const existing = await checkRes.json();
+      const result = existing?.winnerShortId ? existing : computeRoundResult(roundId, betsArr);
       if (!result) return null;
+      result.allNfts ||= [];
       const th = WHEEL_THEMES[result.themeKey] || getThemeForRound(roundId);
 
-      await fetch(`${ROOT_PATH}/history/${encodeURIComponent(roundId)}.json?print=silent`, {
+      if(!existing && !(await fetch(`${ROOT_PATH}/history/${encodeURIComponent(roundId)}.json`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json','if-match':'null_etag' },
         body: JSON.stringify(result)
-      });
+      })).ok)return null;
       historyMap[roundId] = result;
 
       const txId = `kaneki_win_${roundId}`;
       const mailUrl = `${DB_BASE}/mail/${result.winnerShortId}/inbox/${txId}.json`;
       const mailCheck = await fetch(mailUrl, { cache: 'no-store' });
-      const mailExists = mailCheck.ok ? await mailCheck.json() : null;
+      if(!mailCheck.ok)return null;
+      const mailExists = await mailCheck.json();
+      if(mailExists){
+        if(Number(window.CasinoCloud?.getShortId?.())===Number(result.winnerShortId))
+          setTimeout(()=>window.CasinoCloud?.fetchMail?.(false,{full:true}),1200);
+        return result;
+      }
       if (!mailExists) {
         const mailPayload = {
           txId,
@@ -950,11 +958,12 @@
           t: Date.now(),
           credited: false
         };
-        await fetch(`${mailUrl}?print=silent`, {
+        const delivered=await fetch(mailUrl, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json','if-match':'null_etag' },
           body: JSON.stringify(mailPayload)
         });
+        if(!delivered.ok)return null;
       }
 
       const feedId = `f_kaneki_${roundId}`;
@@ -973,7 +982,7 @@
 
       const mySid = window.CasinoCloud && window.CasinoCloud.getShortId ? window.CasinoCloud.getShortId() : 0;
       if (mySid && Number(mySid) === Number(result.winnerShortId) && window.CasinoCloud && window.CasinoCloud.fetchMail) {
-        setTimeout(() => window.CasinoCloud.fetchMail(false), 1200);
+        setTimeout(() => window.CasinoCloud.fetchMail(false,{full:true}), 1200);
       }
 
       return result;
@@ -985,20 +994,24 @@
   }
 
   async function fetchWheelState(force = false) {
+    if(retired||fetching)return;
     const localNow = Date.now();
     if (!force && localNow - lastPolledAt < 3500) return;
     lastPolledAt = localNow;
 
     const prevRoundId = currentRound.roundId;
 
+    fetching=true;
     try {
       await syncServerClock(false);
       const res = await fetch(`${ROOT_PATH}.json`, { cache: 'no-store' });
+      if(!res.ok)return;
+      const data = await res.json();
       const now = getServerNow();
+      const finalDue=serverTimeSynced&&now>=FINAL_SPIN;
       currentRound = getRoundInfo(now);
       applyCurrentThemeUI();
-
-      const data = res.ok ? await res.json() : null;
+      openBtn.classList.toggle('hidden',now>=FINAL_SPIN);
       const roundsObj = (data && data.rounds && typeof data.rounds === 'object') ? data.rounds : {};
       historyMap = (data && data.history && typeof data.history === 'object') ? data.history : {};
 
@@ -1007,8 +1020,9 @@
       if (serverTimeSynced) {
         for (const [rId, rObj] of Object.entries(roundsObj)) {
           const spinMs = parseRoundSpinMs(rId);
-          if (spinMs > 0 && spinMs <= now && !historyMap[rId] && rObj && rObj.bets) {
+          if (spinMs > 0 && spinMs <= Math.min(FINAL_SPIN,now) && (!historyMap[rId]||rId===FINAL_ID) && rObj && rObj.bets) {
             const resRec = await settleRoundIfNeeded(rId, rObj.bets);
+            if(rId===FINAL_ID&&!resRec&&Object.values(rObj.bets).some(b=>b?.totalValue>0))return;
             if (resRec && (rId === prevRoundId || (now - spinMs < 60000))) {
               justSettled = resRec;
             }
@@ -1021,6 +1035,15 @@
         ? Object.values(curObj.bets).filter(b => b && b.totalValue > 0)
         : [];
 
+      if(finalDue){
+        retired=true;
+        clearInterval(countdown);
+        clearInterval(pollTimer);
+        try{localStorage.setItem(finalKey,'1')}catch(_){}
+        if(pendingConfirmBet)closeConfirmModal();
+        if(!potModalEl?.classList.contains('hidden'))CasinoApp.closeModal('kanekiPotModal');
+        if(isModalOpen&&!justSettled)closeMainModal();
+      }
       if (justSettled && isModalOpen && !isSpinning) {
         renderHistory();
         isSpinning = true;
@@ -1031,13 +1054,13 @@
           winnerBannerEl,
           () => {
             isSpinning = false;
-            setTimeout(() => renderAll(), 2600);
+            setTimeout(() => retired?closeMainModal():renderAll(), retired?5500:2600);
           }
         );
-      } else if (!isSpinning) {
+      } else if (!isSpinning&&!retired) {
         renderAll();
       }
-    } catch (_) {}
+    } catch (_) {} finally { fetching=false; }
   }
 
   // ==================== POT CONTENTS MODAL ====================
@@ -1368,7 +1391,7 @@
   }
 
   async function submitBet(eggsAmount, nftUidsList) {
-    if (betInFlight) return false;
+    if (betInFlight||retired) return false;
     betInFlight = true;
     try {
       // 1. Sync latest cloud save first to prevent multi-tab / multi-device dupe
@@ -1381,7 +1404,7 @@
       const now = getServerNow();
       currentRound = getRoundInfo(now);
       const checkRes = await fetch(`${ROOT_PATH}/history/${encodeURIComponent(currentRound.roundId)}.json`, { cache: 'no-store' });
-      if (currentRound.spinAtMs - now <= 5000) {
+      if (!serverTimeSynced || !checkRes.ok || currentRound.spinAtMs - getServerNow() <= 5000) {
         CasinoApp.toast('Приём ставок закрыт — начинается прокрут в 12:00 МСК!', 'info');
         return false;
       }
@@ -1457,6 +1480,7 @@
       if (totalValue <= 0) return false;
 
       // 4. Deduct locally synchronously BEFORE network PUT
+      if(retired||getServerNow()>=FINAL_SPIN-5000)return false;
       if (eggs > 0 && !CasinoApp.spend(eggs)) {
         CasinoApp.toast('Недостаточно золотых яиц!', 'error');
         return false;
@@ -1538,6 +1562,7 @@
 
   // ==================== EVENT LISTENERS (ALL CLOSE BUTTONS GUARANTEED!) ====================
   openBtn.addEventListener('click', () => {
+    if(retired||getServerNow()>=FINAL_SPIN)return;
     CasinoAudio.chip();
     isModalOpen = true;
     applyCurrentThemeUI();
@@ -1688,10 +1713,19 @@
     openBetConfirmModal(0, chosen);
   });
 
+  try{if(localStorage.getItem(finalKey)==='1'&&getServerNow()>=FINAL_SPIN)return;}catch(_){}
   applyCurrentThemeUI();
-
-  setInterval(() => {
+  openBtn.classList.toggle('hidden',getServerNow()>=FINAL_SPIN);
+  const countdown=setInterval(() => {
     const now = getServerNow();
+    if(now>=FINAL_SPIN){
+      openBtn.classList.add('hidden');
+      if(timerEl)timerEl.textContent='00:00:00';
+      if(betEggsBtn)betEggsBtn.disabled=true;
+      if(betNftsBtn)betNftsBtn.disabled=true;
+      if(now>=finalRetryAt){finalRetryAt=now+12000;fetchWheelState(true);}
+      return;
+    }
     const info = getRoundInfo(now);
     const leftMs = Math.max(0, info.spinAtMs - now);
     const hms = formatHMS(leftMs);

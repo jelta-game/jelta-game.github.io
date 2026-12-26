@@ -4399,8 +4399,12 @@
         <div class="case-odds">${c.oddsText}</div>
         <button type="button" class="btn-secondary btn-sm case-drops-toggle" style="margin:6px 0 8px">🎁 Что внутри (${possibleDrops.length}) ▾</button>
         <div class="case-drops-preview hidden"></div>
-        <div class="nft-price">${CasinoApp.formatNum(c.price)} золотых яиц</div>
+        <div class="case-qty" role="group" aria-label="Количество кейсов">
+          ${[1,2,3,5,10].map(n=>`<button type="button" aria-pressed="${n===1}" data-count="${n}">×${n}</button>`).join('')}
+        </div>
+        <div class="nft-price" aria-live="polite">${CasinoApp.formatNum(c.price)} золотых яиц</div>
         <button type="button" class="btn-primary btn-large open-case-btn">ОТКРЫТЬ КЕЙС</button>
+        <div class="case-results" aria-live="polite"></div>
       `;
 
       const dropsWrap = card.querySelector('.case-drops-preview');
@@ -4429,22 +4433,83 @@
         dropsToggleBtn.textContent = `🎁 Что внутри (${possibleDrops.length}) ${isNowHidden ? '▾' : '▴'}`;
       });
 
-      card.querySelector('.open-case-btn').addEventListener('click', () => openCase(c, card));
+      const open = card.querySelector('.open-case-btn');
+      const choices = card.querySelectorAll('.case-qty button');
+      let count = 1;
+      choices.forEach(btn=>btn.addEventListener('click',()=>{
+        if(caseOpening)return;
+        count=Number(btn.dataset.count);
+        choices.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+        card.querySelector('.nft-price').textContent=CasinoApp.formatNum(c.price*count)+' золотых яиц';
+        open.textContent=count===1?'ОТКРЫТЬ КЕЙС':`ОТКРЫТЬ ${count} ${count<5?'КЕЙСА':'КЕЙСОВ'}`;
+      }));
+      open.addEventListener('click', () => openCase(c, card, count));
       casesGrid.appendChild(card);
     });
   }
 
-  function openCase(caseDef, cardEl = null) {
-    if (caseOpening) return;
-    if (!CasinoApp.spend(caseDef.price)) {
-      CasinoApp.toast('Недостаточно золотых яиц для открытия кейса', 'error');
+  function openCase(caseDef, cardEl, count) {
+    if (caseOpening || ![1,2,3,5,10].includes(count)) return;
+    const cost=caseDef.price*count, st=CasinoApp.getState();
+    if (st.balance<cost) {
+      CasinoApp.toast(`Не хватает ${CasinoApp.formatNum(cost-st.balance)} 🥚`, 'error');
       return;
     }
-    CasinoApp.addBankCommission(caseDef.price);
-
+    // Reserve serials in sequence. spend() saves the entire batch with the debit.
+    const start=st.nfts.length, drops=[];
+    try {
+      for(let i=0;i<count;i++){
+        const nft=rollCaseNft(caseDef), item=createNftInstance(nft.id);
+        st.nfts.push(item);
+        drops.push({nft,item});
+      }
+    } catch (_) {
+      st.nfts.length=start;
+      CasinoApp.toast('Не удалось подготовить кейсы. Списаний нет.', 'error');
+      return;
+    }
+    if(!CasinoApp.spend(cost)){st.nfts.length=start;return;}
     caseOpening = true;
     CasinoApp.setGameActive('nftcase', true);
-    const winner = rollCaseNft(caseDef);
+    const finish=()=>{
+      caseOpening=false;
+      CasinoApp.setGameActive('nftcase',false);
+      casesGrid.querySelectorAll('.open-case-btn,.case-qty button').forEach(b=>b.disabled=false);
+    };
+    const results=cardEl.querySelector('.case-results');
+    const {nft:winner,item:inst}=drops[0];
+    try {
+    casesGrid.querySelectorAll('.open-case-btn,.case-qty button').forEach(b=>b.disabled=true);
+    results.replaceChildren();
+    caseStage.classList.add('hidden');
+    CasinoApp.addBankCommission(cost);
+    for(const {nft} of drops) CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${nft.name}`, caseDef.price, nft.price);
+    if(count>1){
+      const best=drops.reduce((a,b)=>a.nft.price>=b.nft.price?a:b);
+      const total=drops.reduce((sum,d)=>sum+d.nft.price,0);
+      const title=document.createElement('strong');
+      title.textContent=`Выпало ${count} NFT на ${CasinoApp.formatNum(total)} 🥚`;
+      results.append(title);
+      drops.forEach(({nft,item},i)=>{
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.className='case-result rarity-'+nft.rarity;
+        btn.style.animationDelay=i*65+'ms';
+        btn.innerHTML=`${renderNftSVG(nft,52)}<span>${nft.name} #${item.serial}</span><b>${CasinoApp.formatNum(nft.price)} 🥚</b>`;
+        btn.onclick=()=>openHoloInspector(nft,item.serial,item.backdropId||null);
+        results.append(btn);
+      });
+      CasinoAudio.chip();
+      setTimeout(()=>{
+        finish();
+        renderInventory();
+        if(['legendary','mythic','immortal','divine','secret'].includes(best.nft.rarity))CasinoApp.celebrateWin(4);
+        else CasinoAudio.winTier(30);
+        if(caseDef.weights.some(w=>w.rarity===best.nft.rarity&&w.w<10))
+          window.CasinoCloud?.postFeed?.(`получил NFT «${best.nft.name}» из ${caseDef.name} ×${count}!`,'nft');
+      },400+65*count);
+      return;
+    }
     const totalSlots = 42;
     const winIdx = 34;
 
@@ -4479,17 +4544,12 @@
 
     setTimeout(() => {
       try {
-        const st = CasinoApp.getState();
-        const inst = createNftInstance(winner.id);
-        st.nfts.push(inst);
-        CasinoApp.saveState();
         try { renderInventory(); } catch (_) {}
 
         const isBig = winner.rarity === 'legendary' || winner.rarity === 'mythic' || winner.rarity === 'immortal' || winner.rarity === 'divine' || winner.rarity === 'secret';
         if (isBig) CasinoApp.celebrateWin(winner.rarity === 'mythic' ? 0.5 : 4);
         else CasinoAudio.winTier(30);
 
-        CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${winner.name}`, caseDef.price, winner.price);
         const dropWeight = caseDef.weights.find(w => w.rarity === winner.rarity)?.w ?? 100;
         if (dropWeight < 10) {
           const m = winner.price / Math.max(1, caseDef.price);
@@ -4499,10 +4559,13 @@
         CasinoApp.toast(`Выпало NFT: ${winner.name} (${CasinoApp.formatNum(winner.price)} 🥚)`, 'win');
         openHoloInspector(winner, inst.serial, inst.backdropId || null);
       } finally {
-        caseOpening = false;
-        CasinoApp.setGameActive('nftcase', false);
+        finish();
       }
     }, 4250);
+    } catch (_) {
+      finish();
+      CasinoApp.toast('Награды сохранены в инвентаре', 'win');
+    }
   }
 
   // ==================== P2P NFT MARKET, COLLECTIONS EXPLORER & OFFERS ====================
