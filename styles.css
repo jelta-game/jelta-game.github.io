@@ -2598,7 +2598,7 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
   width: 34px;
   height: 34px;
 }
-#vibrationToggle[aria-pressed="true"] { color: var(--gold); }
+#vibrationToggle { color: var(--text-muted); }
 #vibrationToggle[aria-pressed="true"] .vibration-off,
 #vibrationToggle[aria-pressed="false"] .vibration-waves { display: none; }
 .tab-btn, .mode-half, .icon-btn { touch-action: manipulation; }

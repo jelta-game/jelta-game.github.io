@@ -304,17 +304,14 @@
     ctx.fillStyle = '#12100E';
     ctx.fillRect(0, 0, w, h);
 
-    // Min/max price scaling (include entry & liqPrice if close enough)
+    // A trade must never rescale the price trace. Distant levels stay in the position bar.
     let minP = Math.min(...prices);
     let maxP = Math.max(...prices);
     const threshold = position && calcPnl(position,currentPrice).breakEven;
-    if (position) {
-      minP = Math.min(minP, position.entry, position.liqPrice, threshold);
-      maxP = Math.max(maxP, position.entry, position.liqPrice, threshold);
-    }
-    const span = Math.max(0.02, maxP - minP);
-    minP -= span * 0.14;
-    maxP += span * 0.14;
+    const span = Math.max(currentPrice * 0.005, maxP - minP);
+    const middle = (maxP + minP) / 2;
+    minP = middle - span * 0.64;
+    maxP = middle + span * 0.64;
 
     const toX = idx => padL + (idx / (prices.length - 1)) * plotW;
     const toY = p => padT + (1 - (p - minP) / (maxP - minP)) * plotH;
@@ -371,35 +368,22 @@
 
     // Active position Entry & Liquidation lines
     if (position) {
-      const ey = toY(position.entry);
       ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = '#F5C518';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(padL, ey);
-      ctx.lineTo(w - padR, ey);
-      ctx.stroke();
-      ctx.fillStyle = '#F5C518';
-      ctx.fillText(`ВХОД $${position.entry.toFixed(4)}`, padL + 6, ey - 5);
-      const by = toY(threshold);
-      ctx.strokeStyle = ctx.fillStyle = '#65e6fc';
-      ctx.setLineDash([3,5]);
-      ctx.beginPath();
-      ctx.moveTo(padL,by);
-      ctx.lineTo(w-padR,by);
-      ctx.stroke();
-      ctx.fillText('БЕЗУБЫТОК $' + threshold.toFixed(5), w-padR-160, by-5);
-
-      const ly = toY(position.liqPrice);
-      ctx.strokeStyle = '#EF4444';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(padL, ly);
-      ctx.lineTo(w - padR, ly);
-      ctx.stroke();
-      ctx.fillStyle = '#FCA5A5';
-      ctx.fillText(`⚠ ЛИКВ. $${position.liqPrice.toFixed(3)}`, padL + 6, ly - 5);
+      function level(price,label,x,color,dash){
+        if(price<minP||price>maxP)return;
+        const y=toY(price);
+        ctx.strokeStyle=ctx.fillStyle=color;
+        ctx.setLineDash(dash);
+        ctx.lineWidth=1.6;
+        ctx.beginPath();
+        ctx.moveTo(padL,y);
+        ctx.lineTo(w-padR,y);
+        ctx.stroke();
+        ctx.fillText(label,x,y-5);
+      }
+      level(position.entry,'ВХОД $'+position.entry.toFixed(4),padL+6,'#F5C518',[6,4]);
+      level(threshold,'БЕЗУБЫТОК $'+threshold.toFixed(5),w-padR-160,'#65e6fc',[3,5]);
+      level(position.liqPrice,'⚠ ЛИКВ. $'+position.liqPrice.toFixed(4),padL+plotW*0.4,'#F87171',[4,4]);
       ctx.restore();
     }
 
