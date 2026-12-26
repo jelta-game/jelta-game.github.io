@@ -468,95 +468,38 @@
   }
 
   function initSnowfall() {
-    const snowCanvas = document.getElementById('snowCanvas');
-    if (!snowCanvas) return;
-    // Skip full-screen alpha snow overlay on mobile phones so Android WebView / Telegram browser stays locked at 60fps
-    if (window.innerWidth <= 768) {
-      snowCanvas.style.display = 'none';
-      return;
-    }
-    const sctx = snowCanvas.getContext('2d');
-    let W = 0, H = 0;
-    let lastW = 0;
-    let isMobile = window.innerWidth <= 768;
-
-    function resize(force = false) {
-      const nw = window.innerWidth;
-      const nh = window.innerHeight;
-      if (!force && isMobile && Math.abs(nw - lastW) < 10) return;
-      lastW = nw;
-      isMobile = nw <= 768;
-      if (isMobile) {
-        snowCanvas.style.display = 'none';
-        return;
+    const layer = document.getElementById('snowCanvas');
+    const toggle = document.getElementById('snowChoice');
+    if (!layer || !toggle) return;
+    const key = 'jelta.snow';
+    let enabled = true;
+    try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
+    const heavy = new Set(['flappy','tower','panflip','plinko','gudetama','eggcrash','gram']);
+    function update() {
+      const active = document.querySelector('.game-panel.active');
+      layer.hidden = !enabled || document.hidden || heavy.has(active?.id.slice(6));
+      toggle.textContent = enabled ? '❄ Снег включён' : '❄ Снег выключен';
+      toggle.setAttribute('aria-pressed', String(enabled));
+      if (layer.hidden || layer.childElementCount) return;
+      for (let i=0; i<14; i++) {
+        const flake = document.createElement('span');
+        flake.textContent = i % 3 ? '•' : '❄';
+        flake.style.left = (3 + (i*37)%93) + '%';
+        flake.style.fontSize = (i%3 ? 12 : 15) + 'px';
+        flake.style.animationDuration = (14 + i%5 * 2) + 's';
+        flake.style.animationDelay = -(i*3.71 + 1) + 's';
+        layer.appendChild(flake);
       }
-      snowCanvas.style.display = '';
-      W = snowCanvas.width = nw;
-      H = snowCanvas.height = nh;
     }
-    resize(true);
-    if (isMobile) return; // Zero 60fps rAF overhead on phones!
-
-    let resizeTimer = null;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        resize(false);
-        initNewYearGarland();
-      }, 250);
-    }, { passive: true });
-
-    const flakeCount = 14;
-    const flakes = Array.from({ length: flakeCount }, () => ({
-      x: Math.random() * W,
-      y: Math.random() * H,
-      r: 1.2 + Math.random() * 2.1,
-      vy: 0.4 + Math.random() * 0.7,
-      vx: (Math.random() - 0.5) * 0.3,
-      phase: Math.random() * Math.PI * 2
-    }));
-
-    const HEAVY_CANVAS_TABS = new Set(['flappy', 'tower', 'panflip', 'plinko', 'gudetama', 'eggcrash', 'gram']);
-    let snowPausedByGame = false;
-    function syncSnowPause() {
-      const activePanel = document.querySelector('.game-panel.active');
-      const tabId = activePanel ? activePanel.id.replace('panel-', '') : '';
-      snowPausedByGame = HEAVY_CANVAS_TABS.has(tabId);
-      if (snowPausedByGame && sctx) sctx.clearRect(0, 0, W, H);
-    }
-    window.addEventListener('jelta:tabchange', syncSnowPause);
-    syncSnowPause();
-
-    let lastDraw = 0;
-    function tick(t) {
-      const frameGap = 60;
-      if (!isMobile && !snowPausedByGame && !document.hidden && !document.body.classList.contains('has-farm-fs') && (t - lastDraw) >= frameGap) {
-        const anyModalOpen = Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
-        if (!anyModalOpen) {
-          lastDraw = t;
-          sctx.clearRect(0, 0, W, H);
-          sctx.fillStyle = 'rgba(241, 245, 249, 0.42)';
-          sctx.beginPath();
-          const step = 1.8;
-          for (const f of flakes) {
-            f.y += f.vy * step;
-            f.x += (f.vx + Math.sin(t * 0.0008 + f.phase) * 0.24) * step;
-            if (f.y > H + 6) {
-              f.y = -6;
-              f.x = Math.random() * W;
-            }
-            if (f.x < -6) f.x = W + 6;
-            if (f.x > W + 6) f.x = -6;
-
-            sctx.moveTo(f.x + f.r, f.y);
-            sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          }
-          sctx.fill();
-        }
-      }
-      requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
+    toggle.onclick = () => {
+      enabled = !enabled;
+      try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch {}
+      update();
+    };
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('jelta:tabchange', update);
+    window.addEventListener('resize', initNewYearGarland, {passive:true});
+    update();
   }
 
   initNewYearGarland();

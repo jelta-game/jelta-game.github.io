@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="styles.css?v=gram2" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
+  <link rel="stylesheet" href="yolk.css?v=2" />
+  <script src="yolk.js?v=2"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
     .nft-mini-picker .nft-pick-item { content-visibility:auto; contain-intrinsic-block-size:auto 98px; }
@@ -64,7 +66,7 @@
 </head>
 <body>
   <!-- New Year Snowfall Overlay & Top Twinkling Garland -->
-  <canvas id="snowCanvas" class="ny-snow-canvas" aria-hidden="true"></canvas>
+  <div id="snowCanvas" class="ny-snow-canvas" aria-hidden="true"></div>
   <div class="ny-garland" id="nyGarland" aria-hidden="true"></div>
 
   <!-- Hidden SVG Sprite: Minimalist Gold Egg Currency & Crisp UI Icons -->
@@ -225,9 +227,12 @@
           </span>
         </button>
 
+          <button type="button" id="appearanceMenu" aria-label="Меню и оформление" aria-expanded="false" aria-controls="themeChoice snowChoice utilities" hidden>•••</button>
         </div>
+        <button type="button" id="themeChoice" hidden></button>
+        <button type="button" id="snowChoice" hidden></button>
         <!-- Utility Icons -->
-        <div class="util-icons">
+        <div class="util-icons" id="utilities">
           <button type="button" class="icon-btn" id="nftOpenBtn" title="NFT Яйца и Кейсы" aria-label="NFT Яйца">
             <svg width="17" height="17"><use href="#icon-nft-egg"/></svg>
           </button>
@@ -272,6 +277,13 @@
       </div>
     </header>
 
+    <nav id="yolkDock" aria-label="Быстрый доступ" hidden>
+      <button type="button" data-open="games"><svg><use href="#icon-dice-mode"/></svg>Игры</button>
+      <button type="button" data-open="nftOpenBtn"><svg><use href="#icon-nft-egg"/></svg>NFT</button>
+      <button type="button" data-open="leaderboardOpenBtn"><svg><use href="#icon-leaderboard"/></svg>Топ</button>
+      <button type="button" data-open="chatOpenBtn"><svg><use href="#icon-chat"/></svg>Чат</button>
+      <button type="button" data-open="profileOpenBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
+    </nav>
     <!-- ==================== 2. NAVIGATION TABS ==================== -->
     <div class="nav-bar-wrap">
       <div class="mode-split-btn" id="modeSplitBtn" role="group" aria-label="Переключить раздел: Казино, Фарм или Банк">
@@ -2915,7 +2927,7 @@
   <script src="panflip.js?v=20261217v3"></script>
   <script src="deposits.js?v=duel1"></script>
   <script src="progress.js?v=20261212v1"></script>
-  <script src="daily.js?v=obsidian1"></script>
+  <script src="daily.js?v=snow2"></script>
   <script src="kaneki-wheel.js?v=final1"></script>
   <script src="cloud-db.js?v=studio2"></script>
 </body>
