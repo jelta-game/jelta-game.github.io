@@ -1215,7 +1215,7 @@
 
   function formatTransferPayloadText(msg) {
     const parts = [];
-    if (msg.amount > 0) parts.push(`${CasinoApp.formatNum(msg.amount)} золотых яиц`);
+    if (msg.amount || msg.paidAmount) parts.push(`${CasinoApp.formatNum(msg.amount || msg.paidAmount)} золотых яиц`);
     if (Array.isArray(msg.nfts) && msg.nfts.length > 0) {
       const names = msg.nfts.map(n => `«${n.name || n.id}»`).join(', ');
       parts.push(`NFT ${names}`);
@@ -1431,31 +1431,24 @@
       let autoCreditedAny = false;
       if (initialPullDone) {
       for (const msg of cachedInbox) {
-        if (msg.credited === true || claimedMail.has(msg.txId)) {
-          // Ensure cloud also has credited: true for legacy already-claimed transfers
-          if (msg.credited !== true && claimedMail.has(msg.txId)) {
-            fetch(`${cleanBaseUrl()}/mail/${shortId}/inbox/${encodeURIComponent(msg.txId)}.json`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ credited: true })
-            }).catch(() => {});
-          }
-          continue;
-        }
-        // Mark credited in Firebase FIRST and verify ok before crediting locally
+        if (msg.credited === true || !msg.txId || msg.duelLock?.until > Date.now()) continue;
+        // The group bot can claim the eggs between the inbox poll and this write.
+        const url = `${cleanBaseUrl()}/mail/${shortId}/inbox/${encodeURIComponent(msg.txId)}.json`;
+        const receipt = await fetch(url, {cache:'no-store', headers:{'X-Firebase-ETag':'true'}}).catch(()=>null);
+        const tag = receipt?.headers.get('etag');
+        if (!receipt?.ok || !tag) continue;
+        const fresh = await receipt.json();
+        if (fresh?.txId !== msg.txId || fresh.credited || fresh.duelLock?.until > Date.now()) continue;
+        const pRes = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'if-match':tag },
+          body: JSON.stringify({ ...fresh, credited: true, creditedAt: Date.now() })
+        }).catch(() => null);
+        if (!pRes?.ok) continue;
+        Object.assign(msg, fresh, {credited:true});
+        if (claimedMail.has(msg.txId)) continue;
         claimedMail.add(msg.txId);
         saveMailSets();
-        const pRes = await fetch(`${cleanBaseUrl()}/mail/${shortId}/inbox/${encodeURIComponent(msg.txId)}.json`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ credited: true, creditedAt: Date.now() })
-        }).catch(() => null);
-        if (!pRes || !pRes.ok) {
-          claimedMail.delete(msg.txId);
-          saveMailSets();
-          continue;
-        }
-        msg.credited = true;
 
         const recvParts = [];
         if (msg.amount > 0) {
