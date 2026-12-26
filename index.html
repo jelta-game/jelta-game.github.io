@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="styles.css?v=gram2" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
-  <link rel="stylesheet" href="yolk.css?v=2" />
-  <script src="yolk.js?v=2"></script>
+  <link rel="stylesheet" href="yolk.css?v=3" />
+  <script src="yolk.js?v=3"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
     .nft-mini-picker .nft-pick-item { content-visibility:auto; contain-intrinsic-block-size:auto 98px; }
@@ -198,7 +198,7 @@
             <span class="balance-value" id="balanceDisplay">1 000</span>
             <span class="balance-delta" id="balanceDelta"></span>
           </div>
-          <button type="button" class="btn-topup" id="refillBtn" title="Додеп: поднимает баланс до 100 (доступно при балансе ниже 100)">Додеп</button>
+          <button type="button" class="btn-topup" id="refillBtn" hidden disabled title="Начислить золотые яйца">Додеп</button>
         </div>
 
         <!-- Bank Vault Button -->
@@ -218,7 +218,7 @@
           <span class="icon-counter hidden" id="dailyReadyBadge">!</span>
         </button>
 
-        <button type="button" class="nova-shortcut" id="novaOpenBtn" title="Новые аватарки «Нова»" aria-label="Новые аватарки «Нова»"><span></span></button>
+        <button type="button" class="nova-shortcut" id="desktopStore">Косметика</button>
         <button type="button" disabled hidden style="display:none!important" class="kaneki-event-btn theme-gojo hidden" id="kanekiEventBtn" title="Последний розыгрыш 27 декабря в 12:00 МСК" aria-label="Финал колеса 27 декабря в 12:00 МСК">
           <img class="kaneki-btn-art" id="kanekiBtnArt" src="natsuki-gudetama.jpg" alt="" />
           <span class="kaneki-btn-copy">
@@ -227,10 +227,7 @@
           </span>
         </button>
 
-          <button type="button" id="appearanceMenu" aria-label="Меню и оформление" aria-expanded="false" aria-controls="themeChoice snowChoice utilities" hidden>•••</button>
         </div>
-        <button type="button" id="themeChoice" hidden></button>
-        <button type="button" id="snowChoice" hidden></button>
         <!-- Utility Icons -->
         <div class="util-icons" id="utilities">
           <button type="button" class="icon-btn" id="nftOpenBtn" title="NFT Яйца и Кейсы" aria-label="NFT Яйца">
@@ -264,15 +261,7 @@
             </svg>
           </button>
           <button type="button" class="icon-btn hidden" id="adminOpenBtn" title="Админ-панель фаундера" aria-label="Админ-панель" style="border-color:rgba(245,197,24,0.55);color:#f5c518">🛡️</button>
-          <button type="button" class="icon-btn" id="soundToggle" title="Звук вкл/выкл" aria-label="Звук">🔊</button>
-          <button type="button" class="icon-btn" id="vibrationToggle" title="Выключить вибрацию" aria-label="Вибрация" aria-pressed="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="7" y="3" width="10" height="18" rx="2.5"/>
-              <path d="M11 18h2"/>
-              <path class="vibration-waves" d="M4 7q-2 5 0 10M20 7q2 5 0 10"/>
-              <path class="vibration-off" d="M3 3l18 18"/>
-            </svg>
-          </button>
+          <button type="button" id="desktopSettings" class="icon-btn" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="20" height="20"><path stroke-linejoin="round" d="M10 2h4l.6 2.6 2 .9 2.3-1.3 2.8 3-1.4 2.3.8 2.1 2 .5v3l-2.6.6-1 1.8.8 2-3.1 2-2-1.6-2 .4-.5 2H9l-.6-2.5-2-.9-2 .8-2.2-3 1.5-2-.5-2-2.1-.7.4-3.3 2.5-.4 1.1-1.8-.7-2 3-1.8 1.8 1.4z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
         </div>
       </div>
     </header>
@@ -280,9 +269,11 @@
     <nav id="yolkDock" aria-label="Быстрый доступ" hidden>
       <button type="button" data-open="games"><svg><use href="#icon-dice-mode"/></svg>Игры</button>
       <button type="button" data-open="nftOpenBtn"><svg><use href="#icon-nft-egg"/></svg>NFT</button>
+      <button type="button" id="novaOpenBtn" aria-label="Магазин косметики"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7h16l1 14H3L4 7Z M8 9V6a4 4 0 0 1 8 0v3"/><path d="m12 11 1 2.5 2.5 1-2.5 1L12 18l-1-2.5-2.5-1 2.5-1Z"/></svg>Магазин</button>
       <button type="button" data-open="leaderboardOpenBtn"><svg><use href="#icon-leaderboard"/></svg>Топ</button>
       <button type="button" data-open="chatOpenBtn"><svg><use href="#icon-chat"/></svg>Чат</button>
       <button type="button" data-open="profileOpenBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
+      <button type="button" data-open="desktopSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="20" height="20"><path stroke-linejoin="round" d="M10 2h4l.6 2.6 2 .9 2.3-1.3 2.8 3-1.4 2.3.8 2.1 2 .5v3l-2.6.6-1 1.8.8 2-3.1 2-2-1.6-2 .4-.5 2H9l-.6-2.5-2-.9-2 .8-2.2-3 1.5-2-.5-2-2.1-.7.4-3.3 2.5-.4 1.1-1.8-.7-2 3-1.8 1.8 1.4z"/><circle cx="12" cy="12" r="3.5"/></svg>Настройки</button>
     </nav>
     <!-- ==================== 2. NAVIGATION TABS ==================== -->
     <div class="nav-bar-wrap">
@@ -324,14 +315,6 @@
         <button type="button" class="tab-btn hidden" data-tab="deposits" data-section="bank" role="tab" aria-selected="false">Вклады</button>
         <button type="button" class="tab-btn hidden" data-tab="nfthold" data-section="bank" role="tab" aria-selected="false">Холд NFT</button>
       </nav>
-    </div>
-
-    <!-- Live Feed of Big Wins -->
-    <div class="live-feed-bar" id="liveFeedBar" aria-label="Лента крупных выигрышей">
-      <span class="live-feed-tag">LIVE</span>
-      <div class="live-feed-track" id="liveFeedTrack">
-        <span class="feed-chip">🔥 Лента крупных выигрышей JELTA CASINO</span>
-      </div>
     </div>
 
     <!-- ==================== 3. GAME AREA ==================== -->
@@ -1761,11 +1744,69 @@
   <!-- ==================== MODALS ==================== -->
 
   <!-- Profile Modal -->
-  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden game-page" id="closetModal" role="dialog" aria-modal="true" aria-label="Косметика">
+    <div class="surface-card modal-box">
+      <div class="card-header">
+        <h2>Косметика</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="closetModal" aria-label="Назад">←</button>
+      </div>
+      <div class="closet-tabs">
+        <button type="button" data-closet="mine" aria-pressed="true">Мои вещи</button>
+        <button type="button" data-closet="shop" aria-pressed="false">Магазин</button>
+      </div>
+      <div id="starWardrobe" hidden><h3>Мои аватарки «Нова»</h3><div id="starItems" class="avatar-picker-grid"></div></div>
+      <div id="starStore" hidden>
+        <section id="novaBox" aria-label="Бокс эксклюзивных аватарок">
+          <div class="nova-intro"><div class="nova-art"></div><div><small>✦ БОКС «НОВА»</small><strong class="nova-name"></strong>Одна аватарка на выбор</div></div>
+          <div class="nova-picks"></div>
+          <details><summary>Условия покупки</summary>10 ⭐ за выбранную аватарку для текущего аккаунта Telegram. Покупка разовая, без подписки. Аватарка появится в профиле после подтверждения оплаты. Без дохода, передачи, продажи и обмена на деньги. При возврате доступ снимается. По вопросам оплаты и возврата отправь /paysupport и чек боту @jeltagame. Помогает команда JELTA, а не поддержка Telegram.</details>
+          <label class="nova-terms"><input type="checkbox"> Я прочитал и принимаю условия покупки</label>
+          <button type="button" class="btn-primary nova-buy" disabled>Проверить покупки</button>
+          <div role="status" class="nova-msg"></div>
+          <button type="button" class="nova-refresh">Обновить покупки</button>
+        </section>
+      </div>
+      <h3>Цвет никнейма</h3>
+      <div class="nick-color-grid" id="nickColorGrid"></div>
+      <h3>Аватарки</h3>
+      <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
+      <div id="ownedArt"><h3>Эксклюзивы и NFT</h3><div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div></div>
+    </div>
+  </div>
+  <div class="modal-backdrop hidden game-page" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="surface-card modal-box">
+      <div class="card-header">
+        <h2 id="settingsTitle">Настройки</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="settingsModal" aria-label="Назад">←</button>
+      </div>
+      <h3>Оформление</h3>
+      <div id="themeChoice" role="group" aria-label="Тема">
+        <button type="button" data-look="dark">Тёмная</button>
+        <button type="button" data-look="light">Светлая</button>
+        <button type="button" data-look="classic">Классика</button>
+      </div>
+      <h3>Звук и эффекты</h3>
+      <div class="preferences">
+          <button type="button" class="icon-btn" id="soundToggle" title="Звук вкл/выкл" aria-label="Звук">🔊</button>
+          <button type="button" class="icon-btn" id="vibrationToggle" title="Выключить вибрацию" aria-label="Вибрация" aria-pressed="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="7" y="3" width="10" height="18" rx="2.5"/>
+              <path d="M11 18h2"/>
+              <path class="vibration-waves" d="M4 7q-2 5 0 10M20 7q2 5 0 10"/>
+              <path class="vibration-off" d="M3 3l18 18"/>
+            </svg>
+          </button>
+
+        <button type="button" id="snowChoice"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden game-page" id="profileModal" role="dialog" aria-modal="true">
     <div class="surface-card modal-box modal-md">
       <div class="card-header">
-        <h2>Профиль игрока</h2>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="profileModal">✕</button>
+        <h2>Настройки профиля</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="profileModal" aria-label="Назад">←</button>
       </div>
       <div class="control-block">
         <label class="control-label" for="nickInput">Никнейм</label>
@@ -1780,27 +1821,6 @@
           <input type="text" id="bioInput" maxlength="120" placeholder="Напишите пару слов о себе..." />
           <button type="button" class="btn-primary btn-sm" id="saveBioBtn">Сохранить</button>
         </div>
-      </div>
-      <div class="control-block">
-        <label class="control-label">Цвет никнейма <small style="color:var(--text-muted);font-weight:500">(от 10 000 🥚 • виден в топах, чате и списках)</small></label>
-        <div class="nick-color-grid" id="nickColorGrid"></div>
-      </div>
-      <div class="control-block">
-        <label class="control-label">Аватар <small style="color:var(--text-muted);font-weight:500">(премиум-аватарки — 10 000 🥚)</small></label>
-        <section id="novaBox" aria-label="Бокс эксклюзивных аватарок">
-          <div class="nova-intro"><div class="nova-art"></div><div><small>✦ БОКС «НОВА»</small><strong class="nova-name"></strong>Одна аватарка на выбор</div></div>
-          <div class="nova-picks"></div>
-          <details><summary>Условия покупки</summary>10 ⭐ за выбранную аватарку для текущего аккаунта Telegram. Покупка разовая, без подписки. Аватарка появится в профиле после подтверждения оплаты. Без дохода, передачи, продажи и обмена на деньги. При возврате доступ снимается. По вопросам оплаты и возврата отправь /paysupport и чек боту @jeltagame. Помогает команда JELTA, а не поддержка Telegram.</details>
-          <label class="nova-terms"><input type="checkbox"> Я прочитал и принимаю условия покупки</label>
-          <button type="button" class="btn-primary nova-buy" disabled>Проверить покупки</button>
-          <div role="status" class="nova-msg"></div>
-          <button type="button" class="nova-refresh">Обновить покупки</button>
-        </section>
-        <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
-      </div>
-      <div class="control-block">
-          <label class="control-label">Мои аватарки и NFT <small style="color:var(--text-muted);font-weight:500">(бесплатная установка)</small></label>
-        <div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div>
       </div>
       <div class="control-block">
         <label class="control-label">Закреплённые NFT у профиля <small style="color:var(--text-muted);font-weight:500" id="pinnedNftCountLabel">(0 / 3 • видны в шапке, топе и чате)</small></label>
@@ -1830,19 +1850,20 @@
   </div>
 
   <!-- Public Player Profile Modal (opened by clicking any player's avatar in Leaderboard / Chat / Explorer / Wheel) -->
-  <div class="modal-backdrop hidden" id="publicProfileModal" role="dialog" aria-modal="true" aria-labelledby="pubProfNick" style="z-index:1150">
+  <div class="modal-backdrop hidden game-page" id="publicProfileModal" role="dialog" aria-modal="true" aria-labelledby="pubProfNick" style="z-index:1150">
     <div class="surface-card modal-box modal-lg pub-prof-modal-box">
       <div class="card-header">
-        <h2>👤 Профиль игрока</h2>
+        <h2>Профиль</h2>
         <div class="modal-header-actions">
-          <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal">✕</button>
+          <button type="button" id="pubProfSettingsBtn" hidden>Изменить</button>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal" aria-label="Назад">←</button>
         </div>
       </div>
       <div class="pub-prof-body" id="pubProfBody">
         <div class="pub-prof-hero" id="pubProfHero"></div>
         <div class="pub-prof-tabs" id="pubProfTabs">
-          <button type="button" class="subtab-btn active" data-pubtab="nfts">🥚 NFT (<span id="pubProfNftCount">0</span>)</button>
-          <button type="button" class="subtab-btn" data-pubtab="stats">🏆 Рекорды</button>
+          <button type="button" class="subtab-btn active" data-pubtab="nfts">Коллекция · <span id="pubProfNftCount">0</span></button>
+          <button type="button" class="subtab-btn" data-pubtab="stats">Рекорды</button>
         </div>
         <div class="pub-prof-panel" id="pubProfPanelNfts">
           <div class="pub-prof-nft-grid" id="pubProfNftGrid"></div>
@@ -2213,7 +2234,7 @@
   </div>
 
   <!-- NFT Eggs Modal -->
-  <div class="modal-backdrop hidden" id="nftModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden game-page" id="nftModal" role="dialog" aria-modal="true">
     <div class="surface-card modal-box modal-lg">
       <div class="card-header">
         <div class="nft-header-left">
@@ -2228,7 +2249,7 @@
             <button type="button" class="subtab-btn hidden" data-sub="studio" id="nftStudioTabBtn">🎨 Аватарки</button>
           </div>
         </div>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftModal">✕</button>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftModal" aria-label="Назад">←</button>
       </div>
       <div class="nft-subpanel active" id="nft-sub-shop">
         <details class="nft-shop-guide">
@@ -2644,7 +2665,7 @@
   </div>
 
   <!-- Leaderboard Modal -->
-  <div class="modal-backdrop hidden" id="leaderboardModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden game-page" id="leaderboardModal" role="dialog" aria-modal="true">
     <div class="surface-card modal-box modal-lg">
       <div class="card-header">
         <div class="lb-header-left">
@@ -2655,7 +2676,7 @@
         </div>
         <div class="modal-header-actions">
           <button type="button" class="btn-secondary btn-sm" id="lbRefreshBtn">Обновить</button>
-          <button type="button" class="btn-secondary btn-sm modal-close" data-close="leaderboardModal">✕</button>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="leaderboardModal" aria-label="Назад">←</button>
         </div>
       </div>
       <div class="lb-list" id="leaderboardList">
@@ -2668,11 +2689,11 @@
   </div>
 
   <!-- Global Mini-Chat Modal -->
-  <div class="modal-backdrop hidden" id="chatModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden game-page" id="chatModal" role="dialog" aria-modal="true">
     <div class="surface-card modal-box modal-md">
       <div class="card-header">
         <h2>Общий чат игроков</h2>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="chatModal">✕</button>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="chatModal" aria-label="Назад">←</button>
       </div>
       <div class="chat-messages-box" id="chatMessagesList">
         <div class="activity-empty">Загрузка чата…</div>
@@ -2898,13 +2919,13 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=fast3"></script>
+  <script src="app.js?v=refill4"></script>
   <script src="tg-app.js?v=tgbot2"></script>
   <script src="bronze-upgrades.js?v=facets1"></script>
   <script src="amethyst-upgrades.js?v=facets1"></script>
   <script src="obsidian-upgrades.js?v=facets1"></script>
-  <script src="star-box.js?v=2"></script>
-  <script src="nfts.js?v=studio2"></script>
+  <script src="star-box.js?v=closet1"></script>
+  <script src="nfts.js?v=closet1"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>
@@ -2929,6 +2950,6 @@
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=snow2"></script>
   <script src="kaneki-wheel.js?v=final1"></script>
-  <script src="cloud-db.js?v=studio2"></script>
+  <script src="cloud-db.js?v=profile3"></script>
 </body>
 </html>

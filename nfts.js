@@ -1679,7 +1679,30 @@
     headerCache.pins = pins;
   }
 
+  const closet = document.getElementById('closetModal');
+  let shopping = false;
+  function showCosmetics(shop) {
+    shopping = shop;
+    closet.querySelectorAll('[data-closet]').forEach(btn =>
+      btn.setAttribute('aria-pressed',String((btn.dataset.closet === 'shop') === shop)));
+    document.getElementById('starStore').hidden = !shop;
+    document.getElementById('ownedArt').hidden = shop;
+    document.getElementById('starWardrobe').hidden = shop || !document.getElementById('starItems').childElementCount;
+    closet.querySelector('.modal-box').scrollTop = 0;
+    renderNickColorPicker();
+    renderAvatarPicker();
+    window.NovaBox?.open();
+  }
+  closet.querySelectorAll('[data-closet]').forEach(btn =>
+    btn.onclick = () => showCosmetics(btn.dataset.closet === 'shop'));
+  document.getElementById('novaOpenBtn').onclick = () => {
+    CasinoAudio.chip();
+    CasinoApp.openModal('closetModal');
+    showCosmetics(true);
+  };
+  document.getElementById('desktopStore').onclick = () => document.getElementById('novaOpenBtn').click();
   function renderNickColorPicker() {
+    if (closet.classList.contains('hidden')) return;
     if (!nickColorGrid) return;
     const st = CasinoApp.getState();
     if (!Array.isArray(st.profile.unlockedNickColors)) st.profile.unlockedNickColors = [];
@@ -1689,6 +1712,7 @@
     NICK_COLORS.forEach(c => {
       const price = c.free ? 0 : (c.cost || NICK_COLOR_COST);
       const owned = Boolean(c.free) || st.profile.unlockedNickColors.includes(c.id);
+      if (owned === shopping) return;
       const isAct = curId === c.id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1731,6 +1755,7 @@
       });
       nickColorGrid.appendChild(btn);
     });
+    if (!nickColorGrid.childElementCount) nickColorGrid.textContent = 'Все цвета уже у вас';
   }
 
   const nftAvatarGrid = document.getElementById('nftAvatarPickerGrid');
@@ -1830,13 +1855,14 @@
   }
 
   function renderAvatarPicker() {
-    if(document.getElementById('profileModal')?.classList.contains('hidden'))return;
+    if (closet.classList.contains('hidden')) return;
     const st = CasinoApp.getState();
     if (!Array.isArray(st.profile.unlockedAvatars)) st.profile.unlockedAvatars = [];
     avatarGrid.innerHTML = '';
     AVATARS.forEach(av => {
       const price = av.free ? 0 : (av.cost || AVATAR_PREMIUM_COST);
       const owned = Boolean(av.free) || st.profile.unlockedAvatars.includes(av.id);
+      if (owned === shopping) return;
       const isAct = st.profile.avatarId === av.id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1872,6 +1898,9 @@
       avatarGrid.appendChild(btn);
     });
 
+    if (!avatarGrid.childElementCount) avatarGrid.textContent = 'Все аватарки за яйца уже у вас';
+    if (shopping) return;
+    window.NovaBox?.renderOwned();
     // Owned NFT eggs as custom avatar
     if (nftAvatarGrid) {
       nftAvatarGrid.innerHTML = '';
@@ -1938,7 +1967,6 @@
         appendAvatars();
       }
     }
-    renderPinnedNftPicker(true);
   }
 
   saveNickBtn.addEventListener('click', async () => {
@@ -1988,7 +2016,7 @@
 
   // Fast, lightweight refresh ONLY for Profile Settings modal (no network calls, no Shop/Inventory re-render!)
   function refreshProfileModal() {
-    window.NovaBox?.open();
+    renderPinnedNftPicker();
     const st = CasinoApp.getState();
     if (nickInput) nickInput.value = st.profile.nick || 'Игрок';
     if (bioInput) bioInput.value = st.profile.bio || '';
@@ -6549,6 +6577,7 @@
     refreshAll,
     openNftModalFast,
     refreshProfileModal,
+    renderAvatarPicker,
     openHoloInspector,
     getLimitedGroupId,
     countLimitedHoldingsAsync,

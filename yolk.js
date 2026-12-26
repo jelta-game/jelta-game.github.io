@@ -1,15 +1,20 @@
 (() => {
   const root = document.documentElement;
   const key = 'jelta.appearance';
-  let yolk = true;
-  try { yolk = localStorage.getItem(key) !== 'classic'; } catch {}
-  root.classList.toggle('yolk', yolk);
-
+  let theme = 'dark';
+  try { theme = localStorage.getItem(key) || 'dark'; } catch {}
+  if (!['light','classic'].includes(theme)) theme='dark';
+  function paint() {
+    root.classList.toggle('yolk',theme !== 'classic');
+    root.classList.toggle('daylight',theme === 'light');
+    document.querySelector('meta[name="theme-color"]').content =
+      {dark:'#251c15',light:'#fff3da',classic:'#14100d'}[theme];
+    document.querySelectorAll('[data-look]').forEach(btn =>
+      btn.setAttribute('aria-pressed',String(btn.dataset.look === theme)));
+  }
+  paint();
   document.addEventListener('DOMContentLoaded', () => {
     const byId = id => document.getElementById(id);
-    const menu = byId('appearanceMenu');
-    const choice = byId('themeChoice');
-    const snow = byId('snowChoice');
     const dock = byId('yolkDock');
     for (const id of ['balanceDisplay','headerBankVal']) {
       const el = byId(id);
@@ -17,38 +22,34 @@
       fit();
       new MutationObserver(fit).observe(el, {childList:true, characterData:true, subtree:true});
     }
-    menu.hidden = false;
-    function update() {
-      root.classList.toggle('yolk', yolk);
-      choice.textContent = yolk ? 'Вернуть классический вид' : 'Включить Yolk';
-      dock.hidden = !yolk;
-      document.querySelector('meta[name="theme-color"]').content = yolk ? '#251c15' : '#14100d';
+    paint();
+    dock.hidden = false;
+    const sound = byId('soundToggle');
+    try {
+      if (localStorage.getItem('jelta.sound') === 'off' && CasinoAudio.isEnabled()) CasinoAudio.toggle();
+    } catch {}
+    function syncSound() {
+      const on = CasinoAudio.isEnabled();
+      sound.setAttribute('aria-pressed',String(on));
+      sound.textContent = on ? '🔊' : '🔇';
+      try { localStorage.setItem('jelta.sound',on?'on':'off'); } catch {}
     }
-    function expand(open) {
-      menu.setAttribute('aria-expanded', String(open));
-      choice.hidden = !open;
-      snow.hidden = !open;
-      menu.closest('.top-bar').classList.toggle('tools-open', open);
-    }
-    update();
-    menu.onclick = () => expand(choice.hidden);
-    choice.onclick = () => {
-      yolk = !yolk;
-      try { localStorage.setItem(key, yolk ? 'yolk' : 'classic'); } catch {}
-      update();
-      expand(false);
-      menu.focus({preventScroll:true});
+    syncSound();
+    sound.addEventListener('click',syncSound);
+    byId('desktopSettings').onclick = () => CasinoApp.openModal('settingsModal');
+    byId('themeChoice').onclick = e => {
+      const button = e.target.closest('[data-look]');
+      if (!button) return;
+      theme = button.dataset.look;
+      try { localStorage.setItem(key,theme); } catch {}
+      paint();
       window.dispatchEvent(new Event('resize'));
     };
     dock.addEventListener('click', event => {
       const target = event.target.closest('button')?.dataset.open;
       if (!target) return;
-      expand(false);
       if (target === 'games') window.scrollTo(0,0);
       else byId(target).click();
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !choice.hidden) expand(false);
     });
   });
 })();

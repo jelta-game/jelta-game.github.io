@@ -1977,7 +1977,6 @@
           vaultStatusEl.style.color = '#4ADE80';
           vaultStatusEl.textContent = `СЕЙФ ВЗЛОМАН! Забрано +${CasinoApp.formatNum(prize)} золотых яиц!`;
           CasinoApp.recordGame('Сейф Банка', 'взлом кода 6 цифр', 0, prize);
-          postFeed(`ВЗЛОМАЛ СЕЙФ БАНКА и забрал +${CasinoApp.formatNum(prize)} 🥚!`, 'vault');
           CasinoApp.toast(`СЕЙФ ВЗЛОМАН! Вы забрали весь банк: +${CasinoApp.formatNum(prize)}!`, 'win');
         } else {
           CasinoAudio.lose();
@@ -2545,8 +2544,7 @@
     }
   }
 
-  // ==================== LIVE FEED OF BIG WINS & GLOBAL MINI-CHAT ====================
-  const liveFeedTrack = document.getElementById('liveFeedTrack');
+  // ==================== GLOBAL MINI-CHAT ====================
   const chatMessagesEl = document.getElementById('chatMessagesList');
   const chatInput = document.getElementById('chatMsgInput');
   const chatSendBtn = document.getElementById('chatSendBtn');
@@ -2555,45 +2553,8 @@
   let lastSeenChatT = Number(localStorage.getItem(LAST_SEEN_CHAT_KEY)) || 0;
   let lastChatSendT = 0;
 
-  async function postFeed(text, kind = 'win') {
-    if (!isCloudConfigured() || !text) return;
-    const st = CasinoApp.getState();
-    const myNick = resolveDisplayNick(st.profile.nick, shortId);
-    const id = `f_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    try {
-      await fetch(`${cleanBaseUrl()}/live_feed/${id}.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id,
-          nick: myNick,
-          nickColor: CasinoApp.getState().profile.nickColor || '',
-          shortId,
-          text: String(text).slice(0, 120),
-          kind,
-          t: Date.now()
-        })
-      });
-    } catch (_) {}
-  }
-
-  async function fetchLiveFeed() {
-    if (!isCloudConfigured() || !liveFeedTrack) return;
-    try {
-      const res = await fetch(`${cleanBaseUrl()}/live_feed.json?orderBy=%22$key%22&limitToLast=12`, { cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok || (data && typeof data.error === 'string')) return;
-      const items = data ? Object.values(data).filter(x => x && typeof x === 'object' && x.text).sort((a, b) => (b.t || 0) - (a.t || 0)) : [];
-      if (items.length === 0) {
-        liveFeedTrack.innerHTML = '<span class="feed-chip">🔥 Лента редких заносов — поймайте крупный икс!</span>';
-        return;
-      }
-      liveFeedTrack.innerHTML = items.slice(0, 12).map(it => {
-        const icon = it.kind === 'nft' ? '💎' : it.kind === 'vault' ? '🏦' : '🔥';
-        return `<span class="feed-chip ${it.kind || 'win'}">${icon} <strong>${formatColoredNick(it.nick || 'Игрок', it.shortId, it.nickColor)}</strong> <small>#${it.shortId || ''}</small> ${escapeHtml(it.text || '')}</span>`;
-      }).join('');
-    } catch (_) {}
-  }
+  // Previous game modules still call this hook. The live feed is retired.
+  async function postFeed() {}
 
   let chatRows = new Map();
   let chatTimeFormat;
@@ -2901,9 +2862,21 @@
     });
   });
 
+  let profileRequest = 0;
+  const profileEdit = document.getElementById('pubProfSettingsBtn');
+  profileEdit.onclick = () => {
+    CasinoAudio.chip();
+    CasinoApp.closeModal('publicProfileModal');
+    CasinoApp.openModal('profileModal');
+    window.CasinoNFTs?.refreshProfileModal();
+    document.querySelector('#profileModal .modal-box').scrollTop = 0;
+    document.querySelector('[data-close="profileModal"]').addEventListener('click', () => openPublicPlayerProfile(shortId), {once:true});
+  };
+
   async function openPublicPlayerProfile(targetSid) {
     const sid = Number(targetSid) || 0;
     if (!sid || !pubProfModalEl) return;
+    const request = ++profileRequest;
 
     // Close Leaderboard / other modals so Public Profile opens INSTEAD of behind them (and cuts GPU/DOM load)
     document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => {
@@ -2916,6 +2889,9 @@
     pubProfPanelStats?.classList.add('hidden');
 
     const isMe = Number(shortId) === sid;
+    profileEdit.hidden = !isMe;
+    pubProfModalEl.querySelector('.modal-box').scrollTop = 0;
+    pubProfModalEl.querySelector('h2').textContent = isMe ? 'Мой профиль' : 'Профиль';
     let p = cachedPlayers.find(x => Number(x.shortId) === sid) || null;
 
     if (isMe) {
@@ -2938,6 +2914,7 @@
     }
 
     const renderProfileData = (prof) => {
+      if (request !== profileRequest) return;
       if (!prof) {
         if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint">Профиль игрока не найден.</div>';
         return;
@@ -2954,7 +2931,7 @@
         return `<span>${window.CasinoNFTs.renderAvatarSVG(key,28)}${escapeHtml(def.name)}${Number(a.serial)>0?' #'+Number(a.serial):''}</span>`;
       }).join('');
       const avHtml = window.CasinoNFTs?.renderAvatarSVG
-        ? window.CasinoNFTs.renderAvatarSVG(validAvId, 60)
+        ? window.CasinoNFTs.renderAvatarSVG(validAvId, 96)
         : '🥚';
       const { bal, nftWorth, netWorth } = playerCapital(prof);
       const dispNick = resolveDisplayNick(prof.nick, sid);
@@ -2962,7 +2939,7 @@
       const bioText = String(prof.bio || '').trim().slice(0, 120);
       const bioHtml = bioText
         ? `<div class="pub-prof-bio">${escapeHtml(bioText)}</div>`
-        : (isMe ? `<div class="pub-prof-bio empty">Добавьте описание профиля в настройках ⚙️</div>` : '');
+        : (isMe ? '<div class="pub-prof-bio empty">Добавьте пару слов о себе</div>' : '');
 
       if (pubProfHeroEl) {
         pubProfHeroEl.innerHTML = `
@@ -2971,25 +2948,16 @@
             <div class="pub-prof-nick-row">
               <span class="pub-prof-nick" id="pubProfNick">${formatColoredNick(dispNick, sid, prof.nickColor)}</span>
               <span class="pub-prof-sid">#${sid}</span>
-              ${isMe ? `<button type="button" class="pub-prof-gear-btn" id="pubProfSettingsBtn" title="Настройки профиля">⚙️</button>` : ''}
             </div>
+            ${bioHtml}
             <div class="pub-prof-kpis">
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Капитал</div><div class="pub-prof-kpi-val" style="color:#fde047">${CasinoApp.formatNum(netWorth)} 🥚</div></div>
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Сыграно игр</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(Number(prof.gamesPlayed) || 0)}</div></div>
             </div>
             ${badges?'<div class="studio-badges" aria-label="Эксклюзивные аватарки">'+badges+'</div>':''}
-            ${bioHtml}
           </div>
         `;
-        const gearBtn = document.getElementById('pubProfSettingsBtn');
-        gearBtn?.addEventListener('click', () => {
-          CasinoAudio.chip();
-          CasinoApp.closeModal('publicProfileModal');
-          CasinoApp.openModal('profileModal');
-          if (window.CasinoNFTs && window.CasinoNFTs.refreshProfileModal) {
-            window.CasinoNFTs.refreshProfileModal();
-          }
-        });
+
       }
 
       // Tab 1: Player's NFT Inventory (paginated by 24 for smooth 60fps rendering)
@@ -3010,14 +2978,16 @@
               const it = owned[i];
               const def = window.CasinoNFTs?.getNftDef?.(it.id);
               if (!def) continue;
-              const card = document.createElement('div');
+              const card = document.createElement('button');
+              card.type = 'button';
               card.className = 'pub-prof-nft-card';
+              if (!it.backdropId && /^#[0-9a-f]{6}$/i.test(def.c1)) card.style.setProperty('--egg-tint', def.c1);
               if (it.backdropId && window.CasinoNftBackdrops) {
                 window.CasinoNftBackdrops.applyBackdropToElement(card, it.backdropId);
               }
               card.innerHTML = `
                 <span class="pub-prof-nft-ser">#${Number(it.serial) || 0}</span>
-                ${window.CasinoNFTs.renderNftSVG(def, 54)}
+                ${window.CasinoNFTs.renderNftSVG(def, 88)}
                 <div class="pub-prof-nft-name">${escapeHtml(def.name)}</div>
               `;
               card.addEventListener('click', () => {
@@ -3062,6 +3032,7 @@
       renderProfileData(p);
       CasinoApp.openModal('publicProfileModal');
     } else {
+      if (pubProfNftCountEl) pubProfNftCountEl.textContent = '0';
       if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint">Загрузка профиля…</div>';
       if (pubProfNftGridEl) pubProfNftGridEl.innerHTML = '';
       if (pubProfRecordsGridEl) pubProfRecordsGridEl.innerHTML = '';
@@ -3954,7 +3925,6 @@
     }
   });
 
-  fetchLiveFeed();
   fetchChat(false);
   // Fast chat refresh ONLY while the chat modal is open (8s)
   setInterval(() => {
@@ -3964,10 +3934,9 @@
       fetchChat(false);
     }
   }, 8000);
-  // Lightweight background polling every 30 seconds (inbox only, no outbox/promos; 12 feed items; 8 chat msgs when closed)
+  // Lightweight background polling every 30 seconds (inbox only, no outbox/promos; 8 chat msgs when closed)
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
-    fetchLiveFeed();
     const chatModalEl = document.getElementById('chatModal');
     if (!chatModalEl || chatModalEl.classList.contains('hidden')) {
       fetchChat(false);

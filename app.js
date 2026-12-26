@@ -171,6 +171,7 @@ const CasinoApp = (() => {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`jelta_id_v1:${pid}`));
       const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
       isSpecialAccount = (hex === SPECIAL_HASH);
+      updateRefillBtnState();
       if (isSpecialAccount) {
         if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
         if (window.CasinoCloud && window.CasinoCloud.revealAdminBtn) window.CasinoCloud.revealAdminBtn();
@@ -192,20 +193,14 @@ const CasinoApp = (() => {
     }
   });
 
-  // Active game/bet lock (prevents Додеп exploit while a spin/bet/round is in progress)
+  // Active game/bet lock
   const activeGames = new Set();
   const refillBtnEl = document.getElementById('refillBtn');
 
   function updateRefillBtnState() {
     if (!refillBtnEl) return;
-    if (isSpecialAccount) {
-      refillBtnEl.disabled = false;
-      refillBtnEl.style.opacity = '1';
-      return;
-    }
-    const inGame = activeGames.size > 0;
-    refillBtnEl.disabled = inGame;
-    refillBtnEl.style.opacity = inGame ? '0.4' : (state.balance >= 100 ? '0.7' : '1');
+    refillBtnEl.hidden = !isSpecialAccount;
+    refillBtnEl.disabled = !isSpecialAccount;
   }
 
   function setGameActive(gameKey, isActive) {
@@ -898,14 +893,6 @@ const CasinoApp = (() => {
     }
 
     renderGameHistory(1);
-    // Broadcast ONLY 10x+ wins across all games to Live Feed
-    if (payout > 0 && bet > 0 && gameName !== 'Кейс NFT' && gameName !== 'Сейф Банка' && window.CasinoCloud && window.CasinoCloud.postFeed) {
-      const mult = payout / bet;
-      if (mult >= 10) {
-        const multStr = mult >= 100 ? Math.round(mult) : parseFloat(mult.toFixed(1));
-        window.CasinoCloud.postFeed(`залутал ×${multStr} в ${gameName} (+${formatNum(payout)} 🥚)`, 'win');
-      }
-    }
   }
 
   function toast(msg, type = 'info') {
@@ -1310,38 +1297,19 @@ const CasinoApp = (() => {
   document.getElementById('dailyOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('dailyModal'); });
   document.getElementById('chatOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('chatModal'); });
 
-  document.getElementById('refillBtn').addEventListener('click', () => {
-    if (isSpecialAccount) {
-      const raw = prompt('Додеп: введите сумму золотых яиц для начисления:', '10000');
-      if (raw === null) return;
-      const amt = Math.floor(Number(String(raw).replace(/\s+/g, '')) || 0);
-      if (amt <= 0) {
-        toast('Введите корректную положительную сумму', 'error');
-        return;
-      }
-      credit(amt, false);
-      logOperation('Додеп', 'Пополнение баланса', amt);
-      CasinoAudio.refill();
-      toast(`Начислено +${formatNum(amt)} золотых яиц!`, 'win');
+  refillBtnEl.addEventListener('click', () => {
+    if (!isSpecialAccount) return;
+    const raw = prompt('Додеп: введите сумму золотых яиц для начисления:', '10000');
+    if (raw === null) return;
+    const amt = Math.floor(Number(String(raw).replace(/\s+/g, '')) || 0);
+    if (!Number.isSafeInteger(amt) || amt <= 0) {
+      toast('Введите корректную положительную сумму', 'error');
       return;
     }
-    if (isAnyGameActive()) {
-      toast('Нельзя использовать Додеп во время активной игры или ставки!', 'error');
-      return;
-    }
-    if (state.balance >= 100) {
-      toast('Додеп доступен только при балансе ниже 100 золотых яиц', 'error');
-      return;
-    }
-    if (Array.isArray(state.deposits) && state.deposits.length > 0) {
-      toast('Додеп недоступен, пока у вас есть активные вклады в банке', 'error');
-      return;
-    }
-    const diff = 100 - state.balance;
-    credit(diff, false);
-    logOperation('Додеп', 'Пополнение до 100 яиц', diff);
+    credit(amt, false);
+    logOperation('Додеп', 'Пополнение баланса', amt);
     CasinoAudio.refill();
-    toast(`Додеп: баланс пополнен до 100 (+${formatNum(diff)})`, 'win');
+    toast(`Начислено +${formatNum(amt)} золотых яиц!`, 'win');
   });
 
   const soundBtn = document.getElementById('soundToggle');

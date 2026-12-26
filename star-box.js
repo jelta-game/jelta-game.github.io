@@ -45,6 +45,7 @@
   let owned=null,busy=false,selected=all[0],message='',last=0;
   const current=()=>CasinoApp.getState().profile.avatarId;
   function draw(){
+    renderOwned();
     const mine=owned?.includes(selected.id),active=mine&&selected.id===current();
     get('.nova-picks').innerHTML=all.map(a=>`<button type="button" data-id="${a.id}" aria-pressed="${selected===a}" ${busy?'disabled':''}>${svg(a.id,55)}<span>${a.name}</span>${owned?.includes(a.id)?'<b>✓</b>':''}</button>`).join('');
     get('.nova-art').innerHTML=svg(selected.id,84);
@@ -89,7 +90,7 @@
     if(!owned)return load();
     if(owned.includes(selected.id)){
       CasinoApp.getState().profile.avatarId=selected.id;
-      CasinoApp.saveState();CasinoNFTs.renderProfileHeader();CasinoNFTs.refreshProfileModal();
+      CasinoApp.saveState();CasinoNFTs.renderProfileHeader();CasinoNFTs.renderAvatarPicker();
       window.CasinoCloud?.syncNow?.();draw();return;
     }
     if(!get('input').checked)return;
@@ -110,15 +111,18 @@
     }
   });
   get('input').onchange=draw;
-  const shortcut=document.getElementById('novaOpenBtn');
-  if(shortcut){
-    shortcut.querySelector('span').innerHTML=svg('nova-moon',28);
-    shortcut.addEventListener('click',()=>{
-      CasinoAudio.chip();
-      CasinoApp.openModal('profileModal');
-      window.CasinoNFTs?.refreshProfileModal();
-      requestAnimationFrame(()=>root.scrollIntoView({block:'center',behavior:'instant'}));
-    });
+  function renderOwned(){
+    const grid=document.getElementById('starItems');
+    grid.replaceChildren();
+    for(const a of all.filter(a=>owned?.includes(a.id))){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='avatar-option'+(a.id===current()?' active':'');
+      btn.innerHTML=svg(a.id,54)+'<span>'+a.name+'</span>';
+      btn.onclick=()=>{if(!busy&&owned?.includes(a.id)){selected=a;draw();get('.nova-buy').click();}};
+      grid.appendChild(btn);
+    }
+    document.getElementById('starWardrobe').hidden=!grid.childElementCount || !document.getElementById('starStore').hidden;
   }
-  window.NovaBox={svg,open(){draw();if(!owned||Date.now()-last>15000)load();},check(){if(all.some(a=>a.id===current())){if(!owned)load();else reconcile();}}};
+  window.NovaBox={svg,renderOwned,open(){draw();if(!owned||Date.now()-last>15000)load();},check(){if(all.some(a=>a.id===current())){if(!owned)load();else reconcile();}}};
 })();
