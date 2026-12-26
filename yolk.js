@@ -56,7 +56,7 @@
       const parent = current || home;
       // Keep navigation inside the active dialog, accessible to touch and keyboard.
       if (dock.parentElement !== parent) parent.append(dock);
-      const active = current ? pages[current.id] : 'games';
+      const active = current?.classList.contains('from-top-list') ? 'leaderboardOpenBtn' : current ? pages[current.id] : 'games';
       for (const button of dock.children) {
         if (button.dataset.open === active) button.setAttribute('aria-current','page');
         else button.removeAttribute('aria-current');
@@ -69,6 +69,10 @@
       const target = event.target.closest('button')?.dataset.open;
       if (!target) return;
       const current = screens.find(el => !el.classList.contains('hidden'));
+      if (target === 'leaderboardOpenBtn' && current?.classList.contains('from-top-list')) {
+        byId('backToTopList').click();
+        return;
+      }
       if (current && pages[current.id] === target && target !== 'profileOpenBtn') {
         current.querySelector('.modal-box').scrollTop = 0;
         return;

@@ -2645,10 +2645,23 @@
 
   };
 
-  async function openPublicPlayerProfile(targetSid) {
+  const backToTopList = document.getElementById('backToTopList');
+  const topList = document.getElementById('leaderboardModal');
+  backToTopList.onclick = () => {
+    if (backToTopList.hidden) return;
+    CasinoAudio.chip();
+    ++profileRequest;
+    // Restore the existing list without refreshing or resetting its active filter.
+    topList.classList.remove('hidden');
+    CasinoApp.closeModal('publicProfileModal');
+  };
+
+  async function openPublicPlayerProfile(targetSid, fromTop = false) {
     const sid = Number(targetSid) || 0;
     if (!sid || !pubProfModalEl) return;
     const request = ++profileRequest;
+    backToTopList.hidden = !fromTop;
+    pubProfModalEl.classList.toggle('from-top-list', fromTop);
 
     // Close Leaderboard / other modals so Public Profile opens INSTEAD of behind them (and cuts GPU/DOM load)
     document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => {
@@ -2830,7 +2843,7 @@
     if (sid > 0) {
       e.stopPropagation();
       CasinoAudio.chip();
-      openPublicPlayerProfile(sid);
+      openPublicPlayerProfile(sid, !!target.closest('#leaderboardModal'));
     }
   });
 

@@ -95,7 +95,7 @@ body:not(.modal-open):not(.has-farm-fs) #snowCanvas:not([hidden]) { display:bloc
   .yolk #balanceDisplay { overflow-wrap:anywhere; min-width:0 }
   .yolk .top-bar-right { gap:0; row-gap:9px }
   .yolk .balance-group { background:var(--surface-2); border:var(--edge); box-shadow:var(--lift); height:60px }
-  .yolk .balance-group { border-radius:16px 0 0 16px; border-right:0; flex:1; min-width:0 }
+  .yolk .balance-group { border-radius:16px; flex:1; min-width:0 }
   .yolk .balance-display-wrap { position:relative; padding:17px 5px 0 10px }
   .yolk .balance-display-wrap::before { content:"Баланс"; position:absolute; top:0; left:12px; color:var(--text-muted); font:600 11px sans-serif }
   .yolk .balance-value { font-family:inherit; color:var(--text); font-size:clamp(16px,5.6vw,24px); font-weight:800 }
@@ -382,4 +382,16 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
 #cosmeticItems .profile-swatches:not(:has(button)) { font-size:13px }
 #toastContainer { bottom:calc(70px + env(safe-area-inset-bottom)); pointer-events:none }
 #novaBox .nova-buy[hidden],#novaBox .nova-terms[hidden] { display:none }
-@media(max-width:768px){.yolk .top-bar-right .balance-group {flex:1 0 100%;border-radius:16px;border-right:var(--edge)}}
+@media(max-width:768px){.yolk .top-bar-right .balance-group {flex:1 1 100%;width:100%;max-width:100%;box-sizing:border-box;box-shadow:0 2px 0 var(--border-strong)}}
+
+#backToTopList:not([hidden]) { display:grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border:0;border-radius:50%;background:var(--surface-2);color:var(--text);cursor:pointer }
+#publicProfileModal.from-top-list .card-header h2 { flex:1;min-width:0;margin:0;text-align:left }
+.yolk .top-bar-right .balance-group { background-clip:padding-box;overflow:hidden }
+.yolk .balance-display-wrap { min-width:0;flex:1 }
+.yolk .balance-display-wrap svg { flex:none }
+@media(max-width:768px) {
+  .yolk .balance-display-wrap { padding-right:12px }
+  .yolk .balance-delta { top:0;right:12px;max-width:calc(100% - 78px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
+  .yolk .balance-delta:is(.show-up,.show-down) { animation-name:balanceChange }
+  @keyframes balanceChange { 0%,100% {opacity:0} 20%,70% {opacity:1} }
+}
