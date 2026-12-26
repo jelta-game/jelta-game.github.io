@@ -1091,13 +1091,13 @@ const CasinoApp = (() => {
   let lastCelebratedAt = 0;
 
   function celebrateWin(chancePercent = 50, opts = null) {
-    const isVault = Boolean(opts && opts.skipPercent);
-    if (!isVault) {
+    const skipPercent = Boolean(opts && opts.skipPercent);
+    if (!skipPercent) {
       lastCelebratedChance = Number(chancePercent) || 50;
       lastCelebratedAt = Date.now();
     }
     CasinoAudio.winTier(chancePercent);
-    if (!isVault) {
+    if (!skipPercent) {
       if (chancePercent < 10) unlockAchievement('win_sub10');
       if (chancePercent <= 1) unlockAchievement('win_sub1');
       if (chancePercent <= 0.15) unlockAchievement('win_001');

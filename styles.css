@@ -1948,7 +1948,7 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
 }
 
 
-/* ==================== 3-DIGIT ID, BANK VAULT & MAIL ==================== */
+/* ==================== 3-DIGIT ID & MAIL ==================== */
 .profile-short-id,
 .lb-sid {
   font-family: 'JetBrains Mono', monospace;
@@ -1959,24 +1959,6 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
   padding: 2px 6px;
   border-radius: 4px;
 }
-
-.bank-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 40px;
-  padding: 0 11px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  color: var(--accent);
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.bank-pill:hover { border-color: var(--accent); background: var(--surface-2); }
-.bank-pill-copy { display: flex; flex-direction: column; text-align: left; line-height: 1.15; }
-.bank-pill-lbl { font-size: 0.58rem; font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted); }
-.bank-pill-val { font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; color: var(--accent); }
 
 .preset-row-2 { grid-template-columns: repeat(2, 1fr); }
 
@@ -1996,78 +1978,6 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
 .mail-item-info { display: flex; flex-direction: column; gap: 2px; font-size: 0.84rem; }
 .mail-item-info span { font-size: 0.76rem; color: var(--text-muted); }
 
-/* Safe-Cracking Vault Modal */
-.vault-hero {
-  text-align: center;
-  padding: 16px 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  margin-bottom: 18px;
-}
-.vault-kicker { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; color: var(--text-muted); }
-.vault-amount {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--accent);
-  margin: 6px 0;
-}
-.vault-desc { font-size: 0.8rem; color: var(--text-muted); }
-
-.vault-dials {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.vault-dial {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: var(--bg);
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
-  overflow: hidden;
-}
-
-.dial-arrow {
-  width: 100%;
-  height: 28px;
-  border: none;
-  background: var(--surface-2);
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  cursor: pointer;
-}
-.dial-arrow:hover { background: var(--surface-3); color: var(--accent); }
-
-.dial-drum {
-  width: 100%;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 1.65rem;
-  font-weight: 800;
-  color: var(--accent);
-  background: linear-gradient(180deg, #0b0a09 0%, #1c1814 50%, #0b0a09 100%);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-  user-select: none;
-}
-
-.dial-drum.dial-spin { animation: dialTick 0.14s ease; }
-@keyframes dialTick { 0% { transform: scaleY(0.75); } 100% { transform: scaleY(1); } }
-
-.vault-dials.vault-shake { animation: subtleShake 0.35s ease; }
-.vault-status { text-align: center; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 14px; min-height: 20px; }
-
 /* ==================== EXTRA MOBILE SCROLL & OVERFLOW FIXES ==================== */
 .two-col-layout > *,
 .roulette-center-grid > *,
@@ -2079,11 +1989,6 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
 }
 
 @media (max-width: 768px) {
-  .bank-pill {
-    height: 34px;
-    padding: 0 8px;
-  }
-  .bank-pill-val { font-size: 0.76rem; }
 
   .upgrader-wheel-wrap {
     width: 210px;
@@ -2091,7 +1996,6 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
   }
   .upgrader-chance-big { font-size: 1.55rem; }
 
-  .vault-dials { gap: 5px; }
   .dial-drum { height: 42px; font-size: 1.3rem; }
   .dial-arrow { height: 24px; }
 }
@@ -2451,7 +2355,6 @@ body.screen-shake { animation: subtleShake 0.4s ease; }
 }
 .feed-chip strong { color: var(--text); }
 .feed-chip.nft { border-color: rgba(192, 132, 252, 0.38); }
-.feed-chip.vault { border-color: rgba(245, 197, 24, 0.55); color: var(--gold); }
 
 .daily-grid {
   display: grid;

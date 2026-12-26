@@ -91,9 +91,6 @@ body:not(.modal-open):not(.has-farm-fs) #snowCanvas:not([hidden]) { display:bloc
   .yolk #coinEggsBlock { margin-bottom:0 }
   .yolk #coinFlipBtn { margin-top:14px }
   .yolk #balanceDisplay.compact { font-size:clamp(12px,3.8vw,18px); line-height:1.15 }
-  .yolk #headerBankVal.compact { font-size:11px; white-space:normal; overflow-wrap:anywhere }
-  .yolk .bank-pill { max-width:32% }
-  .yolk .bank-pill-copy { min-width:0 }
   .yolk .balance-display-wrap { min-width:0; gap:4px }
   .yolk #balanceDisplay { overflow-wrap:anywhere; min-width:0 }
   .yolk .top-bar-right { gap:0; row-gap:9px }
@@ -102,8 +99,6 @@ body:not(.modal-open):not(.has-farm-fs) #snowCanvas:not([hidden]) { display:bloc
   .yolk .balance-display-wrap { position:relative; padding:17px 5px 0 10px }
   .yolk .balance-display-wrap::before { content:"Баланс"; position:absolute; top:0; left:12px; color:var(--text-muted); font:600 11px sans-serif }
   .yolk .balance-value { font-family:inherit; color:var(--text); font-size:clamp(16px,5.6vw,24px); font-weight:800 }
-  .yolk .bank-pill { border-radius:0 16px 16px 0; border-left:1px solid #72553e; min-width:26% }
-  .yolk .bank-pill-val { font-size:14px; color:var(--accent) }
   .yolk .season-actions>button { background:var(--surface-2); border:1px solid #674b32; box-shadow:none; color:var(--text); animation:none }
 
   :is(#nftOpenBtn,#leaderboardOpenBtn,#chatOpenBtn,#desktopSettings) { display:none }
@@ -231,8 +226,8 @@ html.daylight {
 }
 .daylight body::before { opacity:.28!important }
 .daylight .mode-half.active { color:#ffcf54 }
-.daylight :is(.profile-nick,.bank-pill-lbl,.tab-btn,.control-label,.pub-prof-sid,.avatar-option,.nick-color-btn,.subtab-btn,.btn-secondary,.icon-btn) { color:var(--text) }
-.daylight :is(.pub-prof-kpi-val,.pub-prof-rec-val,.pub-prof-nft-name,.pub-prof-bio,.bank-pill-val) { color:var(--text)!important }
+.daylight :is(.profile-nick,.tab-btn,.control-label,.pub-prof-sid,.avatar-option,.nick-color-btn,.subtab-btn,.btn-secondary,.icon-btn) { color:var(--text) }
+.daylight :is(.pub-prof-kpi-val,.pub-prof-rec-val,.pub-prof-nft-name,.pub-prof-bio) { color:var(--text)!important }
 .daylight .pub-prof-nft-name { text-shadow:0 0 4px #fffae5 }
 .daylight .pub-prof-nft-card[style*="background"] .pub-prof-nft-name { background:#fff3daee; border-radius:7px }
 .daylight .btn-primary { background:#ffbe25; color:#462509 }
@@ -249,7 +244,6 @@ html.yolk:not(.daylight) {
   --text:#fff5e3; --text-muted:#efc599; --accent:#ffbf16; --accent-soft:#513215;
 }
 .yolk:not(.daylight) .balance-group { background:linear-gradient(115deg,#50301c,#42271a) }
-.yolk:not(.daylight) .bank-pill { background:#42271a }
 .yolk:not(.daylight) #modeSplitBtn .active { background:#e8a82d; color:#381504 }
 .yolk #panel-coinflip .card-header { background:#ffce5e }
 .yolk #panel-coinflip .coin-stage {
@@ -279,7 +273,6 @@ html.yolk:not(.daylight) {
   .top-bar-right .season-actions { flex:0 0 29%; min-width:0 }
   .top-bar-right #utilities { flex:1 1 60%; width:auto; min-width:0; gap:4px; padding-left:5px }
   .top-bar-right .balance-group { flex:1 1 66% }
-  .top-bar-right .bank-pill { flex:1 1 28% }
   #utilities .icon-btn { min-width:0; padding:0; height:36px }
   #dailyOpenBtn { width:100%; min-width:0; font-size:11px }
   #yolkDock button { font-size:clamp(8px,2.4vw,11px); letter-spacing:-.15px }
