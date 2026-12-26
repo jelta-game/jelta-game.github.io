@@ -46,14 +46,22 @@
   const current=()=>CasinoApp.getState().profile.avatarId;
   function draw(){
     renderOwned();
-    const mine=owned?.includes(selected.id),active=mine&&selected.id===current();
-    get('.nova-picks').innerHTML=all.map(a=>`<button type="button" data-id="${a.id}" aria-pressed="${selected===a}" ${busy?'disabled':''}>${svg(a.id,55)}<span>${a.name}</span>${owned?.includes(a.id)?'<b>✓</b>':''}</button>`).join('');
+    const offers=all.filter(a=>!owned?.includes(a.id));
+    if(offers.length && !offers.includes(selected)){
+      selected=offers[0];
+      get('input').checked=false;
+    }
+    const soldOut=!offers.length;
+    for(const selector of ['.nova-intro','.nova-picks','.nova-buy','.nova-terms','details']){
+      get(selector).hidden=soldOut;
+    }
+    get('.nova-picks').innerHTML=offers.map(a=>`<button type="button" data-id="${a.id}" aria-pressed="${selected===a}" ${busy?'disabled':''}>${svg(a.id,55)}<span>${a.name}</span>${owned?.includes(a.id)?'<b>✓</b>':''}</button>`).join('');
     get('.nova-art').innerHTML=svg(selected.id,84);
     get('.nova-name').textContent=selected.name;
-    get('.nova-terms').hidden=!!mine;
-    get('.nova-msg').textContent=message;
-    get('.nova-buy').textContent=busy?'Проверяем…':active?'На аватарке':mine?'Надеть':!owned?'Проверить покупки':'Купить «'+selected.name+'» · 10 ⭐';
-    get('.nova-buy').disabled=busy||active||(!mine&&!!owned&&!get('input').checked);
+
+    get('.nova-msg').textContent=soldOut?'Все аватарки «Нова» уже у вас.':message;
+    get('.nova-buy').textContent=busy?'Проверяем…':!owned?'Проверить покупки':'Купить «'+selected.name+'» · 10 ⭐';
+    get('.nova-buy').disabled=busy||soldOut||(!!owned&&!get('input').checked);
     get('.nova-refresh').disabled=busy;
   }
   function reconcile(){
@@ -77,7 +85,7 @@
       }
       last=Date.now();
       reconcile();
-      if(waitFor)message=owned.includes(waitFor)?'Аватарка получена! Можно надеть.':'Ждём подтверждения Telegram. Обнови покупки позже. Помощь — /paysupport.';
+      if(waitFor)message=owned.includes(waitFor)?'Аватарка в разделе «Профиль → Изменить → Косметика».':'Ждём подтверждения Telegram. Обнови покупки позже. Помощь — /paysupport.';
     }catch{message='Не удалось проверить покупки. Переоткрой игру в Telegram или напиши /paysupport.';}
     finally{busy=false;draw();}
   }
@@ -88,11 +96,7 @@
     if(e.target.closest('.nova-refresh'))return load();
     if(!e.target.closest('.nova-buy'))return;
     if(!owned)return load();
-    if(owned.includes(selected.id)){
-      CasinoApp.getState().profile.avatarId=selected.id;
-      CasinoApp.saveState();CasinoNFTs.renderProfileHeader();CasinoNFTs.renderAvatarPicker();
-      window.CasinoCloud?.syncNow?.();draw();return;
-    }
+    if(owned.includes(selected.id))return;
     if(!get('input').checked)return;
     if(!tg?.openInvoice){message='Обнови Telegram для оплаты.';draw();return;}
     const id=selected.id;
@@ -112,6 +116,9 @@
   });
   get('input').onchange=draw;
   function renderOwned(){
+    const status = document.getElementById('paidStatus');
+    status.textContent = busy ? 'Проверяем покупки за звёзды…' : !owned ?
+      'Покупки за звёзды не загружены. Откройте магазин в Telegram и обновите покупки.' : '';
     const grid=document.getElementById('starItems');
     grid.replaceChildren();
     for(const a of all.filter(a=>owned?.includes(a.id))){
@@ -119,7 +126,14 @@
       btn.type='button';
       btn.className='avatar-option'+(a.id===current()?' active':'');
       btn.innerHTML=svg(a.id,54)+'<span>'+a.name+'</span>';
-      btn.onclick=()=>{if(!busy&&owned?.includes(a.id)){selected=a;draw();get('.nova-buy').click();}};
+      btn.onclick=()=>{
+        if(busy||!owned?.includes(a.id)||a.id===current())return;
+        CasinoApp.getState().profile.avatarId=a.id;
+        CasinoApp.saveState();
+        CasinoNFTs.renderProfileHeader();
+        CasinoNFTs.renderAvatarPicker();
+        window.CasinoCloud?.syncNow?.();
+      };
       grid.appendChild(btn);
     }
     document.getElementById('starWardrobe').hidden=!grid.childElementCount || !document.getElementById('starStore').hidden;

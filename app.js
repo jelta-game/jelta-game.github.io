@@ -1315,7 +1315,7 @@ const CasinoApp = (() => {
   const soundBtn = document.getElementById('soundToggle');
   soundBtn.addEventListener('click', () => {
     const on = CasinoAudio.toggle();
-    soundBtn.textContent = on ? '🔊' : '🔇';
+    soundBtn.setAttribute('aria-pressed',String(on));
     toast(on ? 'Звук включён' : 'Звук выключен');
   });
 

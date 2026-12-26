@@ -478,7 +478,6 @@
     function update() {
       const active = document.querySelector('.game-panel.active');
       layer.hidden = !enabled || document.hidden || heavy.has(active?.id.slice(6));
-      toggle.textContent = enabled ? '❄ Снег включён' : '❄ Снег выключен';
       toggle.setAttribute('aria-pressed', String(enabled));
       if (layer.hidden || layer.childElementCount) return;
       for (let i=0; i<14; i++) {

@@ -3,7 +3,7 @@
   const key = 'jelta.appearance';
   let theme = 'dark';
   try { theme = localStorage.getItem(key) || 'dark'; } catch {}
-  if (!['light','classic'].includes(theme)) theme='dark';
+  if (theme !== 'light') theme='dark';
   function paint() {
     root.classList.toggle('yolk',theme !== 'classic');
     root.classList.toggle('daylight',theme === 'light');
@@ -31,7 +31,6 @@
     function syncSound() {
       const on = CasinoAudio.isEnabled();
       sound.setAttribute('aria-pressed',String(on));
-      sound.textContent = on ? '🔊' : '🔇';
       try { localStorage.setItem('jelta.sound',on?'on':'off'); } catch {}
     }
     syncSound();
@@ -45,10 +44,38 @@
       paint();
       window.dispatchEvent(new Event('resize'));
     };
+    const pages = {
+      nftModal:'nftOpenBtn', closetModal:'store', leaderboardModal:'leaderboardOpenBtn',
+      chatModal:'chatOpenBtn', publicProfileModal:'profileOpenBtn',
+      profileModal:'profileOpenBtn', settingsModal:'desktopSettings'
+    };
+    const home = dock.parentElement;
+    const screens = Object.keys(pages).map(byId);
+    function syncDock() {
+      const current = screens.find(el => !el.classList.contains('hidden'));
+      const parent = current || home;
+      // Keep navigation inside the active dialog, accessible to touch and keyboard.
+      if (dock.parentElement !== parent) parent.append(dock);
+      const active = current ? pages[current.id] : 'games';
+      for (const button of dock.children) {
+        if (button.dataset.open === active) button.setAttribute('aria-current','page');
+        else button.removeAttribute('aria-current');
+      }
+    }
+    const observer = new MutationObserver(syncDock);
+    screens.forEach(el => observer.observe(el,{attributes:true,attributeFilter:['class']}));
+    syncDock();
     dock.addEventListener('click', event => {
       const target = event.target.closest('button')?.dataset.open;
       if (!target) return;
+      const current = screens.find(el => !el.classList.contains('hidden'));
+      if (current && pages[current.id] === target && target !== 'profileOpenBtn') {
+        current.querySelector('.modal-box').scrollTop = 0;
+        return;
+      }
+      if (current) CasinoApp.closeModal(current.id);
       if (target === 'games') window.scrollTo(0,0);
+      else if (target === 'store') window.CasinoNFTs.openCosmetics('shop');
       else byId(target).click();
     });
   });

@@ -1679,30 +1679,103 @@
     headerCache.pins = pins;
   }
 
+  const profileColors = [
+    ['default','Оригинал','',''],
+    ['honey','Мёд','#ffb520','#783308'],
+    ['coral','Коралл','#ff745c','#842039'],
+    ['berry','Малина','#fb5192','#741448'],
+    ['lilac','Сирень','#bc83ff','#481981'],
+    ['sky','Лазурь','#54cfff','#103e88'],
+    ['jade','Нефрит','#40e2b2','#065449'],
+    ['leaf','Лайм','#b4de56','#345415'],
+    ['indigo','Индиго','#727aff','#271455'],
+    ['graphite','Графит','#a3acbd','#282c39']
+  ];
+  const profileColorCost = 10000;
+  function applyProfileColor(el, id) {
+    const color = profileColors.find(c => c[0] === id);
+    el.classList.toggle('custom-profile-color', Boolean(color?.[2]));
+    el.style.setProperty('--profile-glow',color?.[2] || '');
+    el.style.setProperty('--profile-shade',color?.[3] || '');
+  }
+  function renderProfileColors(editor = false) {
+    const grid = document.getElementById(editor ? 'myProfileColors' : 'closetColors');
+    const profile = CasinoApp.getState().profile;
+    const unlocked = Array.isArray(profile.unlockedProfileColors) ? profile.unlockedProfileColors : [];
+    grid.replaceChildren();
+    for (const [id,name] of profileColors) {
+      const owned = id === 'default' || unlocked.includes(id);
+      if (editor ? !owned : (shopping === owned || (paidOnly && id === 'default'))) continue;
+      const active = (profile.profileColor || 'default') === id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed',String(active));
+      applyProfileColor(btn,id);
+      btn.innerHTML = '<i aria-hidden="true"></i><strong>'+name+'</strong><small>'+
+        (active ? 'Выбран' : owned ? 'Применить' : '10 000 🥚')+'</small>';
+      btn.onclick = () => {
+        const current = CasinoApp.getState().profile;
+        if (current !== profile || (current.profileColor || 'default') === id) return;
+        if (id !== 'default' && !unlocked.includes(id)) {
+          if (!confirm('Купить фон «'+name+'» за 10 000 золотых яиц и применить его?')) return;
+          if (!CasinoApp.spend(profileColorCost)) {
+            CasinoApp.toast('Недостаточно золотых яиц для покупки фона','error');
+            return;
+          }
+          unlocked.push(id);
+          current.unlockedProfileColors = unlocked;
+          CasinoApp.logOperation('Фон профиля','Куплен фон «'+name+'»',-profileColorCost);
+        }
+        current.profileColor = id;
+        CasinoApp.saveState();
+        renderProfileColors(editor);
+        CasinoApp.toast('Фон профиля — '+name,'info');
+        window.CasinoCloud?.syncNow?.();
+      };
+      grid.append(btn);
+    }
+    if (!grid.childElementCount) grid.textContent = shopping ? 'Все фоны уже у вас' : 'Пока нет купленных фонов';
+  }
   const closet = document.getElementById('closetModal');
+  const profileEditor = document.getElementById('profileModal');
+  const cosmeticItems = document.getElementById('cosmeticItems');
+  const profileItems = document.getElementById('profileItems');
+  const shopItems = document.getElementById('shopItems');
   let shopping = false;
-  function showCosmetics(shop) {
+  let paidOnly = false;
+  function showCosmetics(tab) {
+    const shop = tab === 'shop';
+    paidOnly = tab === 'paid';
     shopping = shop;
-    closet.querySelectorAll('[data-closet]').forEach(btn =>
-      btn.setAttribute('aria-pressed',String((btn.dataset.closet === 'shop') === shop)));
+    document.getElementById('paidSummary').hidden = !paidOnly;
+    (shop ? shopItems : profileItems).append(cosmeticItems);
+    profileEditor.querySelectorAll('[data-closet]').forEach(btn =>
+      btn.setAttribute('aria-pressed',String(btn.dataset.closet === tab)));
+    profileEditor.classList.toggle('view-cosmetics',!shop && tab !== 'profile');
+    profileItems.hidden = shop || tab === 'profile';
+    if (tab === 'profile') {
+      renderProfileColors(true);
+      return;
+    }
     document.getElementById('starStore').hidden = !shop;
-    document.getElementById('ownedArt').hidden = shop;
+    document.getElementById('ownedArt').hidden = tab !== 'mine';
     document.getElementById('starWardrobe').hidden = shop || !document.getElementById('starItems').childElementCount;
-    closet.querySelector('.modal-box').scrollTop = 0;
+    (shop ? closet : profileEditor).querySelector('.modal-box').scrollTop = 0;
+    renderProfileColors();
     renderNickColorPicker();
     renderAvatarPicker();
     window.NovaBox?.open();
   }
-  closet.querySelectorAll('[data-closet]').forEach(btn =>
-    btn.onclick = () => showCosmetics(btn.dataset.closet === 'shop'));
-  document.getElementById('novaOpenBtn').onclick = () => {
+  profileEditor.querySelectorAll('[data-closet]').forEach(btn =>
+    btn.onclick = () => showCosmetics(btn.dataset.closet));
+  function openCosmetics(tab) {
     CasinoAudio.chip();
     CasinoApp.openModal('closetModal');
-    showCosmetics(true);
-  };
-  document.getElementById('desktopStore').onclick = () => document.getElementById('novaOpenBtn').click();
+    showCosmetics(tab);
+  }
+  document.getElementById('desktopStore').onclick = () => openCosmetics('shop');
   function renderNickColorPicker() {
-    if (closet.classList.contains('hidden')) return;
+    if (closet.classList.contains('hidden') && (profileEditor.classList.contains('hidden') || profileItems.hidden)) return;
     if (!nickColorGrid) return;
     const st = CasinoApp.getState();
     if (!Array.isArray(st.profile.unlockedNickColors)) st.profile.unlockedNickColors = [];
@@ -1712,7 +1785,7 @@
     NICK_COLORS.forEach(c => {
       const price = c.free ? 0 : (c.cost || NICK_COLOR_COST);
       const owned = Boolean(c.free) || st.profile.unlockedNickColors.includes(c.id);
-      if (owned === shopping) return;
+      if (owned === shopping || (paidOnly && c.free)) return;
       const isAct = curId === c.id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1755,7 +1828,7 @@
       });
       nickColorGrid.appendChild(btn);
     });
-    if (!nickColorGrid.childElementCount) nickColorGrid.textContent = 'Все цвета уже у вас';
+    if (!nickColorGrid.childElementCount) nickColorGrid.textContent = paidOnly ? 'Пока нет купленных цветов' : 'Все цвета уже у вас';
   }
 
   const nftAvatarGrid = document.getElementById('nftAvatarPickerGrid');
@@ -1770,9 +1843,9 @@
     const st = CasinoApp.getState();
     const ownedNfts = Array.isArray(st.nfts) ? st.nfts : [];
     const ownedSet = new Set(ownedNfts.map(x => x && x.uid));
-    const validPinned = (st.profile.pinnedNfts || []).filter(u => ownedSet.has(u)).slice(0, 3);
+    const validPinned = (st.profile.pinnedNfts || []).filter(u => ownedSet.has(u)).slice(0, 6);
     if (pinnedNftCountLabel) {
-      pinnedNftCountLabel.textContent = `(${validPinned.length} / 3 • видны в шапке, топе и чате)`;
+      pinnedNftCountLabel.textContent = `(${validPinned.length} / 6 • первые три видны в шапке, топе и чате)`;
     }
     nftPinPickerGrid.innerHTML = '';
 
@@ -1813,18 +1886,19 @@
         btn.addEventListener('click', async () => {
           const curSt = CasinoApp.getState();
           const curSet = new Set((curSt.nfts || []).map(x => x && x.uid));
-          const curValid = (curSt.profile.pinnedNfts || []).filter(u => curSet.has(u)).slice(0, 3);
+          const curValid = (curSt.profile.pinnedNfts || []).filter(u => curSet.has(u)).slice(0, 6);
+          if (!curSet.has(item.uid)) return;
           CasinoAudio.chip();
           if (curValid.includes(item.uid)) {
             curSt.profile.pinnedNfts = curValid.filter(u => u !== item.uid);
             CasinoApp.toast(`Снято с закрепления: «${def.name}» #${item.serial}`, 'info');
           } else {
-            if (curValid.length >= 3) {
-              CasinoApp.toast('Можно закрепить максимум 3 NFT — сначала снимите одно!', 'error');
+            if (curValid.length >= 6) {
+              CasinoApp.toast('Можно закрепить максимум 6 NFT — сначала снимите одно!', 'error');
               return;
             }
             curSt.profile.pinnedNfts = [...curValid, item.uid];
-            CasinoApp.toast(`Закреплено NFT «${def.name}» #${item.serial} (${curSt.profile.pinnedNfts.length}/3)`, 'win');
+            CasinoApp.toast(`Закреплено NFT «${def.name}» #${item.serial} (${curSt.profile.pinnedNfts.length}/6)`, 'win');
           }
           CasinoApp.saveState();
           renderProfileHeader();
@@ -1855,14 +1929,14 @@
   }
 
   function renderAvatarPicker() {
-    if (closet.classList.contains('hidden')) return;
+    if (closet.classList.contains('hidden') && (profileEditor.classList.contains('hidden') || profileItems.hidden)) return;
     const st = CasinoApp.getState();
     if (!Array.isArray(st.profile.unlockedAvatars)) st.profile.unlockedAvatars = [];
     avatarGrid.innerHTML = '';
     AVATARS.forEach(av => {
       const price = av.free ? 0 : (av.cost || AVATAR_PREMIUM_COST);
       const owned = Boolean(av.free) || st.profile.unlockedAvatars.includes(av.id);
-      if (owned === shopping) return;
+      if (owned === shopping || (paidOnly && av.free)) return;
       const isAct = st.profile.avatarId === av.id;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1898,9 +1972,10 @@
       avatarGrid.appendChild(btn);
     });
 
-    if (!avatarGrid.childElementCount) avatarGrid.textContent = 'Все аватарки за яйца уже у вас';
+    if (!avatarGrid.childElementCount) avatarGrid.textContent = paidOnly ? 'Пока нет аватарок за яйца' : 'Все аватарки за яйца уже у вас';
     if (shopping) return;
     window.NovaBox?.renderOwned();
+    if (paidOnly) return;
     // Owned NFT eggs as custom avatar
     if (nftAvatarGrid) {
       nftAvatarGrid.innerHTML = '';
@@ -2016,6 +2091,7 @@
 
   // Fast, lightweight refresh ONLY for Profile Settings modal (no network calls, no Shop/Inventory re-render!)
   function refreshProfileModal() {
+    showCosmetics('profile');
     renderPinnedNftPicker();
     const st = CasinoApp.getState();
     if (nickInput) nickInput.value = st.profile.nick || 'Игрок';
@@ -4253,7 +4329,7 @@
     const winner = upgSys.rollModel();
     const upgradedInst = createNftInstance(winner.id, burnedBronze.serial);
     st.nfts.splice(itemIdx, 1, upgradedInst);
-    if (wasPinned && st.profile.pinnedNfts.length < 3) {
+    if (wasPinned && st.profile.pinnedNfts.length < 6) {
       st.profile.pinnedNfts.push(upgradedInst.uid);
     }
     CasinoApp.saveState();
@@ -4882,7 +4958,7 @@
       if (!res.ok) {
         st.nfts.push(removedItem);
         if (wasPinned && !st.profile.pinnedNfts.includes(removedItem.uid)) {
-          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 3);
+          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 6);
         }
         CasinoApp.saveState();
         renderProfileHeader();
@@ -4903,7 +4979,7 @@
       if (!putSucceeded) {
         st.nfts.push(removedItem);
         if (wasPinned && !st.profile.pinnedNfts.includes(removedItem.uid)) {
-          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 3);
+          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 6);
         }
         CasinoApp.saveState();
         renderProfileHeader();
@@ -6576,6 +6652,8 @@
     renderProfileHeader,
     refreshAll,
     openNftModalFast,
+    openCosmetics,
+    applyProfileColor,
     refreshProfileModal,
     renderAvatarPicker,
     openHoloInspector,

@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="styles.css?v=gram2" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
-  <link rel="stylesheet" href="yolk.css?v=3" />
-  <script src="yolk.js?v=3"></script>
+  <link rel="stylesheet" href="yolk.css?v=4" />
+  <script src="yolk.js?v=4"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
     .nft-mini-picker .nft-pick-item { content-visibility:auto; contain-intrinsic-block-size:auto 98px; }
@@ -269,7 +269,7 @@
     <nav id="yolkDock" aria-label="Быстрый доступ" hidden>
       <button type="button" data-open="games"><svg><use href="#icon-dice-mode"/></svg>Игры</button>
       <button type="button" data-open="nftOpenBtn"><svg><use href="#icon-nft-egg"/></svg>NFT</button>
-      <button type="button" id="novaOpenBtn" aria-label="Магазин косметики"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7h16l1 14H3L4 7Z M8 9V6a4 4 0 0 1 8 0v3"/><path d="m12 11 1 2.5 2.5 1-2.5 1L12 18l-1-2.5-2.5-1 2.5-1Z"/></svg>Магазин</button>
+      <button type="button" id="novaOpenBtn" data-open="store" aria-label="Магазин косметики"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 7h16l1 14H3L4 7Z M8 9V6a4 4 0 0 1 8 0v3"/><path d="m12 11 1 2.5 2.5 1-2.5 1L12 18l-1-2.5-2.5-1 2.5-1Z"/></svg>Магазин</button>
       <button type="button" data-open="leaderboardOpenBtn"><svg><use href="#icon-leaderboard"/></svg>Топ</button>
       <button type="button" data-open="chatOpenBtn"><svg><use href="#icon-chat"/></svg>Чат</button>
       <button type="button" data-open="profileOpenBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</button>
@@ -1747,12 +1747,15 @@
   <div class="modal-backdrop hidden game-page" id="closetModal" role="dialog" aria-modal="true" aria-label="Косметика">
     <div class="surface-card modal-box">
       <div class="card-header">
-        <h2>Косметика</h2>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="closetModal" aria-label="Назад">←</button>
+        <h2 id="closetTitle">Магазин</h2>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="closetModal" hidden aria-label="Закрыть">×</button>
       </div>
-      <div class="closet-tabs">
-        <button type="button" data-closet="mine" aria-pressed="true">Мои вещи</button>
-        <button type="button" data-closet="shop" aria-pressed="false">Магазин</button>
+      <div id="shopItems">
+      <div id="cosmeticItems">
+      <div id="paidSummary" hidden>
+        <strong>Мои покупки</strong>
+        <span>Фоны, аватарки и цвета ника за звёзды и яйца</span>
+        <div id="paidStatus" role="status"></div>
       </div>
       <div id="starWardrobe" hidden><h3>Мои аватарки «Нова»</h3><div id="starItems" class="avatar-picker-grid"></div></div>
       <div id="starStore" hidden>
@@ -1766,38 +1769,34 @@
           <button type="button" class="nova-refresh">Обновить покупки</button>
         </section>
       </div>
+      <h3>Фон профиля</h3>
+      <div id="closetColors" class="profile-swatches"></div>
       <h3>Цвет никнейма</h3>
       <div class="nick-color-grid" id="nickColorGrid"></div>
       <h3>Аватарки</h3>
       <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
       <div id="ownedArt"><h3>Эксклюзивы и NFT</h3><div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div></div>
+      </div>
+      </div>
     </div>
   </div>
   <div class="modal-backdrop hidden game-page" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="surface-card modal-box">
       <div class="card-header">
         <h2 id="settingsTitle">Настройки</h2>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="settingsModal" aria-label="Назад">←</button>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="settingsModal" hidden aria-label="Закрыть">×</button>
       </div>
       <h3>Оформление</h3>
       <div id="themeChoice" role="group" aria-label="Тема">
         <button type="button" data-look="dark">Тёмная</button>
         <button type="button" data-look="light">Светлая</button>
-        <button type="button" data-look="classic">Классика</button>
+        <!-- Archived theme: <button type="button" data-look="classic">Классика</button> -->
       </div>
       <h3>Звук и эффекты</h3>
       <div class="preferences">
-          <button type="button" class="icon-btn" id="soundToggle" title="Звук вкл/выкл" aria-label="Звук">🔊</button>
-          <button type="button" class="icon-btn" id="vibrationToggle" title="Выключить вибрацию" aria-label="Вибрация" aria-pressed="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="7" y="3" width="10" height="18" rx="2.5"/>
-              <path d="M11 18h2"/>
-              <path class="vibration-waves" d="M4 7q-2 5 0 10M20 7q2 5 0 10"/>
-              <path class="vibration-off" d="M3 3l18 18"/>
-            </svg>
-          </button>
-
-        <button type="button" id="snowChoice"></button>
+        <button type="button" id="soundToggle" aria-pressed="true"><span aria-hidden="true">🔊</span>Звук</button>
+        <button type="button" id="vibrationToggle" aria-pressed="true"><span aria-hidden="true">📳</span>Вибрация</button>
+        <button type="button" id="snowChoice" aria-pressed="true"><span aria-hidden="true">❄️</span>Снег</button>
       </div>
     </div>
   </div>
@@ -1806,8 +1805,14 @@
     <div class="surface-card modal-box modal-md">
       <div class="card-header">
         <h2>Настройки профиля</h2>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="profileModal" aria-label="Назад">←</button>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="profileModal">Готово</button>
       </div>
+      <div class="closet-tabs">
+        <button type="button" data-closet="profile" aria-pressed="true">Профиль</button>
+        <button type="button" data-closet="paid" aria-pressed="false">Косметика</button>
+        <button type="button" data-closet="mine" aria-pressed="false">Мои вещи</button>
+      </div>
+      <div id="profileItems"></div>
       <div class="control-block">
         <label class="control-label" for="nickInput">Никнейм</label>
         <div class="input-currency-row">
@@ -1823,13 +1828,17 @@
         </div>
       </div>
       <div class="control-block">
-        <label class="control-label">Закреплённые NFT у профиля <small style="color:var(--text-muted);font-weight:500" id="pinnedNftCountLabel">(0 / 3 • видны в шапке, топе и чате)</small></label>
+        <label class="control-label">Фон профиля</label>
+        <div id="myProfileColors" class="profile-swatches"></div>
+      </div>
+      <div class="control-block">
+        <label class="control-label">Закреплённые NFT у профиля <small style="color:var(--text-muted);font-weight:500" id="pinnedNftCountLabel">(0 / 6 • первые три видны в шапке, топе и чате)</small></label>
         <div class="avatar-picker-grid nft-avatar-picker-grid" id="nftPinPickerGrid"></div>
       </div>
       <div class="control-block profile-db-box">
-        <label class="control-label">Облачный перенос аккаунта</label>
+        <div class="control-label">ID игрока</div>
         <div class="account-id-row">
-          <span>ID для переводов: <strong class="mono-gold" id="profileShortId">#000</strong></span>
+          <strong class="mono-gold" id="profileShortId">#000</strong>
           <button type="button" class="btn-mini" id="copyShortIdBtn">Копировать</button>
         </div>
         <div class="tg-hide-in-miniapp">
@@ -1856,7 +1865,7 @@
         <h2>Профиль</h2>
         <div class="modal-header-actions">
           <button type="button" id="pubProfSettingsBtn" hidden>Изменить</button>
-          <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal" aria-label="Назад">←</button>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="publicProfileModal" hidden aria-label="Закрыть">×</button>
         </div>
       </div>
       <div class="pub-prof-body" id="pubProfBody">
@@ -2249,7 +2258,7 @@
             <button type="button" class="subtab-btn hidden" data-sub="studio" id="nftStudioTabBtn">🎨 Аватарки</button>
           </div>
         </div>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftModal" aria-label="Назад">←</button>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="nftModal" hidden aria-label="Закрыть">×</button>
       </div>
       <div class="nft-subpanel active" id="nft-sub-shop">
         <details class="nft-shop-guide">
@@ -2676,7 +2685,7 @@
         </div>
         <div class="modal-header-actions">
           <button type="button" class="btn-secondary btn-sm" id="lbRefreshBtn">Обновить</button>
-          <button type="button" class="btn-secondary btn-sm modal-close" data-close="leaderboardModal" aria-label="Назад">←</button>
+          <button type="button" class="btn-secondary btn-sm modal-close" data-close="leaderboardModal" hidden aria-label="Закрыть">×</button>
         </div>
       </div>
       <div class="lb-list" id="leaderboardList">
@@ -2693,7 +2702,7 @@
     <div class="surface-card modal-box modal-md">
       <div class="card-header">
         <h2>Общий чат игроков</h2>
-        <button type="button" class="btn-secondary btn-sm modal-close" data-close="chatModal" aria-label="Назад">←</button>
+        <button type="button" class="btn-secondary btn-sm modal-close" data-close="chatModal" hidden aria-label="Закрыть">×</button>
       </div>
       <div class="chat-messages-box" id="chatMessagesList">
         <div class="activity-empty">Загрузка чата…</div>
@@ -2919,13 +2928,13 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=refill4"></script>
+  <script src="app.js?v=refill5"></script>
   <script src="tg-app.js?v=tgbot2"></script>
   <script src="bronze-upgrades.js?v=facets1"></script>
   <script src="amethyst-upgrades.js?v=facets1"></script>
   <script src="obsidian-upgrades.js?v=facets1"></script>
-  <script src="star-box.js?v=closet1"></script>
-  <script src="nfts.js?v=closet1"></script>
+  <script src="star-box.js?v=closet2"></script>
+  <script src="nfts.js?v=closet2"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=20261208v9"></script>
   <script src="slots.js?v=20261208v9"></script>
@@ -2948,8 +2957,8 @@
   <script src="panflip.js?v=20261217v3"></script>
   <script src="deposits.js?v=duel1"></script>
   <script src="progress.js?v=20261212v1"></script>
-  <script src="daily.js?v=snow2"></script>
+  <script src="daily.js?v=snow3"></script>
   <script src="kaneki-wheel.js?v=final1"></script>
-  <script src="cloud-db.js?v=profile3"></script>
+  <script src="cloud-db.js?v=profile4"></script>
 </body>
 </html>

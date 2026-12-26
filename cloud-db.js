@@ -554,6 +554,10 @@
   }
 
   function localAssets(st) {
+    const profilePins = (st.profile.pinnedNfts || []).slice(0,6)
+      .map(uid => st.nfts.find(item => item && item.uid === uid))
+      .filter(item => item && !isStudioItem(item))
+      .map(item => ({id:item.id,serial:Number(item.serial)||0}));
     const ownedNfts = (st.nfts || []).filter(x => x && x.id&&!isStudioItem(x)).map(x => ({
       id: x.id, serial: Number(x.serial) || 0, ...(x.backdropId ? { backdropId: x.backdropId } : {})
     }));
@@ -561,6 +565,7 @@
       studioAvatars:(st.studioAvatars||[]).filter(isStudioItem).map(x=>({
         id:x.id,serial:Number(x.serial)||0,...(x.backdropId?{backdropId:x.backdropId}:{})
       })),
+      profilePins, profileColor:st.profile.profileColor || 'default',
       balance: st.balance, ownedNfts, nftsCount: ownedNfts.length,
       nftWorth: calcPlayerNftWorth({ ownedNfts }),
       depositedWorth: calcPlayerDepositWorth({ fullSave: st }),
@@ -2862,7 +2867,27 @@
     });
   });
 
+  document.querySelector('[data-close="profileModal"]').addEventListener('click', () => openPublicPlayerProfile(shortId));
   let profileRequest = 0;
+  function showProfilePins(container, prof, owned) {
+    const pins = Array.isArray(prof.profilePins) ? prof.profilePins :
+      (Array.isArray(prof.pinnedIds) ? prof.pinnedIds.map(id=>({id})) : []);
+    const used = new Set();
+    for (const pin of pins.slice(0,6)) {
+      const item = owned.find(x => x.id === pin?.id && !used.has(x) &&
+        (pin.serial == null || Number(pin.serial) === (Number(x.serial)||0)));
+      const def = item && window.CasinoNFTs?.getNftDef(item.id);
+      if (!def) continue;
+      used.add(item);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'profile-float';
+      btn.setAttribute('aria-label',def.name+' #'+(Number(item.serial)||0));
+      btn.innerHTML = CasinoNFTs.renderNftSVG(def,44);
+      btn.onclick = () => CasinoNFTs.openHoloInspector(def,Number(item.serial)||0,item.backdropId||null);
+      container.append(btn);
+    }
+  }
   const profileEdit = document.getElementById('pubProfSettingsBtn');
   profileEdit.onclick = () => {
     CasinoAudio.chip();
@@ -2870,7 +2895,7 @@
     CasinoApp.openModal('profileModal');
     window.CasinoNFTs?.refreshProfileModal();
     document.querySelector('#profileModal .modal-box').scrollTop = 0;
-    document.querySelector('[data-close="profileModal"]').addEventListener('click', () => openPublicPlayerProfile(shortId), {once:true});
+
   };
 
   async function openPublicPlayerProfile(targetSid) {
@@ -2943,7 +2968,10 @@
 
       if (pubProfHeroEl) {
         pubProfHeroEl.innerHTML = `
-          <div class="pub-prof-avatar">${avHtml}</div>
+          <div class="profile-display">
+            <div class="pub-prof-avatar">${avHtml}</div>
+            <div class="profile-floats"></div>
+          </div>
           <div class="pub-prof-identity">
             <div class="pub-prof-nick-row">
               <span class="pub-prof-nick" id="pubProfNick">${formatColoredNick(dispNick, sid, prof.nickColor)}</span>
@@ -2957,7 +2985,8 @@
             ${badges?'<div class="studio-badges" aria-label="Эксклюзивные аватарки">'+badges+'</div>':''}
           </div>
         `;
-
+        window.CasinoNFTs?.applyProfileColor(pubProfHeroEl,prof.profileColor);
+        showProfilePins(pubProfHeroEl.querySelector('.profile-floats'),prof,owned);
       }
 
       // Tab 1: Player's NFT Inventory (paginated by 24 for smooth 60fps rendering)
