@@ -30,25 +30,118 @@ article button{background:#7dfade;color:#152239;margin:4px}
 @media(max-height:500px){#info{top:75px}footer{bottom:8px}#hint{bottom:18px}footer button,#gas{height:56px;width:54px}}
 i{display:inline-block;font:1000 italic 16px/1 Arial;letter-spacing:-.7px;color:white;text-shadow:1px 2px #c43383}em{color:#ff81b2}
 #job{background:linear-gradient(125deg,#22183bf5,#0f203afa);border-top-color:#8777ad}
-#speed{background:#12162cdd;border-top:2px solid #72dfef}#km{font-style:italic;font-size:23px}#clock{font-size:13px;color:#7dfade}
+#speed{background:#12162cdd;border-top:2px solid #72dfef}#km{font-style:italic;font-size:23px}
 #hint{border:1px solid #ffda5366;color:#ffdf91}
 #mapBtn{position:absolute;padding:0;top:max(99px,calc(env(safe-area-inset-top) + 88px));left:max(3%,calc(50% - 325px));width:106px;overflow:hidden;box-shadow:0 6px 12px #08061f44}
 #radar{width:100%;height:auto}
 #mapBtn span{display:none}
 #mapBtn.expanded{width:min(94vw,80dvh);left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;box-shadow:0 0 0 100vmax #0b0b21c9}
 #mapBtn.expanded span{display:block;padding:9px}
-#skip{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:16px;z-index:9}
 body.cinematic :is(footer,#info,#mapBtn,#hint,#job,#finish,#newJob){display:none!important}
 #finish{z-index:7}
+body:has(#finish:not([hidden])) header{z-index:8;pointer-events:none}
+#leave{pointer-events:auto}
+body:has(#finish:not([hidden])) #leave{background:#171d36;color:#fff}
+@media(max-height:610px){
+ body:has(#finish:not([hidden])) header{left:6px;top:6px;transform:none;width:auto}
+ #finish{padding-top:56px}#finish article{padding:14px;max-height:calc(100dvh - 70px)}
+ #finish h2{font-size:20px;margin:6px 0}
+ #finish article button{min-height:42px}
+ #finish.complete #shift{padding:10px;margin:10px 0}
+ #finish p{margin-bottom:6px}
+ #medal svg{height:60px}
+}
 body:has(#finish:not([hidden])) :is(#mapBtn,footer,#info,#hint,#job){visibility:hidden}
 @media(max-height:500px){#mapBtn{width:72px;top:78px}}
+
+#dialogue{
+  pointer-events:none;position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  background:linear-gradient(125deg,#201e3df7,#131931fa);width:min(92vw,480px);
+  text-align:left;padding:14px 18px;box-shadow:0 10px 24px #07092144;
+  border:1px solid #9298d14d;border-radius:20px;--speaker:#7dfade
+}
+#dialogue.mine{--speaker:#ffd678}
+#speaker{color:var(--speaker);font-weight:850;font-size:14px}
+#speech{display:block;font:550 15px/1.36 system-ui;margin-top:5px;min-height:2.72em}
+#finish{width:100%;height:100%;background:#08091fcc;overflow:auto;touch-action:pan-y;padding:10px}
+#finish article{margin:auto;min-width:0;background:linear-gradient(155deg,#272949,#13172d 75%);border-radius:26px;
+  padding:22px;border:1px solid #7685c860;box-shadow:0 18px 80px #080718cc;
+  max-height:96dvh;overflow:auto;touch-action:pan-y}
+#finish article *{touch-action:pan-y}
+#finish h2{font-size:23px;margin:9px 0;letter-spacing:-.55px}
+#finish b{letter-spacing:2px}
+#finish p{font-size:13px;font-weight:500;line-height:1.45;color:#c6cbe1;margin:4px 0 14px}
+#medal,#amount,#shift{display:none}
+#finish.reward #medal{display:block;background:radial-gradient(closest-side,#f59b2547,transparent);margin:7px auto;width:80%}
+#medal svg{height:clamp(70px,14dvh,111px)}
+#finish.reward #amount{display:block;font-size:clamp(22px,6.6vw,27px);font-weight:900;color:#ffda70;letter-spacing:-.6px}
+#finish.complete #shift{display:block;padding:14px;border:1px solid #5b71a345;background:#10152e;border-radius:14px;margin:17px 0}
+#shift>div{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;color:#c5cee9}
+#shiftTotal{color:#92efdf;font-weight:750}
+#stamps{margin-top:11px}
+#stamps span{flex:1;background:#373d5d;height:7px;border-radius:5px}
+#stamps span.filled{background:#75e6d3}
+#finish article button{display:block;width:100%;margin:7px 0 0;min-height:48px;font-weight:800;border-radius:13px}
+#finish article #free{background:#faf9ff12;color:#dfe3ff}
+@media(min-height:530px) and (prefers-reduced-motion:no-preference){
+  #finish.complete article{animation:appear .38s cubic-bezier(.2,.8,.25,1.14) both}
+  #finish.reward #medal svg{animation:shine .62s cubic-bezier(.2,.85,.3,1.23) both}
+  #stamps .latest{animation:appear .45s .2s both}
+}
+@keyframes appear{from{transform:translateY(12px) scale(.93);opacity:0}}
+@keyframes shine{from{opacity:0;transform:scale(.35) rotate(-25deg)}}
+@media(max-height:540px){
+  #finish article{padding:10px 15px}#finish.reward #medal{display:none}
+  #finish h2,#finish p,#finish.complete #shift{margin:4px 0}
+  #dialogue{bottom:5px;padding:8px 14px}#speech{font-size:12px;min-height:1.3em}
+}
 </style>
-<canvas></canvas><button id="skip" hidden>Пропустить ›</button>
+<canvas></canvas>
 <header><button id="leave" aria-label="Выйти">✕</button><div id="job"><b><i>JTA <em>7</em></i> &nbsp; Курьер · <span id="score">1 / 10</span></b><span id="route"></span><small id="bonus"></small></div><button id="newJob" hidden>Заказ</button></header>
 <button id="mapBtn" aria-label="Открыть карту города"><canvas id="radar" width="240" height="240"></canvas><span>× Свернуть</span></button><div id="info"><div id="speed"><span id="km">0</span> <small>км/ч</small></div></div>
 <div id="hint">Зажми газ и доедь до жёлтой метки</div>
 <footer><div><button data-key="l" aria-label="Влево">‹</button><button data-key="r" aria-label="Вправо">›</button></div><div><button data-key="b" aria-label="Тормоз и задний ход">ТОРМ<br>R</button><button id="gas" data-key="g">ГАЗ</button></div></footer>
-<div id="finish" hidden><article><b>JTA 7 · Доставка</b><h2>Подарки доставлены!</h2><p id="result"></p><p id="prize"></p><button id="retry" hidden>Повторить</button><button id="again">Новый маршрут</button><button id="free">Кататься</button></article></div>
+<div id="dialogue" hidden>
+  <span id="speaker"></span>
+  <span id="speech" aria-live="polite"></span>
+</div>
+<div id="finish" hidden>
+  <article role="status" aria-live="polite">
+    <b id="eyebrow">JTA 7 · Доставка</b>
+    <div id="medal" aria-hidden="true">
+      <svg viewBox="0 0 170 110">
+        <defs>
+          <radialGradient id="gold" cx=".28" cy=".2" r=".84">
+            <stop stop-color="#fff5a2"/><stop offset=".46" stop-color="#ffce49"/><stop offset=".82" stop-color="#f5951c"/><stop offset="1" stop-color="#b85814"/>
+          </radialGradient>
+          <path id="egg" d="M0 -43 C-23 -43 -37 -5 -37 12 A37 34 0 1 0 37 12 C37 -5 23 -43 0 -43"/>
+          <path id="star" d="M0 -11Q1 -1 9 0Q1 1 0 11Q-1 1 -9 0Q-1 -1 0 -11" fill="#ffffcd"/>
+        </defs>
+        <ellipse cx="85" cy="99" rx="60" ry="7" fill="#211239" opacity=".6"/>
+        <g fill="url(#gold)" stroke="#ffda79" stroke-width="1.5">
+          <use href="#egg" transform="translate(49 66) rotate(-23) scale(.67)"/>
+          <use href="#egg" transform="translate(121 66) rotate(23) scale(.67)"/>
+          <use href="#egg" transform="translate(85 53)"/>
+        </g>
+        <ellipse cx="69" cy="31" rx="5" ry="10" transform="rotate(32 69 31)" fill="#fffde1"/>
+        <path d="M85 35l7 14 15 2-11 11 3 16-14-8-14 8 3-16-11-11 15-2z" fill="#c46714" stroke="#ffe884" stroke-width="2"/>
+        <use href="#star" x="30" y="23"/><use href="#star" x="140" y="31"/><use href="#star" transform="translate(16 63) scale(.62)"/>
+      </svg>
+    </div>
+    <h2></h2>
+    <p id="result"></p>
+    <div id="amount"></div>
+    <p id="prize"></p>
+    <section id="shift">
+      <div><strong id="shiftCount"></strong><span id="shiftTotal"></span></div>
+      <div id="stamps"></div>
+    </section>
+    <button id="retry" hidden>Повторить отправку</button>
+    <button id="again" hidden>К следующему заказу</button>
+    <button id="free" hidden>Кататься по городу</button>
+  </article>
+</div>
+<script src="jta-deliveries.js?v=1"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -138,7 +231,7 @@ function building(x,y,W,H,i){
 const places=['Маяк','Верфь','Терминал','Порт','Склады','Пирс',
   'Мотель','Полярис','Северный сад','Музей','Университет','Театр',
   'Яхт-клуб','Арена','Кино','Каток','Аркада','Банк',
-  'Океанариум','Сакура','Рынок','Кафе','Нова','Отель',
+  'Океанариум','Сакура','Рынок','Кафе JELTA','Нова','Отель',
   'Вокзал','Оранжерея','Парк','Джем','Студия','Салон',
   'Ангар','Гараж','Депо','Башня','Кондитерская','Аэропорт'];
 const city=jtaRun(0).city,margin=70,world=document.createElement('canvas');
@@ -237,7 +330,7 @@ function clearKeys(){keys.clear();pointers.clear();updateKeys()}
 onblur=clearKeys;document.onvisibilitychange=clearKeys;oncontextmenu=e=>e.preventDefault();
 function leave(){const dialog=parent.document.getElementById('drivePanel');if(dialog)dialog.close();else location.href='index.html'}
 $('leave').onclick=leave;
-function jtaRun(order=0){
+function jtaRun(order=0,park=null){
   const E=1800,car={x:920,y:1220,a:0,v:0};
   const cols=[0,295,625,900,1270,1520,E],rows=[0,355,610,900,1200,1540,E];
   const half=50,corner=16,edge=54,radius=14;
@@ -262,11 +355,16 @@ function jtaRun(order=0){
   }
   const ids=[21,15,16,23,20,9,8,13,24,28,34];
   const route=ids.map(id=>({id,x:cols[id%6]+20,y:rows[Math.floor(id/6)]+20}));
-  route[0].y=950;
+  route[0].y=1040;
   const dt=1/40;
-  if(order)Object.assign(car,{x:route[order].x,y:route[order].y});
-  let flash=0,done=order?1:0,safe=0;
-  let target=route[order+done];
+  if(order){
+    const from=route[order];
+    const valid=park&&[park.x,park.y,park.a].every(Number.isFinite)&&
+      Math.hypot(park.x-from.x,park.y-from.y)<47&&fits(park.x,park.y,park.a);
+    Object.assign(car,valid?{x:park.x,y:park.y,a:park.a}:{x:from.x,y:from.y});
+  }
+  let flash=0,done=0,safe=0;
+  let target=route[0];
   for(const t of traffic){
     if(Math.abs((t.row?car.x:car.y)-t.pos)<80)t.pos=(t.pos+150)%E;
     t.x=t.row?t.pos:t.lane;t.y=t.row?t.lane:t.pos;
@@ -326,10 +424,10 @@ function jtaRun(order=0){
     if(target&&Math.hypot(car.x-target.x,car.y-target.y)<47){
       const v=car.v;
       if(!done){
-        done=1;target=route[1];
+        car.v=0;safe=0;done=1;target=route[order+1];
       }else if([Math.abs(v)<2,v>=115,v< -8,Math.abs(v)<45,safe>=150,
                  v>0&&v<60,Math.abs(v)<2,v>=80,v< -8,Math.abs(v)<2][order]){
-        done=2;target=undefined;
+        car.v=0;done=2;target=undefined;
       }
     }
     return done;
@@ -337,14 +435,15 @@ function jtaRun(order=0){
   return {city,fits,car,traffic,route,tick,get target(){return target},get safe(){return safe},get flash(){return flash}};
 }
 let target,done=0,started,free,flash=0,tip=0,last=0;
-let sim,car,traffic,trace,elapsed=0,scene=null,pending,locked=false,practice=false;
+let introduced=false,parkedAt=null,sim,car,traffic,trace,elapsed=0,scene=null,pending,locked=false,practice=false;
 const sid=Number(parent.CasinoCloud?.getShortId());
 const pendingKey='jta7-jobs-'+sid;
 const initData=parent.Telegram?.WebApp?.initData;
-const tasks=['Припаркуйся','Проедь от 60 км/ч','Сдай назад','Едь до 23 км/ч','68 м без ДТП','Въедь до 31 км/ч','Остановись','Проедь от 42 км/ч','Задним ходом','Остановись у кафе'];
+const tasks=['Припаркуйся','Проедь от 60 км/ч','Сдай назад','Едь до 23 км/ч','68 м без ДТП','Въедь до 31 км/ч','Остановись','Проедь от 42 км/ч','Задним ходом','У кондитерской · стоп'];
 const foods=['Омлет','Бургер','Рамен','Пицца','Кофе','Вафли','Сэндвич','Какао','Яичница','Торт'];
 function message(title,detail,prize){
-  $('finish').hidden=false;
+  $('finish').className='';$('finish').hidden=false;
+  $('eyebrow').textContent='JTA 7 · Доставка';$('amount').textContent='';
   $('finish').querySelector('h2').textContent=title;
   $('result').textContent=detail;$('prize').textContent=prize;
   $('again').hidden=$('free').hidden=$('retry').hidden=true;
@@ -353,17 +452,19 @@ async function request(data){
   const res=await fetch('https://jelta.makarminkov2010.workers.dev/api/jta7',{
     method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),
     body:JSON.stringify({...data,initData,sid})});
-  const {state}=await res.json();
+  const {state,park}=await res.json();
+  if(Number.isInteger(state)||state==='paid'||state==='claimed')parkedAt=park||null;
   if(!res.ok&&state!=='invalid')throw Error();
   return state;
 }
 function start(){
-  clearKeys();sim=jtaRun(done);({car,traffic,target}=sim);
+  clearKeys();sim=jtaRun(done,parkedAt);({car,traffic,target}=sim);
   trace=[];elapsed=flash=0;free=started=false;locked=false;
   $('finish').hidden=true;$('newJob').hidden=true;$('score').textContent=(done+1)+' / 10';
-  tip=5;$('hint').textContent=done?'Нажми на мини-карту, чтобы увидеть путь':'Зажми газ и забери заказ в кафе';
-  $('bonus').textContent=practice?'Свободная смена · без выплат':'Награда за заказ · 10 000 🥚';
-  if(done>0)cut('cook');
+  tip=5;$('hint').textContent=done?'За следующим заказом — в кафе JELTA':'Зажми газ и доедь до чашки';
+
+  $('bonus').textContent=foods[done]+' → '+places[sim.route[done+1].id]+(practice?' · тренировка':' · +10 000 🥚');
+  if(!done&&!introduced){introduced=true;cut('intro')}
 }
 async function boot(){
   if(!initData||!sid){practice=true;return start()}
@@ -374,14 +475,15 @@ async function boot(){
     if(!Number.isInteger(progress)||progress<0||progress>9)throw Error();
     done=progress;
     try{pending=JSON.parse(localStorage.getItem(pendingKey))}catch{}
-    if(pending?.order===done)return submit();
+    if(pending?.order===done&&pending.cafe)return submit();
+    pending=null;
     start();
   }catch{message('Заказы','Нет связи с игрой. Прогресс сохранён.','');$('retry').hidden=false}
 }
 async function submit(){
   if(locked)return;
   locked=true;message('Доставка','Подтверждаем заказ…','');
-  let prize='Тренировочная доставка';
+  let awarded=false,prize='Тренировочная доставка · без награды';
   try{
     if(!practice){
       const state=await request(pending);
@@ -390,13 +492,28 @@ async function submit(){
         message('Повтори заказ','Не удалось подтвердить поездку.','');$('again').hidden=false;return;
       }
       if(!['paid','claimed','legacy'].includes(state))throw Error();
-      prize=state==='paid'?'+10 000 🥚 в игровой почте':'Награда уже выдана';
+      awarded=state==='paid';
+      prize=awarded?'Перевод отправлен в игровую почту':'Награда уже выдана';
       parent.CasinoCloud?.refreshJtaMail?.();
       try{localStorage.removeItem(pendingKey)}catch{}
     }
+    if(practice)parkedAt={x:car.x,y:car.y,a:car.a};
     pending=null;done++;
-    message(done===10?'Смена завершена!':'Заказ доставлен',done+' из 10 · '+foods[done-1],prize);
-    $('again').textContent=done===10?'Пройти заново':'Следующий заказ';
+    message(done===10?'Смена завершена!':'Заказ доставлен!',foods[done-1]+'  →  '+places[sim?.route[done]?.id??jtaRun(0).route[done].id],prize);
+    $('finish').classList.add('complete');
+    $('eyebrow').textContent=practice?'JTA 7 · Тренировка':'JTA 7 · Ночная смена';
+    if(awarded){
+      $('finish').classList.add('reward');
+      $('amount').textContent='+10 000 яиц';
+    }
+    $('shiftCount').textContent='Заказы  '+done+' / 10';
+    $('shiftTotal').textContent=practice?'Без выплат':(done*10000).toLocaleString('ru-RU')+' 🥚 за смену';
+    $('stamps').replaceChildren(...Array.from({length:10},(_,i)=>{
+      const stamp=document.createElement('span');
+      stamp.className=i===done-1?'filled latest':i<done?'filled':'';
+      return stamp;
+    }));
+    $('again').textContent=done===10?'Повторить без наград':'Вернуться за заказом в кафе';
     $('again').hidden=false;$('free').hidden=done!==10;
   }catch{message('Нет связи','Результат сохранён. Отправь ещё раз.','');$('retry').hidden=false}
   finally{locked=false}
@@ -404,7 +521,7 @@ async function submit(){
 $('retry').onclick=()=>pending?submit():boot();
 $('again').onclick=()=>{if(done===10){practice=true;done=0}start()};
 $('free').onclick=()=>{
-  if(!sim)return;
+  if(!sim){sim=jtaRun(9,parkedAt);({car,traffic}=sim)}
   free=true;scene=null;clearKeys();target=null;car.v=0;$('finish').hidden=true;
   $('score').textContent='Свободная езда';$('newJob').hidden=false;$('bonus').textContent='';
 };
@@ -413,17 +530,17 @@ function step(){
   const held=k=>Number(controls.has(k));
   const mask=held('g')+2*held('b')+4*held('r')+8*held('l');
   if(mask)started=true;
-  if(!started)return;
   tip-=.025;
+  if(!started)return;
   if(!free)trace.push(mask);
   const old=target;
   sim.tick(mask);flash=sim.flash;
   if(free)return;
   target=sim.target;
   if(old===target)return;
-  if(target){tip=0;return cut('cook')}
+  if(target){started=false;tip=4;$('hint').textContent=foods[done]+' → '+places[target.id];return cut('cook')}
   if(!practice){
-    pending={order:done,run:btoa(trace.map(x=>String.fromCharCode(x)).join(''))};
+    pending={order:done,cafe:true,run:btoa(trace.map(x=>String.fromCharCode(x)).join(''))};
     try{localStorage.setItem(pendingKey,JSON.stringify(pending))}catch{}
   }
   cut('deliver');
@@ -431,14 +548,13 @@ function step(){
 function cut(kind){
   clearKeys();elapsed=0;
   scene={kind,t:performance.now(),job:done};
-  document.body.classList.add('cinematic');$('skip').hidden=false;
+  document.body.classList.add('cinematic');$('dialogue').hidden=false;
   if(kind==='deliver')submit();
 }
 function endScene(){
   scene=null;clearKeys();elapsed=0;last=performance.now();
-  document.body.classList.remove('cinematic');$('skip').hidden=true;
+  document.body.classList.remove('cinematic');$('dialogue').hidden=true;
 }
-$('skip').onclick=endScene;
 function pill(x,y,X,Y,r,color){
   c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=r;c.lineCap='round';c.stroke();
 }
@@ -451,15 +567,13 @@ function parcel(x,y,lift){
   dot(-4,-10,2,'#582e32');dot(4,-10,2,'#582e32');pill(-2,-5,2,-5,2,'#582e32');
   c.restore();
 }
-function drawScene(now){
-  const t=(now-scene.t)/1000,kitchen=scene.kind==='cook',i=scene.job;
-  if(t>(kitchen?4.7:2.7)){endScene();return}
+function drawKitchen(t,i){
   const ease=(a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
   const scale=Math.min(w/380,h/650),accent=palette[i%4];
   c.setTransform(dpr,0,0,dpr,0,0);box(0,0,w,h,'#101427');c.save();c.translate(w/2,h/2);c.scale(scale,scale);
   const W=w/scale,H=h/scale;
   const wall=c.createLinearGradient(0,-H/2,0,130);
-  wall.addColorStop(0,'#141632');wall.addColorStop(1,kitchen?'#26767b':'#4b426f');
+  wall.addColorStop(0,'#141632');wall.addColorStop(1,'#26767b');
   box(-W/2,-H/2,W,H,wall);
   for(let j=-13;j<4;j++)for(let n=-12;n<12;n++)
     box(n*66+(j%2)*33,j*33,64,31,'#91ffff0b',3);
@@ -480,18 +594,16 @@ function drawScene(now){
     box(x-2,-H/2,4,H/2-146,'#18142a');dot(x,-145,12,'#ffdc84');glow(x,-138,105,'#ffbc5d88');
     box(x-24,-170,48,25,'#de624b',12);box(x-29,-153,58,8,'#ffac57',4);
   }
-  const bob=Math.sin(t*5)*3,x=kitchen?19:-22;
+  const bob=Math.sin(t*5)*3,x=19;
   c.save();c.translate(x,bob);
   c.beginPath();c.ellipse(0,14,81,100,0,0,TAU);c.fillStyle='#ffae35';c.fill();
   glow(-14,-16,80,'#fff884cc');
-  if(kitchen){
+  {
     box(-58,-101,116,40,'#d7e2ee',13);
     for(const a of [-42,42,0])dot(a,-102-Math.cos(a/30)*15,36,'#fff5e3');
     box(-56,-81,112,11,'#fff5e3',6);
     box(-52,33,104,75,'#e9f4f4',18);box(-45,44,90,7,'#ef5f50',3);
-  }else{
-    box(-69,-103,138,52,accent,25);dot(0,-109,20,'#fff6dc');box(-75,-74,150,22,'#fff6dc',11);
-    box(-84,27,168,45,accent,21);box(23,50,33,66,accent,9);
+
   }
   for(const a of [-1,1]){
     box(a*31-6,-30,12,Math.cos(t*6)>.96?3:18,'#371d35',6);
@@ -501,7 +613,7 @@ function drawScene(now){
   c.restore();
   box(-W/2,90,W,92,'#c5734e');box(-W/2,100,W,6,'#ffbb6c');box(-W/2,171,W,H/2,'#291934');
   for(let j=0;j<5;j++)box(-W/2,113+12*j,W,1,'#80413566');
-  if(kitchen){
+  {
     const u=Math.min(1,Math.max(0,(t-1.35)/1.12)),flip=4*u*(1-u),exit=ease(2.42,3.04);
     box(-158,90,166,38,'#283753',10);
     for(let n=0;n<10;n++){
@@ -517,13 +629,30 @@ function drawScene(now){
     box(pack-55,py-29,110,43,'#ff955b',7);
     const foodX=-72+(pack+72)*u,foodY=(panY-15)*(1-u)+(py-47)*u-182*flip;
     c.save();c.translate(foodX,foodY);c.rotate(TAU*ease(1.35,2.47));
-    if(i===1||i===6){
+    if(i===9){
+      box(-36,-31,72,41,'#753836',6);box(-36,-13,72,8,'#fff0c1');
+      box(-39,-38,78,14,'#ffecdb',7);
+      for(let j=-2;j<=2;j++)dot(14*j,-39,6,'#dd294b');
+    }else if(i===5){
+      box(-35,-29,70,37,'#e28d31',11);
+      for(let j=-2;j<3;j++)for(let k=0;k<2;k++)box(j*12-4,k*14-24,9,10,'#b86328',2);
+      box(-10,-20,22,14,'#ffe886',3);
+    }else if(i===3){
+      c.scale(1,.62);dot(0,-14,44,'#cf6727');dot(0,-14,39,'#ffcd49');
+      for(let j=0;j<7;j++)dot(Math.cos(j*TAU/7)*24,-14+Math.sin(j*TAU/7)*24,7,'#cf3934');
+      dot(0,-14,6,'#c83534');
+    }else if(i===2){
+      box(-39,-20,78,29,'#dd4f50',13);box(-42,-22,84,8,'#fffcdd',4);
+      for(let a=-2;a<=2;a++)dot(a*11,-25,7,'#ffc450');
+      dot(-12,-27,10,'#fff9de');dot(-12,-27,6,'#ff9907');
+      pill(15,-19,31,-54,3,'#b97542');pill(19,-17,40,-54,3,'#b97542');
+    }else if(i===1||i===6){
       box(-41,-7,82,16,'#9acc58',7);box(-39,-15,78,13,'#6a342a',6);box(-41,-31,82,19,'#ffbb57',12);
       for(let j=0;j<7;j++)dot(-27+j*9,-24+j%2*4,2,'#fff0bf');
-    }else if([2,4,7].includes(i)){
+    }else if([4,7].includes(i)){
       box(-30,-44,60,55,accent,12);box(-33,-45,66,9,'#fffbdd',5);dot(0,-17,11,'#ffffffaa');
     }else{
-      for(let j=0;j<6;j++)dot(Math.cos(j*TAU/6)*28,Math.sin(j*TAU/6)*12-9,15,i===3?'#ff9b45':'#fff9e8');
+      for(let j=0;j<6;j++)dot(Math.cos(j*TAU/6)*28,Math.sin(j*TAU/6)*12-9,15,'#fff9e8');
       dot(0,-10,17,'#ffaf1a');dot(-6,-17,5,'#fff7b2');
     }
     c.restore();
@@ -536,19 +665,10 @@ function drawScene(now){
     pill(68,35,147-hand*69,73+hand*47,28,'#f7ab44');
     if(t>2.65)parcel(pack,py,(1-ease(2.65,3.7))*136);
     if(t>3.6)for(const dir of [-1,1])pill(pack+dir*87,H/2,pack+dir*56,H/2-(H/2-142)*ease(3.6,4.4),32,'#ffc751');
-  }else{
-    const pass=ease(.15,1.55),x=115-140*pass,y=170-94*pass;
-    for(const dir of [-1,1])pill(dir*48-15,37,x+dir*52,y-3,26,'#ffbe46');
-    parcel(x,y-6*Math.sin(pass*Math.PI),0);
-    for(const dir of [-1,1])pill(x+dir*68,248,x+dir*46,y+15+119*ease(1.46,2),32,'#ffd174');
-    for(let n=0;n<32;n++){
-      const u=ease(1.28,2.84);
-      if(u>0)box(x+170*u*Math.sin(n*17),y-u*(105+n%9*27)+156*u*u,6,9,palette[n%4],2);
-    }
+
   }
-  const fade=Math.min(1,t*5);c.globalAlpha=fade;
-  label(kitchen?'К А Ф Е   •   J E L T A':places[sim.route[i+1].id].toUpperCase(),0,196,13,'#76fadd');
-  label(kitchen?(t<2.6?'Готовим заказ':'Забираем заказ'):'Доставлено!',0,222,22,'#fff8df');
+  box(-103,-271,206,34,'#132038',12);
+  label('К А Ф Е   •   J E L T A',0,-249,14,'#76fadd');
   c.restore();
 }
 function vehicle(x,y,a,color,hero=false){
@@ -599,6 +719,14 @@ function navigation(){
   }
   return path;
 }
+function coffeeSign(x,y,size){
+  c.save();c.translate(x,y);c.scale(size/24,size/24);
+  dot(0,0,25,'#14223b');dot(0,0,22,'#76ffe1');
+  dot(10,1,6,'#23304c');dot(10,1,3,'#76ffe1');
+  box(-11,-4,20,13,'#23304c',5);box(-13,10,26,2.5,'#23304c',1);
+  for(const a of [-6,0,6])pill(a,-8,a+2,-13,2.4,'#23304c');
+  c.restore();
+}
 function drawMap(){
   const R=radar.width,F=R/(E+margin*2),points=navigation();
   c=radar.getContext('2d');c.save();c.scale(F,F);c.translate(margin,margin);
@@ -617,7 +745,18 @@ function drawMap(){
     for(const [x,y] of points)c.lineTo(x,y);
     c.strokeStyle='#191337';c.lineWidth=expanded?24:60;c.stroke();
     c.strokeStyle='#e291ff';c.lineWidth=expanded?14:38;c.stroke();
-    dot(target.x,target.y,expanded?33:81,'#241739');dot(target.x,target.y,expanded?23:60,'#ffdb54');
+    if(target!==sim.route[0]){dot(target.x,target.y,expanded?33:81,'#241739');dot(target.x,target.y,expanded?23:60,'#ffdb54')}
+  }
+  const cafe=sim.route[0];
+  coffeeSign(cafe.x,cafe.y,expanded?54:113);
+  if(expanded){
+    const tag=(x,y,s,color)=>{
+      x=Math.max(185,Math.min(E-185,x));
+      box(x-170,y-42,340,65,'#101427ed',16);
+      label(s,x,y+4,36,color);
+    };
+    tag(cafe.x+220,cafe.y,'Кафе JELTA','#76ffe1');
+    if(target&&target!==cafe)tag(target.x,target.y-86,places[target.id],'#ffdb54');
   }
   c.translate(car.x,car.y);c.scale(expanded?4.7:12,expanded?4.7:12);
   dot(0,0,10,'#0c173e');pointer(0,0,car.a,'#64ffe2');
@@ -626,7 +765,7 @@ function drawMap(){
 function missionText(){
   if(!target)return free?'Город открыт':'Доставка';
   const d=Math.ceil(Math.hypot(car.x-target.x,car.y-target.y)*.45);
-  return (target===sim.route[0]?'Забери заказ':tasks[done])+' · '+d+' м';
+  return (target===sim.route[0]?(done?'Вернись в кафе JELTA':'Кафе JELTA · забери заказ'):tasks[done])+' · '+d+' м';
 }
 function paint(now){
   c.setTransform(dpr,0,0,dpr,0,0);box(0,0,w,h,'#173459');
@@ -640,12 +779,19 @@ function paint(now){
     angle=Math.atan2(target.x-car.x,car.y-target.y);
     distance=Math.hypot(target.x-car.x,target.y-car.y);
     const {x,y}=target;
-    c.lineWidth=3;c.strokeStyle='#ffde71';dot(x,y,46,'#ffbd3744');c.stroke();
-    dot(x,y,21,'#ffd775');box(x-10,y-7,20,16,'#db4063',2);box(x-2,y-9,4,18,'#fff1c8');box(x-11,y-6,22,3,'#fff1c8');
+    const cafe=target===sim.route[0];
+    c.lineWidth=3;c.strokeStyle=cafe?'#76ffe1':'#ffde71';dot(x,y,46,cafe?'#76ffe12e':'#ffbd3744');c.stroke();
+    if(!cafe){
+    dot(x,y,21,'#ffd775');box(x-10,y-7,20,16,'#db4063',2);box(x-2,y-9,4,18,'#fff1c8');box(x-11,y-6,22,3,'#fff1c8');}
   }
+  coffeeSign(sim.route[0].x,sim.route[0].y,23);
   if(flash<0||Math.floor(now/85)%2)c.globalAlpha=1;else c.globalAlpha=.52;
   vehicle(car.x,car.y,car.a,'#ffb32f',true);c.globalAlpha=1;
-  if(target&&distance>95)pointer(car.x+Math.sin(angle)*57,car.y-Math.cos(angle)*57,angle,'#ffda53');
+  if(target&&distance>95){
+    const next=navigation().find(([x,y])=>Math.hypot(x-car.x,y-car.y)>48);
+    if(next)angle=Math.atan2(next[0]-car.x,car.y-next[1]);
+    pointer(car.x+Math.sin(angle)*57,car.y-Math.cos(angle)*57,angle,target===sim.route[0]?'#76ffe1':'#ffda53');
+  }
   c.restore();
   const shade=c.createRadialGradient(cx,cy,85,cx,cy,Math.max(w,h)*.61);
   shade.addColorStop(0,'#08072400');shade.addColorStop(1,'#08072499');box(0,0,w,h,shade);
@@ -662,7 +808,7 @@ function paint(now){
 }
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(scene){drawScene(now);requestAnimationFrame(frame);return}
+  if(scene){handoffs.show(scene,now);requestAnimationFrame(frame);return}
   if(expanded){requestAnimationFrame(frame);return}
   if(!document.hidden&&$('finish').hidden){elapsed+=dt;while(elapsed>=.025&&!scene&&$('finish').hidden){elapsed-=.025;step()}if(!scene)paint(now)}
   requestAnimationFrame(frame);
