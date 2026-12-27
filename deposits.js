@@ -168,11 +168,12 @@
     ensureHoldTimestamps();
     const now = getNow();
     const regular = [], custom = [], next = new Map();
-    let total = 0;
+    let total = 0, hourly=0;
     for (const item of holdItems(CasinoApp.getState())) {
       const def = CasinoNFTs.getNftDef(item?.id);
       if (!def || !((def.custom ? def.dailyYield : def.price) > 0)) continue;
       if (def.custom && calcHoldAccrued(item,def,now)<1) continue;
+      if(!def.custom&&!def.avatarOnly)hourly+=def.price*HOLD_DAILY_PCT/2400;
       let entry = holdRows.get(item.uid);
       if (!entry || entry.def !== def || entry.serial !== item.serial || entry.bg !== item.backdropId ||
           entry.price !== def.price || entry.daily !== def.dailyYield) entry = createHoldRow(item, def);
@@ -189,6 +190,7 @@
       entry.button.classList.toggle('btn-secondary', accrued < 1);
       entry.button.textContent = accrued ? 'Забрать +' + formatted : 'Забрать';
     }
+    document.getElementById('hourlyHold').textContent='Доход коллекции · +'+hourly.toLocaleString('ru-RU',{maximumFractionDigits:2})+' 🥚/ч';
     holdRows = next;
     if (custom.length) {
       customHeading.style.marginTop = regular.length ? '10px' : '0';

@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   let drag,blockUntil=0;
   function start(e){
     const tile=e.target.closest('.jl-profile-tile[data-uid]');
-    if(!tile||e.button>0||e.touches?.length>1||drag)return;
+    if(grid.dataset.filtered==='true'||!tile||e.button>0||e.touches?.length>1||drag)return;
     const point=e.touches?.[0]||e;
     const d=drag={tile,x:point.clientX,y:point.clientY};
     d.timer=setTimeout(()=>{
@@ -165,6 +165,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const a=idx(d.tile),b=idx(target);if(a<0||b<0)return;
     list.splice(b,0,list.splice(a,1)[0]);
     if(a<b)target.after(d.tile);else target.before(d.tile);
+    grid.dispatchEvent(new Event('orderchange'));
     CasinoApp.saveState();window.CasinoCloud?.syncNow?.();
   }
   grid.addEventListener('touchstart',start,{passive:true});
@@ -205,27 +206,23 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
 
   const shortcuts=el('gameShortcuts'),tabs=[...document.querySelectorAll('.tab-btn[data-tab]')];
-  let recent=local('recent',[]),fav=local('pinnedGames',[]);
+  let recent=local('recent',[]);
   function drawGames(){
     const active=tabs.find(b=>b.classList.contains('active'));if(!active)return;
     shortcuts.hidden=active.dataset.section==='bank';
     shortcuts.replaceChildren();
-    const pin=document.createElement('button'),id=active.dataset.tab;
-    pin.textContent=fav.includes(id)?'★':'☆';pin.ariaLabel='Закрепить текущую игру';pin.title=pin.ariaLabel;
-    pin.onclick=()=>{fav=fav.includes(id)?fav.filter(x=>x!==id):[id,...fav].slice(0,4);set('pinnedGames',fav);drawGames()};
-    shortcuts.append(pin);
-    for(const key of new Set([...fav,...recent])){
+    for(const key of recent){
       const tab=tabs.find(b=>b.dataset.tab===key);
       if(!tab||tab.dataset.section==='bank'||tab.hidden)continue;
       const button=document.createElement('button');
-      button.textContent=(fav.includes(key)?'★ ':'↺ ')+tab.textContent.trim();
+      button.textContent='↺ '+tab.textContent.trim();
       button.onclick=()=>{
         if(tab.dataset.section!==active.dataset.section)document.querySelector('.mode-half[data-mode="'+tab.dataset.section+'"]')?.click();
         tab.click();tab.scrollIntoView({block:'nearest',inline:'center'});
       };
       shortcuts.append(button);
     }
-    if(!recent.length&&!fav.length)shortcuts.append('Закрепить игру');
+    if(!recent.length)shortcuts.hidden=true;
   }
   window.addEventListener('jelta:tabchange',drawGames);
   window.addEventListener('jelta:played',e=>{

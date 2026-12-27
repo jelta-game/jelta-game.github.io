@@ -362,7 +362,15 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
   width:clamp(35px,11vw,48px); aspect-ratio:1; padding:0; cursor:pointer; pointer-events:auto;
   animation:profileBob 3.8s ease-in-out infinite alternate; animation-delay:var(--delay,0s) }
 .profile-float svg { width:100%; height:auto; max-height:100% }
-.profile-float:only-child { left:calc(50% + 58px); top:32% }
+
+.profile-float:nth-child(odd){left:calc(50% - clamp(96px,29vw,122px))}
+.profile-float:nth-child(even){right:calc(50% - clamp(96px,29vw,122px));--delay:-2s}
+.profile-float:nth-child(-n+2){top:-6%}
+.profile-float:nth-child(3){left:3%;top:31%}
+.profile-float:nth-child(4){right:3%;top:31%}
+.profile-float:nth-child(n+5){bottom:-6%}
+.nick-egg{display:inline-flex;vertical-align:middle;background:none;border:0;padding:0 4px;cursor:pointer}
+
 #pubProfHero:has(.profile-float)::before,#pubProfHero:has(.profile-float)::after { display:none }
 @keyframes profileBob {
   from { transform:translateY(-3px) rotate(-6deg) }
@@ -517,3 +525,18 @@ html,html body,html body * { scrollbar-width:none!important; scrollbar-gutter:au
 html::-webkit-scrollbar,body::-webkit-scrollbar,body *::-webkit-scrollbar { display:none!important;width:0!important;height:0!important }
 
 #nftModal #nftInventoryGrid .nft-card:has(.jl-ribbon){padding-top:29px}
+
+#cloudHintText,#lbNote{display:none!important}
+#nftModal #nftSubtabs{display:grid;grid-template-columns:1.23fr 1.15fr 1fr .9fr .87fr}
+#nftModal #nftSubtabs button{padding:9px 0;min-width:0;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;letter-spacing:0}
+#nftStudioTabBtn{grid-column:1/-1}
+#marketNav:not([hidden]),#albumBar,.album-editor footer{display:flex;gap:6px;margin:10px 0;overflow:auto}
+#albumBar button,.album-editor button,.album-editor input:not([type=checkbox]){background:#82819d30;border:0;color:inherit;padding:10px 12px;border-radius:12px;white-space:nowrap;font:inherit;font-size:13px}
+#albumBar button.active,.album-editor button.active{background:#ffc55b;color:#382109}
+.album-editor{background:#242136;color:#fff;width:min(92vw,440px);padding:16px;border:0;border-radius:22px}
+.album-editor::backdrop{background:#080515aa}
+.album-editor section{max-height:52dvh;overflow:auto;margin:10px 0}
+.album-editor label{display:flex;align-items:center;gap:9px;font-size:13px;padding:6px;cursor:pointer}
+.album-editor label:has(:checked){background:#ffbc3626;border-radius:12px}
+.album-editor input:first-child:not([type=checkbox]){width:100%;box-sizing:border-box}
+.album-editor footer{justify-content:flex-end}
