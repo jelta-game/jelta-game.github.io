@@ -853,6 +853,7 @@ const CasinoApp = (() => {
   }
 
   function recordGame(gameName, detail, bet, payout) {
+    window.dispatchEvent(new CustomEvent('jelta:played',{detail:activeTab?.dataset.tab}));
     state.gamesPlayed += 1;
     addGameStat(gameName, bet, payout);
     if (!Array.isArray(state.gameHistory)) state.gameHistory = [];
@@ -949,6 +950,7 @@ const CasinoApp = (() => {
   resizeParticles();
 
   function spawnEggMountain(durationMs = 7200) {
+    if(document.documentElement.classList.contains('jlLite'))return;
     const w = pCanvas.width;
     const gems = [];
     for (let i = 0; i < 85; i++) {

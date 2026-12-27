@@ -205,7 +205,7 @@
     let outcome = rollOutcome();
 
     const cellH = 96;
-    const stopTimes = fastMode ? [460, 700, 950] : [900, 1450, 2000];
+    const stopTimes = document.documentElement.classList.contains('jlFast')?[220,330,450]:fastMode ? [460, 700, 950] : [900, 1450, 2000];
     const counts = fastMode ? [10, 14, 18] : [16, 23, 30];
 
     CasinoAudio.chip();

@@ -225,7 +225,7 @@
     const stepSpeed = rows === 16 ? 0.105 : rows === 12 ? 0.088 : 0.072;
     const stillActive = [];
     for (const ball of balls) {
-      ball.segT += stepSpeed;
+      ball.segT += stepSpeed*(document.documentElement.classList.contains('jlFast')?2:1);
       if (ball.segT >= 1) {
         ball.segT = 0;
         ball.seg++;

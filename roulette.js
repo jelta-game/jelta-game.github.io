@@ -505,7 +505,7 @@
     const startAngle = wheelAngle;
     const endAngle = startAngle + fullSpins + delta;
 
-    const duration = 4000;
+    const duration = document.documentElement.classList.contains('jlFast')?850:4000;
     const startTime = performance.now();
     let lastTickSlot = -1;
 

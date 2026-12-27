@@ -571,10 +571,6 @@
       window.CasinoNFTs.ensureAllSerials();
     }
     const st = CasinoApp.getState();
-    const pinnedIds = (st.profile.pinnedNfts || [])
-      .map(uid => st.nfts.find(x => x.uid === uid)?.id)
-      .filter(Boolean)
-      .slice(0, 3);
     const assets = localAssets(st);
     const ts = Number(st.updatedAt) || Date.now();
     const resolvedNick = resolveDisplayNick(st.profile.nick, shortId);
@@ -585,7 +581,7 @@
       nickColor: st.profile.nickColor || '',
       bio: String(st.profile.bio || '').trim().slice(0, 120),
       avatarId: st.profile.avatarId || 'count',
-      pinnedIds,
+      hideStats:!!st.profile.hideStats,
       ...assets,
       peakBalance: st.peakBalance || st.balance,
       gamesPlayed: st.gamesPlayed || 0,
@@ -1005,6 +1001,22 @@
 
   const FOUNDER_SHORT_ID = 716;
 
+  const lbFind=document.getElementById('lbFind'),lbPeriod=document.getElementById('lbPeriod');
+  lbFind.oninput=lbPeriod.onchange=()=>renderLeaderboardRows(cachedPlayers,1);
+  function rankHistory(players,scores){
+    const today=Math.floor(Date.now()/86400000);
+    let history={};
+    try{history=JSON.parse(localStorage.getItem('jelta.rankDays'))||{}}catch{}
+    for(const day of Object.keys(history))if(+day<today-31)delete history[day];
+    if(!history[today]&&players.length&&players.some(p=>p.nick)){
+      history[today]=Object.fromEntries(players.map((p,i)=>[p.shortId,[i+1,scores.get(p).netWorth]]));
+      try{localStorage.setItem('jelta.rankDays',JSON.stringify(history))}catch{}
+    }
+    const days=Number(lbPeriod.value);
+    const base=Object.keys(history).map(Number).filter(day=>day>=today-days&&day<today).sort((a,b)=>a-b)[0];
+    document.getElementById('lbNote').textContent=days?(base?'Изменение капитала с '+new Date(base*86400000).toLocaleDateString('ru-RU',{timeZone:'UTC'})+' по сохранённому топу на устройстве':'Для сравнения нужен топ хотя бы за два дня. Первый снимок сохраняется при открытии.'):'';
+    return {days,previous:history[today-1]||{},start:history[base]||{}};
+  }
   function renderLeaderboardRows(players, page = lbPage) {
     if (!lbListEl) return;
     const pagEl = document.getElementById('leaderboardPagination');
@@ -1012,7 +1024,7 @@
     const founderBoxEl = document.getElementById('founderLeaderboardRow');
 
     const founderPlayer = players.find(p => Number(p.shortId) === FOUNDER_SHORT_ID) || null;
-    const regularPlayers = players.filter(p => Number(p.shortId) !== FOUNDER_SHORT_ID)
+    let regularPlayers = players.filter(p => Number(p.shortId) !== FOUNDER_SHORT_ID)
       .map(p => Number(p.shortId) === Number(shortId) ? { ...p, ...localAssets(CasinoApp.getState()) } : p);
     const scores = new Map(regularPlayers.map(p => [p, playerCapital(p)]));
 
@@ -1020,7 +1032,10 @@
       const key = lbSortMode === 'networth' ? 'netWorth' : 'bal';
       return scores.get(b)[key] - scores.get(a)[key];
     });
-
+    const {days,previous,start}=rankHistory(regularPlayers,scores);
+    const growth=p=>scores.get(p).netWorth-start[p.shortId][1];
+    if(days)regularPlayers=regularPlayers.filter(p=>start[p.shortId]).sort((a,b)=>growth(b)-growth(a));
+    const ranks=new Map(regularPlayers.map((p,i)=>[p,i+1]));
     if (myRankEl) {
       if (Number(shortId) === FOUNDER_SHORT_ID) {
         myRankEl.classList.add('hidden');
@@ -1032,9 +1047,10 @@
           : 'Ваше место в топе: —';
       }
     }
-
+    const find=lbFind.value.trim().toLowerCase();
+    if(find)regularPlayers=regularPlayers.filter(p=>find.startsWith('#')?String(p.shortId)===find.slice(1):String(p.nick||'').toLowerCase().includes(find)||String(p.shortId).includes(find));
     if (regularPlayers.length === 0) {
-      lbListEl.innerHTML = '<div class="activity-empty">Пока нет игроков в рейтинге.</div>';
+      lbListEl.innerHTML='<div class="activity-empty">'+(find?'Игрок не найден':days?'Пока нет данных за период':'Пока нет игроков')+'</div>';
       if (pagEl) pagEl.innerHTML = '';
     } else {
       const totalPages = Math.max(1, Math.ceil(regularPlayers.length / LB_PER_PAGE));
@@ -1043,18 +1059,15 @@
       const slice = regularPlayers.slice(startIdx, startIdx + LB_PER_PAGE);
 
       lbListEl.innerHTML = slice.map((p, idx) => {
-        const rank = startIdx + idx + 1;
+        const rank=ranks.get(p);
+        const change=days?0:(previous[p.shortId]?.[0]||rank)-rank;
         const rankCls = rank === 1 ? 'top-1' : rank === 2 ? 'top-2' : rank === 3 ? 'top-3' : '';
         const resolvedSid = (p.shortId && p.shortId >= 100 && p.shortId <= 9999) ? Number(p.shortId) : deriveShortId(p.id);
         const isMe = resolvedSid === Number(shortId);
         const dispNick = resolveDisplayNick(p.nick, resolvedSid);
         const sid = `<span class="lb-sid">#${resolvedSid}</span>`;
-        const nftsHtml = (p.pinnedIds || []).slice(0, 3).map(nid => {
-          const def = window.CasinoNFTs?.getNftDef(nid);
-          return def ? `<span class="pinned-nft-mini" title="${def.name}">${window.CasinoNFTs.renderNftSVG(def, 18)}</span>` : '';
-        }).join('');
         const { bal, nftWorth, depWorth, promoWorth, netWorth } = scores.get(p);
-        const mainVal = lbSortMode === 'networth' ? netWorth : bal;
+        const mainVal=days?growth(p):lbSortMode==='networth'?netWorth:bal;
         let subParts = [];
         if (nftWorth > 0 || depWorth > 0 || promoWorth > 0) {
           subParts.push(`Яйца: ${CasinoApp.formatNum(bal)}`);
@@ -1073,7 +1086,7 @@
             <div class="lb-user">
               <span class="lb-nick">${formatColoredNick(dispNick, p.shortId, p.nickColor)}${isMe ? ' (Вы)' : ''}</span>
               ${sid}
-              <span class="lb-nfts">${nftsHtml}</span>
+              ${change?'<small class="jl-rank-'+(change>0?'up':'down')+'">'+(change>0?'▲ ':'▼ ')+Math.abs(change)+' за день</small>':''}
             </div>
             <div class="lb-bal">
               <strong>${CasinoApp.formatNum(mainVal)}</strong>
@@ -1114,41 +1127,6 @@
       founderBoxEl.classList.add('hidden');
       founderBoxEl.innerHTML = '';
     }
-    /* legacy founder row removed */
-    if (false && founderBoxEl) {
-      if (!founderPlayer) {
-        founderBoxEl.classList.add('hidden');
-        founderBoxEl.innerHTML = '';
-      } else {
-        const fNftWorth = calcPlayerNftWorth(founderPlayer);
-        const fNetWorth = (founderPlayer.balance || 0) + fNftWorth;
-        const fMainVal = lbSortMode === 'networth' ? fNetWorth : (founderPlayer.balance || 0);
-        const fSubVal = lbSortMode === 'networth' && fNftWorth > 0
-          ? `Яйца: ${CasinoApp.formatNum(founderPlayer.balance || 0)} • NFT: ${CasinoApp.formatNum(fNftWorth)}`
-          : `Пик: ${CasinoApp.formatNum(founderPlayer.peakBalance || founderPlayer.balance || 0)}`;
-        const fNftsHtml = (founderPlayer.pinnedIds || []).slice(0, 3).map(nid => {
-          const def = window.CasinoNFTs?.getNftDef(nid);
-          return def ? `<span class="pinned-nft-mini" title="${def.name}">${window.CasinoNFTs.renderNftSVG(def, 18)}</span>` : '';
-        }).join('');
-        founderBoxEl.classList.remove('hidden');
-        founderBoxEl.innerHTML = `
-          <div class="founder-lb-kicker">🥚 ЖЕЛТОК ЖИВЁТ ТУТ</div>
-          <div class="lb-row founder-lb-row">
-            <div class="lb-rank top-1">👑</div>
-            <div class="lb-avatar">${founderPlayer.avatarHtml || '🥚'}</div>
-            <div class="lb-user">
-              <span class="lb-nick">${formatColoredNick(founderPlayer.nick || 'желток фаундер', FOUNDER_SHORT_ID, founderPlayer.nickColor)}${Number(shortId) === FOUNDER_SHORT_ID ? ' (Вы)' : ''}</span>
-              <span class="lb-sid">#${FOUNDER_SHORT_ID}</span>
-              <span class="lb-nfts">${fNftsHtml}</span>
-            </div>
-            <div class="lb-bal">
-              <strong>${CasinoApp.formatNum(fMainVal)}</strong>
-              <small>${fSubVal}</small>
-            </div>
-          </div>
-        `;
-      }
-    }
   }
 
   async function refreshLeaderboard() {
@@ -1156,7 +1134,7 @@
     if (!isCloudConfigured()) return;
     if (statusBadge) statusBadge.textContent = 'Облачный JSON • Онлайн';
     if (hintText) hintText.textContent = 'Общий рейтинг игроков (по 10 на странице) с их #ID для переводов.';
-    lbListEl.innerHTML = '<div class="activity-empty">Загрузка рейтинга…</div>';
+    lbListEl.innerHTML = '<div class="activity-empty jl-loading">Загрузка рейтинга…</div>';
 
     try {
       const modal = document.getElementById('leaderboardModal');
@@ -1632,7 +1610,7 @@
 
       const amt = Math.max(0, Math.floor(Number(transferAmountInput?.value) || 0));
       const nftItems = st.nfts.filter(x => {
-        if (!selectedTransferNftUids.has(x.uid)) return false;
+        if (x.protected || !selectedTransferNftUids.has(x.uid)) return false;
         const d = window.CasinoNFTs?.getNftDef(x.id);
         if (!d) return false;
         if (d.custom && (x.soulbound || !(CasinoApp.isFounder && CasinoApp.isFounder()))) return false;
@@ -1882,7 +1860,7 @@
     const st = CasinoApp.getState();
     const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
     const eggsVal = Math.max(0, Math.floor(Number(promoEggsInput?.value) || 0));
-    const nftItem = selectedPromoNftUid ? st.nfts.find(x => x.uid === selectedPromoNftUid) : null;
+    const nftItem = selectedPromoNftUid ? st.nfts.find(x => !x.protected&&x.uid === selectedPromoNftUid) : null;
     const nftDef = nftItem ? window.CasinoNFTs?.getNftDef(nftItem.id) : null;
     const rawUses = promoMaxUsesInput && promoMaxUsesInput.value !== '' ? Math.floor(Number(promoMaxUsesInput.value)) : 1;
     let maxUses = Math.max(1, Math.min(100000, isNaN(rawUses) || rawUses < 1 ? 1 : rawUses));
@@ -1906,7 +1884,7 @@
     const st = CasinoApp.getState();
     const items=st.nfts.filter(item=>{
       const def=CasinoNFTs.getNftDef(item.id);
-      return def&&(!def.custom||(!item.soulbound&&CasinoApp.isFounder?.()));
+      return !item.protected&&def&&(!def.custom||(!item.soulbound&&CasinoApp.isFounder?.()));
     });
     if(!items.some(x=>x.uid===selectedPromoNftUid))selectedPromoNftUid=null;
     CasinoNFTs.renderStakePicker(promoNftPicker,items,new Set([selectedPromoNftUid]),()=>false,false,uid=>{
@@ -1924,7 +1902,7 @@
     ].filter(Boolean);
     if (!targets.length || !isCloudConfigured()) return;
     targets.forEach(el => {
-      if (!el.dataset.loaded) el.innerHTML = '<div class="activity-empty">Загрузка промокодов…</div>';
+      if (!el.dataset.loaded) el.innerHTML = '<div class="activity-empty jl-loading">Загрузка промокодов…</div>';
     });
     try {
       const res = await fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' });
@@ -2652,7 +2630,7 @@
     CasinoAudio.chip();
     ++profileRequest;
     // Restore the existing list without refreshing or resetting its active filter.
-    topList.classList.remove('hidden');
+    (pubProfModalEl.classList.contains('from-nfts')?document.getElementById('nftModal'):topList).classList.remove('hidden');
     CasinoApp.closeModal('publicProfileModal');
   };
 
@@ -2660,8 +2638,11 @@
     const sid = Number(targetSid) || 0;
     if (!sid || !pubProfModalEl) return;
     const request = ++profileRequest;
-    backToTopList.hidden = !fromTop;
-    pubProfModalEl.classList.toggle('from-top-list', fromTop);
+    const fromNfts=fromTop==='nfts';
+    backToTopList.hidden=!fromTop;
+    backToTopList.ariaLabel=fromNfts?'Вернуться к NFT':'Вернуться в лидерборд';
+    pubProfModalEl.classList.toggle('from-nfts',fromNfts);
+    pubProfModalEl.classList.toggle('from-top-list',fromTop===true);
 
     // Close Leaderboard / other modals so Public Profile opens INSTEAD of behind them (and cuts GPU/DOM load)
     document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => {
@@ -2689,6 +2670,7 @@
         bio: String(st.profile.bio || '').trim().slice(0, 120),
         avatarId: st.profile.avatarId || 'count',
         ...localAssets(st),
+        createdAt,hideStats:!!st.profile.hideStats,
         gamesPlayed: st.gamesPlayed || 0,
         clicks: st.clicks || 0,
         flappyBest: Math.max(0, Math.round(Number(st.flappyBest) || 0)),
@@ -2740,13 +2722,32 @@
             ${bioHtml}
             <div class="pub-prof-kpis">
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Капитал</div><div class="pub-prof-kpi-val" style="color:#fde047">${CasinoApp.formatNum(netWorth)} 🥚</div></div>
-              <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Сыграно игр</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(Number(prof.gamesPlayed) || 0)}</div></div>
+              <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">Баланс</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(bal)}</div></div>
+              <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">NFT</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(nftWorth)}</div></div>
             </div>
+            <small>${Number(prof.createdAt)>0?'В игре с '+new Date(+prof.createdAt).toLocaleDateString('ru-RU'):''}${prof.hideStats&&!isMe?'':' · Игр '+CasinoApp.formatNum(prof.gamesPlayed||0)}</small>
+            ${isMe?'<p class="subtle-hint">Зажми яйцо для перемещения. Звезда закрепит его у аватарки.</p>':'<div class="jl-gifts"><button data-gift>Подарить</button><button data-pay>Перевести</button><button data-barter>Предложить обмен</button></div>'}
             ${badges?'<div class="studio-badges" aria-label="Эксклюзивные аватарки">'+badges+'</div>':''}
           </div>
         `;
         window.CasinoNFTs?.applyProfileColor(pubProfHeroEl,prof.profileColor);
         showProfilePins(pubProfHeroEl.querySelector('.profile-floats'),prof,owned);
+        if(!isMe){
+          const transfer=gift=>{
+            CasinoApp.openModal('mailModal');
+            document.querySelector('[data-msub="send"]').click();
+            const field=document.getElementById('transferToInput');
+            field.value=sid;field.dispatchEvent(new Event('input',{bubbles:true}));
+            if(gift)document.getElementById('transferNftPicker')?.scrollIntoView({block:'center'});
+          };
+          pubProfHeroEl.querySelector('[data-gift]').onclick=()=>transfer(true);
+          pubProfHeroEl.querySelector('[data-pay]').onclick=()=>transfer(false);
+          pubProfHeroEl.querySelector('[data-barter]').onclick=()=>{
+            pubProfTabsEl.querySelector('[data-pubtab="nfts"]').click();
+            pubProfNftGridEl.scrollIntoView({block:'center'});
+            CasinoApp.toast(owned.length?'Выбери яйцо и нажми «Оффер»':'У игрока нет доступных NFT','info');
+          };
+        }
       }
 
       // Tab 1: Player's NFT Inventory (paginated by 24 for smooth 60fps rendering)
@@ -2780,12 +2781,37 @@
                 <div class="pub-prof-nft-name">${escapeHtml(def.name)}</div>
               `;
               card.addEventListener('click', () => {
+                if(isMe){CasinoNFTs.inspectOwned(card.jlItem);card.querySelector('.jl-ribbon')?.remove()}
                 CasinoAudio.chip();
                 if (window.CasinoNFTs?.openHoloInspector) {
                   window.CasinoNFTs.openHoloInspector(def, Number(it.serial) || 0, it.backdropId || null);
                 }
               });
-              frag.appendChild(card);
+              const tile=document.createElement('div');tile.className='jl-profile-tile';
+              tile.append(card);
+              const action=document.createElement('button');action.type='button';
+              if(isMe){
+                const st=CasinoApp.getState();
+                const original=st.nfts.find(x=>x.id===it.id&&Number(x.serial)===Number(it.serial));
+                if(!original)continue;
+                tile.dataset.uid=original.uid;card.jlItem=original;
+                if(original.unseen)card.insertAdjacentHTML('beforeend','<small class="jl-ribbon">Новое</small>');
+                const paint=()=>{
+                  const on=(st.profile.pinnedNfts||[]).includes(original.uid);
+                  action.textContent=on?'★':'☆';action.ariaLabel=on?'Открепить':'Закрепить у аватарки';
+                  action.setAttribute('aria-pressed',String(on));
+                };
+                action.className='jl-pin';paint();
+                action.onclick=()=>{
+                  CasinoNFTs.togglePin(original);paint();
+                  const floats=pubProfHeroEl.querySelector('.profile-floats');
+                  floats.replaceChildren();showProfilePins(floats,localAssets(st),owned);
+                };
+              }else{
+                action.className='jl-offer';action.textContent='Оффер';
+                action.onclick=()=>CasinoNFTs.openOfferModal({def,serial:Number(it.serial)||0,ownerNick:dispNick,ownerSid:sid,backdropId:it.backdropId});
+              }
+              tile.append(action);frag.append(tile);
             }
             cursor = end;
             if (cursor < owned.length) {
@@ -2815,6 +2841,7 @@
           <div class="pub-prof-rec-card"><div class="pub-prof-rec-ico">👆</div><div class="pub-prof-rec-lbl">Кликер</div><div class="pub-prof-rec-val">${CasinoApp.formatNum(Number(prof.clicks) || 0)}</div></div>
         `;
       }
+      if(prof.hideStats&&!isMe)pubProfRecordsGridEl.textContent='Игрок скрыл статистику';
     };
 
     if (p) {
@@ -2822,7 +2849,7 @@
       CasinoApp.openModal('publicProfileModal');
     } else {
       if (pubProfNftCountEl) pubProfNftCountEl.textContent = '0';
-      if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint">Загрузка профиля…</div>';
+      if (pubProfHeroEl) pubProfHeroEl.innerHTML = '<div class="subtle-hint jl-loading">Загрузка профиля…</div>';
       if (pubProfNftGridEl) pubProfNftGridEl.innerHTML = '';
       if (pubProfRecordsGridEl) pubProfRecordsGridEl.innerHTML = '';
       CasinoApp.openModal('publicProfileModal');
@@ -2843,7 +2870,7 @@
     if (sid > 0) {
       e.stopPropagation();
       CasinoAudio.chip();
-      openPublicPlayerProfile(sid, !!target.closest('#leaderboardModal'));
+      openPublicPlayerProfile(sid,target.closest('#nftModal')?'nfts':!!target.closest('#leaderboardModal'));
     }
   });
 

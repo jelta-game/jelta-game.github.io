@@ -84,7 +84,7 @@
     const st = CasinoApp.getState();
     const coinBet = Math.max(0, Math.floor(Number(betInput?.value) || 0));
     const srcItems = st.nfts.filter(x => {
-      if (!selectedSourceUids.has(x.uid)) return false;
+      if (x.protected || !selectedSourceUids.has(x.uid)) return false;
       const d = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(x.id) : null;
       return d && !isLimitedNft(d);
     });
@@ -404,7 +404,7 @@
     const startDeg = currentNeedleDeg;
     const endDeg = startDeg + spins + delta;
 
-    const duration = 3100;
+    const duration = document.documentElement.classList.contains('jlFast')?680:3100;
     const startTime = performance.now();
     let lastTick = -1;
     let lastTickSoundMs = 0;

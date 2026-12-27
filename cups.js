@@ -20,7 +20,7 @@
   let currentBet = 0;
   let stakedNfts = []; // array of { id, serial, name, price }
 
-  const sleep = ms => new Promise(res => setTimeout(res, ms));
+  const sleep = ms => new Promise(res => setTimeout(res, document.documentElement.classList.contains('jlFast')?ms/3:ms));
 
   function isLimitedNft(def) {
     return Boolean(def && (def.maxSupply || def.rarity === 'limited' || def.custom || def.crafted));
@@ -162,7 +162,7 @@
 
     if (stakeMode === 'nft') {
       const st = CasinoApp.getState();
-      const picked = (st.nfts || []).filter(x => selectedNftUids.has(x.uid));
+      const picked = (st.nfts || []).filter(x => !x.protected && selectedNftUids.has(x.uid));
       if (picked.length === 0) {
         CasinoApp.toast('Выберите хотя бы одно NFT-яйцо для ставки!', 'error');
         return;

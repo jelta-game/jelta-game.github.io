@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="styles.css?v=rtp100b" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
-  <link rel="stylesheet" href="yolk.css?v=topback1" />
-  <script src="yolk.js?v=topback1"></script>
+  <link rel="stylesheet" href="yolk.css?v=collect27" />
+  <script src="yolk.js?v=collect27"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
     .nft-mini-picker .nft-pick-item { content-visibility:auto; contain-intrinsic-block-size:auto 98px; }
@@ -276,6 +276,7 @@
           <span class="bank-ready-dot hidden" id="bankReadyDot"></span>
         </button>
       </div>
+      <div id="gameShortcuts" hidden></div>
       <nav class="nav-tabs" role="tablist">
         <button type="button" class="tab-btn active" data-tab="coinflip" data-section="casino" role="tab" aria-selected="true">Желток / Белок</button>
         <button type="button" class="tab-btn" data-tab="cups" data-section="casino" role="tab" aria-selected="false">Напёрстки</button>
@@ -1738,7 +1739,6 @@
       <div id="shopItems">
       <div id="cosmeticItems">
       <div id="paidStatus" role="status" hidden></div>
-      <div id="starWardrobe" hidden><h3>Мои аватарки «Нова»</h3><div id="starItems" class="avatar-picker-grid"></div></div>
       <div id="starStore" hidden>
         <section id="novaBox" aria-label="Бокс эксклюзивных аватарок">
           <div class="nova-intro"><div class="nova-art"></div><div><small>✦ БОКС «НОВА»</small><strong class="nova-name"></strong>Одна аватарка на выбор</div></div>
@@ -1755,8 +1755,11 @@
       <h3>Цвет никнейма</h3>
       <div class="nick-color-grid" id="nickColorGrid"></div>
       <h3>Аватарки</h3>
-      <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
-      <div id="ownedArt"><h3>Эксклюзивы и NFT</h3><div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div></div>
+      <div id="allAvatars">
+        <div id="starWardrobe" hidden><div id="starItems" class="avatar-picker-grid"></div></div>
+        <div class="avatar-picker-grid" id="avatarPickerGrid"></div>
+        <div id="ownedArt"><div class="avatar-picker-grid nft-avatar-picker-grid" id="nftAvatarPickerGrid"></div></div>
+      </div>
       </div>
       </div>
     </div>
@@ -1779,6 +1782,10 @@
         <button type="button" id="vibrationToggle" aria-pressed="true"><span aria-hidden="true">📳</span>Вибрация</button>
         <button type="button" id="snowChoice" aria-pressed="true"><span aria-hidden="true">❄️</span>Снег</button>
       </div>
+      <h3>Игра и приватность</h3>
+      <label class="jl-option">Быстрые анимации<input type="checkbox" id="jlFast"></label>
+      <label class="jl-option">Лёгкий режим<input type="checkbox" id="jlLite"></label>
+      <label class="jl-option">Скрыть игровые рекорды<input type="checkbox" id="jlPrivate"></label>
     </div>
   </div>
 
@@ -2224,7 +2231,20 @@
         <div class="nft-grid" id="nftShopGrid"></div>
       </div>
       <div class="nft-subpanel" id="nft-sub-inventory">
-        <div class="inv-toolbar" id="invToolbar">
+        <div class="jl-total" id="invTotal"></div>
+        <div class="jl-query">
+          <input type="search" id="invQuery" placeholder="Название или #номер" aria-label="Поиск NFT">
+          <button type="button" class="btn-secondary" id="invToggle" aria-expanded="false" aria-controls="invFilters">Фильтры</button>
+          <select id="invSort" aria-label="Сортировка NFT">
+            <option value="manual">Как в профиле</option><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="expensive">Сначала дорогие</option><option value="cheap">Сначала дешёвые</option><option value="income">По доходу ↓</option><option value="rare">По редкости ↓</option><option value="serial">По номеру ↑</option>
+          </select>
+          <button class="btn-secondary" id="invReset" type="button">Сбросить</button>
+        </div>
+        <div id="invFilters" hidden>
+          <select id="invRarity" aria-label="Редкость"></select>
+          <select id="invState" aria-label="Состояние"><option value="">Все предметы</option><option value="fresh">Новые</option><option value="pinned">У аватарки</option><option value="locked">Под защитой</option><option value="free">Без защиты</option></select>
+          <input type="number" id="invMin" min="0" inputmode="numeric" placeholder="Цена от" aria-label="Цена от">
+          <input type="number" id="invMax" min="0" inputmode="numeric" placeholder="Цена до" aria-label="Цена до">
           <div class="inv-filter-pills" id="invUpgradeFilter">
             <button type="button" class="btn-secondary btn-sm inv-pill active" data-inv-upg="all">Все</button>
             <button type="button" class="btn-secondary btn-sm inv-pill" data-inv-upg="upgraded">✨ Улучшенные</button>
@@ -2236,6 +2256,8 @@
           <select id="invBackdropFilter" class="inv-filter-select" aria-label="Фильтр по фону">
             <option value="all">Все фоны</option>
           </select>
+        </div>
+        <div class="inv-toolbar" id="invToolbar"><span id="invMatches"></span>
           <button type="button" class="btn-secondary btn-sm inv-select-toggle" id="invSelectModeBtn">☑ Выбрать</button>
           <button type="button" class="btn-secondary btn-sm inv-reorder-toggle" id="invReorderModeBtn" title="Поменять NFT яйца местами в инвентаре">⇅ Порядок</button>
         </div>
@@ -2259,8 +2281,9 @@
           <input type="text" id="nftMarketSearch" placeholder="Поиск на маркете по названию, #номеру или продавцу…" />
           <button type="button" class="btn-secondary btn-sm" id="nftMarketRefreshBtn">Обновить</button>
         </div>
+        <button type="button" id="marketStars" class="btn-secondary btn-sm" aria-pressed="false">☆ Избранное</button>
         <div class="nft-explorer-list" id="nftMarketList">
-          <div class="activity-empty">Загрузка маркета…</div>
+          <div class="activity-empty jl-loading">Загрузка маркета…</div>
         </div>
       </div>
       <div class="nft-subpanel" id="nft-sub-explorer">
@@ -2269,12 +2292,11 @@
           <select id="nftCollectionFilter" class="nft-col-select">
             <option value="all">Все коллекции</option>
           </select>
-          <button type="button" class="btn-secondary btn-sm nft-black-filter-btn" id="nftExplorerBlackFilterBtn" aria-pressed="false" title="Показать только NFT с чёрным фоном">⚫ Только чёрный фон</button>
           <button type="button" class="btn-secondary btn-sm" id="nftExplorerRefreshBtn">Обновить</button>
         </div>
         <div id="nftExplorerTotalCount" class="subtle-hint" style="margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"></div>
         <div class="nft-explorer-list" id="nftExplorerList">
-          <div class="activity-empty">Загрузка реестра NFT…</div>
+          <div class="activity-empty jl-loading">Загрузка реестра NFT…</div>
         </div>
       </div>
       <div class="nft-subpanel" id="nft-sub-offers">
@@ -2286,7 +2308,7 @@
           <button type="button" class="btn-secondary btn-sm" id="nftOffersRefreshBtn">Обновить</button>
         </div>
         <div class="nft-explorer-list" id="nftOffersList">
-          <div class="activity-empty">Загрузка офферов…</div>
+          <div class="activity-empty jl-loading">Загрузка офферов…</div>
         </div>
       </div>
       <div class="nft-subpanel" id="nft-sub-craft">
@@ -2630,7 +2652,6 @@
       <div class="card-header">
         <div class="lb-header-left">
           <h2>Топ игроков</h2>
-          <span class="meta-chip" id="myRankBadge">Ваше место в топе: —</span>
           <span class="meta-chip">Состояние (Яйца + NFT + Вклады + Промо)</span>
           <span class="meta-chip" id="cloudStatusBadge">Локальный JSON</span>
         </div>
@@ -2639,12 +2660,15 @@
           <button type="button" class="btn-secondary btn-sm modal-close" data-close="leaderboardModal" hidden aria-label="Закрыть">×</button>
         </div>
       </div>
+      <div class="jl-query"><input type="search" id="lbFind" placeholder="Ник или #ID" aria-label="Поиск игрока"><select id="lbPeriod" aria-label="Период рейтинга"><option value="0">Капитал</option><option value="7">Рост за 7 дней</option><option value="30">Рост за 30 дней</option></select></div>
+      <p class="subtle-hint" id="lbNote"></p>
       <div class="lb-list" id="leaderboardList">
-        <div class="activity-empty">Загрузка рейтинга…</div>
+        <div class="activity-empty jl-loading">Загрузка рейтинга…</div>
       </div>
       <div class="pagination-bar" id="leaderboardPagination"></div>
       <div class="founder-lb-box hidden" id="founderLeaderboardRow"></div>
       <p class="subtle-hint" id="cloudHintText">Для общего облачного топа укажите бесплатный Firebase Realtime Database URL в файле cloud-db.js.</p>
+      <div class="meta-chip" id="myRankBadge"></div>
     </div>
   </div>
 
@@ -2656,7 +2680,7 @@
         <button type="button" class="btn-secondary btn-sm modal-close" data-close="chatModal" hidden aria-label="Закрыть">×</button>
       </div>
       <div class="chat-messages-box" id="chatMessagesList">
-        <div class="activity-empty">Загрузка чата…</div>
+        <div class="activity-empty jl-loading">Загрузка чата…</div>
       </div>
       <div class="chat-input-row">
         <input type="text" id="chatMsgInput" maxlength="160" placeholder="Написать в чат (смайлы, промокоды...)" />
@@ -2879,29 +2903,29 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=rtp100b"></script>
+  <script src="app.js?v=collect27"></script>
   <script src="tg-app.js?v=tgbot2"></script>
   <script src="bronze-upgrades.js?v=facets1"></script>
   <script src="amethyst-upgrades.js?v=facets1"></script>
   <script src="obsidian-upgrades.js?v=facets1"></script>
   <script src="star-box.js?v=closet2"></script>
-  <script src="nfts.js?v=rtp100a"></script>
+  <script src="nfts.js?v=collect27"></script>
   <script src="aquarium.js?v=20261217v3"></script>
-  <script src="roulette.js?v=rtp100a"></script>
-  <script src="slots.js?v=rtp100a"></script>
-  <script src="upgrader.js?v=rtp100a"></script>
-  <script src="egg-crash.js?v=rtp100a"></script>
+  <script src="roulette.js?v=collect27"></script>
+  <script src="slots.js?v=collect27"></script>
+  <script src="upgrader.js?v=collect27"></script>
+  <script src="egg-crash.js?v=collect27"></script>
   <script src="mines.js?v=rtp100a"></script>
-  <script src="plinko.js?v=rtp100a"></script>
-  <script src="dice.js?v=rtp100a"></script>
+  <script src="plinko.js?v=collect27"></script>
+  <script src="dice.js?v=collect27"></script>
   <script src="gram.js?v=rtp100a"></script>
   <script src="clicker.js?v=20261218v2"></script>
   <script src="match3.js?v=fast3"></script>
   <script src="gudetama.js?v=20261217v3"></script>
   <script src="wires.js?v=touch1"></script>
   <script src="quiz.js?v=obsidian1"></script>
-  <script src="cups.js?v=rtp100a"></script>
-  <script src="coinflip.js?v=rtp100a"></script>
+  <script src="cups.js?v=collect27"></script>
+  <script src="coinflip.js?v=collect27"></script>
   <script src="simon.js?v=obsidian1"></script>
   <script src="flappy.js?v=20261216v4"></script>
   <script src="tower.js?v=20261217v3"></script>
@@ -2910,6 +2934,6 @@
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=snow3"></script>
   <script src="kaneki-wheel.js?v=final1"></script>
-  <script src="cloud-db.js?v=topback1"></script>
+  <script src="cloud-db.js?v=collect27"></script>
 </body>
 </html>

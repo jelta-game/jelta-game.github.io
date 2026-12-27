@@ -108,7 +108,7 @@
       CasinoAudio.tick();
       sumNumEl.textContent = `${d1} + ?`;
       outcomeEl.textContent = `Первый кубик: ${d1}… ждём второй!`;
-    }, 760);
+    }, document.documentElement.classList.contains('jlFast')?220:760);
 
     setTimeout(() => {
       CasinoAudio.tick();
@@ -140,7 +140,7 @@
       rolling = false;
       CasinoApp.setGameActive('dice', false);
       rollBtn.disabled = false;
-    }, 1390);
+    }, document.documentElement.classList.contains('jlFast')?420:1390);
   });
 
   // Initial pose (3 + 4 = 7)
