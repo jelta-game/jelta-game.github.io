@@ -95,7 +95,114 @@ body:has(#finish:not([hidden])) :is(#mapBtn,footer,#info,#hint,#job){visibility:
   #finish h2,#finish p,#finish.complete #shift{margin:4px 0}
   #dialogue{bottom:5px;padding:8px 14px}#speech{font-size:12px;min-height:1.3em}
 }
+#splash{
+  position:fixed;inset:0;overflow:hidden;z-index:9;pointer-events:none;
+  background:radial-gradient(ellipse 66% 24% at 50% 60%,#ffbf6e,transparent),
+    linear-gradient(#0c1230,#372560 28%,#b14b8c 48%,#ff9379 60%,#302347 60%,#0b102b);
+  opacity:0;transition:opacity .32s ease-in
+}
+.launching #splash{opacity:1;transition:none}
+.launching :is(footer,#job,#info,#mapBtn,#hint){display:none}
+.launching header{z-index:10;pointer-events:none}
+#skyline{position:absolute;top:60%;left:50%;height:min(94dvh,145vw);width:auto;transform:translate(-50%,-40%);overflow:visible}
+#wordmark{position:absolute;top:35%;left:50%;width:min(85vw,74dvh,530px);transform:translate(-50%,-50%)}
+@media(prefers-reduced-motion:no-preference){
+  #wordmark{animation:titleIn .62s cubic-bezier(.15,.83,.3,1.12) both}
+  #coupe{animation:rollIn 1.8s cubic-bezier(.16,.7,.25,1) both}
+  #glint{animation:glint 1.1s .38s both;transform-origin:292px 17px}
+}
+@keyframes titleIn{from{transform:translate(-84%,-46%) scale(.78);opacity:0}}
+@keyframes rollIn{from{transform:scale(2.3)}}
+@keyframes glint{0%,100%{transform:scale(0) rotate(-35deg)}45%{transform:scale(1.3)}}
 </style>
+<body class="launching">
+<div id="splash" role="img" aria-label="JTA 7">
+  <svg id="skyline" aria-hidden="true" viewBox="-500 -200 1000 500">
+    <defs>
+      <linearGradient id="sunset" x2="0" y2="1">
+        <stop stop-color="#fffad6"/><stop offset="1" stop-color="#ff8669"/>
+      </linearGradient>
+      <linearGradient id="asphalt" x2="0" y2="1">
+        <stop stop-color="#bd5b76"/><stop offset=".18" stop-color="#493062"/><stop offset=".65" stop-color="#10102f"/>
+      </linearGradient>
+      <linearGradient id="tail" x2="0" y2="1">
+        <stop stop-color="#ff446d" stop-opacity=".65"/><stop offset="1" stop-color="#ff2377" stop-opacity="0"/>
+      </linearGradient>
+      <pattern id="windows" width="17" height="16" patternUnits="userSpaceOnUse">
+        <rect width="17" height="16" fill="#231c47"/>
+        <path stroke="#b37bbb" stroke-width="2" d="M1 4h3m8 0h3m-9 5h4m-9 5h3"/>
+        <path stroke="#ffca83" stroke-width="2" d="M1 9h3m8 5h3"/>
+      </pattern>
+      <pattern id="flakes" width="157" height="97" patternUnits="userSpaceOnUse">
+        <path fill="#fff" d="M26 10l.9 3 3 .9-3 .8-.9 3-.8-3-3-.8 3-.9z"/>
+        <path stroke="white" stroke-width="1.7" stroke-linecap="round" d="M11 70h.1M55 20h.1M87 7h.1M138 51h.1M77 62h.1M35 88h.1M103 35h.1"/>
+      </pattern>
+      <g id="block">
+        <path fill="url(#windows)" d="M0 0v-36h17v-15h5v-6h10v6h6v32h9v-50h7v-8h8v8h6v26h9v-5h16v26h3v-10h8V0Z"/>
+        <path stroke="#ffe8ff" stroke-width="2" d="M0-36h17m0-15h6m24-18h7m14 26h9m0-5h16"/>
+        <path stroke="#fd92ca" d="M58-88v12M50-64v22"/>
+      </g>
+      <g id="rail">
+        <path d="M17 0L1436 144v261L17 2Z" fill="#211935"/>
+        <path d="M17 0L1436 138v37L17 1Z" fill="#c6bcf8"/>
+        <path d="M17 2L1436 230v22L17 3Z" fill="#fa678c"/>
+        <path d="M9 2L325 300h16L10 2Z" fill="#f3a38b"/>
+        <path d="M7 17l5 8h1l-5-8M21 45l13 27h3L23 45M51 108l71 150h12L56 108" fill="#ffead5" opacity=".8"/>
+      </g>
+      <g id="avenue">
+        <use href="#block"/><use href="#block" x="104"/>
+        <use href="#block" transform="translate(208 0) scale(1 1.4)"/>
+        <use href="#block" x="312"/><use href="#block" x="416"/>
+      </g>
+    </defs>
+    <rect x="-1200" y="-500" width="2400" height="490" fill="url(#flakes)" opacity=".72"/>
+    <circle cy="-11" r="44" fill="url(#sunset)"/>
+    <path d="M-65-25H34l-65 2ZM60-17h-88l65 3ZM-64-9H42l-78 3Z" fill="#ff9a79"/>
+    <path d="M-200 0v-24l96-21 56 19 8-7 32 26 37-18 17 2 37-18 30 10L160 0Z" fill="#8c4370"/>
+    <g opacity=".68" transform="scale(.58 .41)">
+      <use href="#block" x="19"/><use href="#block" x="-112"/>
+    </g>
+    <use href="#block" x="47"/><use href="#block" x="-137"/>
+    <use href="#avenue" x="151"/><use href="#avenue" x="-657"/>
+    <path fill="url(#asphalt)" d="M-66 0H66L1400 330H-1400Z"/>
+    <use href="#rail"/><use href="#rail" transform="scale(-1 1)"/>
+    <g id="coupe">
+      <ellipse cy="91" rx="60" ry="7" fill="#120f2a"/>
+      <path d="M-39 76h22l-18 96h-51ZM39 76H17l18 96h51Z" fill="url(#tail)"/>
+      <path d="M-43 70h86v20q0 3-3 3H28v-5h-56v5h-12q-3 0-3-3Z" fill="#0c1022"/>
+      <path d="M-46 80V65l9-4 9-14Q0 42 28 47l9 14 9 4v15l-5 5h-82Z" fill="#ffad2e" stroke="#291838" stroke-width="2"/>
+      <path d="M-32 61l7-12q25-3 50 0l7 12Z" fill="#312846"/>
+      <path d="M-29 59l5-9 32-1-16 10Z" fill="#604277"/>
+      <path d="M-36 62h72l8 3h-88Z" fill="#ffe582"/>
+      <path d="M-44 68h88v9h-88Z" fill="#471c39"/>
+      <path stroke="#ff3357" stroke-width="6" d="M-42 72h29m26 0h29"/>
+      <path stroke="#fff1d2" stroke-width="2" d="M-41 72h26m30 0h26M-8 59H8"/>
+      <rect x="-9" y="71" width="18" height="9" rx="1" fill="#fff9dc"/>
+      <text y="78" fill="#35213c" text-anchor="middle" font-family="Arial" font-weight="900" font-size="6">JTA 7</text>
+    </g>
+  </svg>
+  <svg id="wordmark" aria-hidden="true" viewBox="0 0 360 142">
+    <defs>
+      <linearGradient id="ice" x2="0" y2="1">
+        <stop stop-color="white"/><stop offset=".56" stop-color="#fffaff"/><stop offset=".57" stop-color="#b3c9ff"/><stop offset="1" stop-color="#f8f2ff"/>
+      </linearGradient>
+      <linearGradient id="pink" x2="0" y2="1">
+        <stop stop-color="#ffde88"/><stop offset=".56" stop-color="#ff749d"/><stop offset="1" stop-color="#f93990"/>
+      </linearGradient>
+      <path id="jta" fill-rule="evenodd" d="M14 30H90V94L72 111H29L13 95V73H42V86H60V53H14Z M99 30H178V53H153V111H124V53H99Z M162 111L193 30H233L255 111H224L221 98H196L192 111Z M202 78H217L211 51Z"/>
+      <path id="seven" d="M250 16H341V42L304 116H268L308 42H278V55H250Z"/>
+      <g id="letters"><use href="#jta"/><use href="#seven"/></g>
+    </defs>
+    <g transform="translate(15 0) skewX(-12)" stroke-linejoin="round">
+      <use href="#letters" y="8" fill="#200e40" stroke="#200e40" stroke-width="13"/>
+      <use href="#letters" y="5" fill="#913273" stroke="#e13b89" stroke-width="5"/>
+      <use href="#letters" stroke="#1b123d" stroke-width="11"/>
+      <use href="#jta" fill="url(#ice)" stroke="white" stroke-width="2"/>
+      <use href="#seven" fill="url(#pink)" stroke="#ffdfa7" stroke-width="2"/>
+    </g>
+    <path id="glint" fill="#fff" d="M292 1q1 15 18 16-17 1-18 16-1-15-18-16 17-1 18-16"/>
+  </svg>
+</div>
 <canvas></canvas>
 <header><button id="leave" aria-label="Выйти">✕</button><div id="job"><b><i>JTA <em>7</em></i> &nbsp; Курьер · <span id="score">1 / 10</span></b><span id="route"></span><small id="bonus"></small></div><button id="newJob" hidden>Заказ</button></header>
 <button id="mapBtn" aria-label="Открыть карту города"><canvas id="radar" width="240" height="240"></canvas><span>× Свернуть</span></button><div id="info"><div id="speed"><span id="km">0</span> <small>км/ч</small></div></div>
@@ -437,6 +544,7 @@ function jtaRun(order=0,park=null){
 let target,done=0,started,free,flash=0,tip=0,last=0;
 let introduced=false,parkedAt=null,sim,car,traffic,trace,elapsed=0,scene=null,pending,locked=false,practice=false;
 const sid=Number(parent.CasinoCloud?.getShortId());
+const preview=window.frameElement?.dataset.preview==='true';
 const pendingKey='jta7-jobs-'+sid;
 const initData=parent.Telegram?.WebApp?.initData;
 const tasks=['Припаркуйся','Проедь от 60 км/ч','Сдай назад','Едь до 23 км/ч','68 м без ДТП','Въедь до 31 км/ч','Остановись','Проедь от 42 км/ч','Задним ходом','У кондитерской · стоп'];
@@ -463,27 +571,47 @@ function start(){
   $('finish').hidden=true;$('newJob').hidden=true;$('score').textContent=(done+1)+' / 10';
   tip=5;$('hint').textContent=done?'За следующим заказом — в кафе JELTA':'Зажми газ и доедь до чашки';
 
-  $('bonus').textContent=foods[done]+' → '+places[sim.route[done+1].id]+(practice?' · тренировка':' · +10 000 🥚');
+  $('bonus').textContent=foods[done]+' → '+places[sim.route[done+1].id]+rewardHint();
   if(!done&&!introduced){introduced=true;cut('intro')}
 }
-async function boot(){
-  if(!initData||!sid){practice=true;return start()}
-  message('Заказы','Проверяем доставки…','');
-  try{
-    const progress=await request({order:'progress'});
-    if(progress==='legacy'||progress===10){practice=true;done=0;return start()}
-    if(!Number.isInteger(progress)||progress<0||progress>9)throw Error();
-    done=progress;
-    try{pending=JSON.parse(localStorage.getItem(pendingKey))}catch{}
-    if(pending?.order===done&&pending.cafe)return submit();
-    pending=null;
-    start();
-  }catch{message('Заказы','Нет связи с игрой. Прогресс сохранён.','');$('retry').hidden=false}
+function rewardHint(){
+  return preview?' · тест · 10 000 🥚':practice?' · тренировка':' · +10 000 🥚';
 }
+async function boot(){
+  const splash=$('splash');
+  $('finish').hidden=true;
+  document.body.classList.add('launching');
+  splash.hidden=false;
+  const shown=performance.now();
+  try{
+    practice=preview||!initData||!sid;
+    if(!practice){
+      const progress=await request({order:'progress'});
+      if(progress==='legacy'||progress===10)practice=true;
+      else if(Number.isInteger(progress)&&progress>=0&&progress<10)done=progress;
+      else throw Error();
+      if(!practice){
+        try{pending=JSON.parse(localStorage.getItem(pendingKey))}catch{}
+        if(pending?.order===done&&pending.cafe)return submit();
+        pending=null;
+      }
+    }
+    const remaining=(done?600:1800)-(performance.now()-shown);
+    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+    start();
+  }catch{
+    message('Нет связи','Прогресс сохранён. Попробуй подключиться ещё раз.','');
+    $('retry').textContent='Подключиться';$('retry').hidden=false;
+  }finally{
+    document.body.classList.remove('launching');
+  }
+}
+$('splash').ontransitionend=()=>{if(!document.body.classList.contains('launching'))$('splash').hidden=true};
 async function submit(){
   if(locked)return;
+  $('retry').textContent='Повторить отправку';
   locked=true;message('Доставка','Подтверждаем заказ…','');
-  let awarded=false,prize='Тренировочная доставка · без награды';
+  let awarded=false,prize=preview?'Тестовый показ · яйца не начислены':'Тренировочная доставка · без награды';
   try{
     if(!practice){
       const state=await request(pending);
@@ -501,13 +629,13 @@ async function submit(){
     pending=null;done++;
     message(done===10?'Смена завершена!':'Заказ доставлен!',foods[done-1]+'  →  '+places[sim?.route[done]?.id??jtaRun(0).route[done].id],prize);
     $('finish').classList.add('complete');
-    $('eyebrow').textContent=practice?'JTA 7 · Тренировка':'JTA 7 · Ночная смена';
-    if(awarded){
+    $('eyebrow').textContent=preview?'JTA 7 · Тест':practice?'JTA 7 · Тренировка':'JTA 7 · Ночная смена';
+    if(awarded||preview){
       $('finish').classList.add('reward');
       $('amount').textContent='+10 000 яиц';
     }
     $('shiftCount').textContent='Заказы  '+done+' / 10';
-    $('shiftTotal').textContent=practice?'Без выплат':(done*10000).toLocaleString('ru-RU')+' 🥚 за смену';
+    $('shiftTotal').textContent=practice&&!preview?'Без выплат':(done*10000).toLocaleString('ru-RU')+' 🥚 за смену';
     $('stamps').replaceChildren(...Array.from({length:10},(_,i)=>{
       const stamp=document.createElement('span');
       stamp.className=i===done-1?'filled latest':i<done?'filled':'';
@@ -519,7 +647,7 @@ async function submit(){
   finally{locked=false}
 }
 $('retry').onclick=()=>pending?submit():boot();
-$('again').onclick=()=>{if(done===10){practice=true;done=0}start()};
+$('again').onclick=()=>{if(done===10){practice=true;done=0;if(preview)return location.reload()}start()};
 $('free').onclick=()=>{
   if(!sim){sim=jtaRun(9,parkedAt);({car,traffic}=sim)}
   free=true;scene=null;clearKeys();target=null;car.v=0;$('finish').hidden=true;
@@ -802,7 +930,7 @@ function paint(now){
   text('route',missionText());
   if(target&&target!==sim.route[0]){
     const sub=done===4?'Без ДТП '+Math.min(68,Math.round(sim.safe*.45))+'/68 м':foods[done];
-    text('bonus',places[target.id]+' · '+sub+(practice?' · тренировка':' · +10 000 🥚'));
+    text('bonus',places[target.id]+' · '+sub+rewardHint());
   }
   if($('hint').hidden!==(tip<=0))$('hint').hidden=tip<=0;
 }
@@ -810,7 +938,7 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(scene){handoffs.show(scene,now);requestAnimationFrame(frame);return}
   if(expanded){requestAnimationFrame(frame);return}
-  if(!document.hidden&&$('finish').hidden){elapsed+=dt;while(elapsed>=.025&&!scene&&$('finish').hidden){elapsed-=.025;step()}if(!scene)paint(now)}
+  if(sim&&!document.hidden&&$('finish').hidden){elapsed+=dt;while(elapsed>=.025&&!scene&&$('finish').hidden){elapsed-=.025;step()}if(!scene)paint(now)}
   requestAnimationFrame(frame);
 }
 boot();requestAnimationFrame(frame);

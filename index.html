@@ -2597,6 +2597,11 @@
       </div>
 
       <div class="control-block">
+        <button type="button" class="btn-secondary" id="driveReplay">JTA 7 · Пройти заново</button>
+        <p class="subtle-hint">Тест с первого заказа. Прогресс и баланс не изменятся.</p>
+      </div>
+
+      <div class="control-block">
         <label class="control-label">Выберите игрока или введите его #ID (100–999)</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="adminPlayerSelect" style="flex:1;min-width:180px;height:40px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:0 10px;font-size:0.88rem">
@@ -2945,15 +2950,18 @@
   <script>
     (()=>{
       const panel=document.getElementById('drivePanel');
-      document.getElementById('driveOpen').onclick=()=>{
-        if(panel.open)return;
+      function openDrive(preview){
+        if(panel.open || (preview && !CasinoApp.isFounder()))return;
         const frame=document.createElement('iframe');
         frame.title='JTA 7';
-        frame.src='drive.html?v=3';
+        if(preview)frame.dataset.preview='true';
+        frame.src='drive.html?v=4';
         panel.append(frame);
         panel.showModal();
         frame.focus();
-      };
+      }
+      document.getElementById('driveOpen').onclick=()=>openDrive(false);
+      document.getElementById('driveReplay').onclick=()=>openDrive(true);
       panel.onclose=()=>panel.replaceChildren();
     })();
   </script>
