@@ -476,9 +476,6 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
 .jl-option input{width:20px;height:20px;accent-color:var(--accent)}
 #historyOpenBtn{flex:none;margin:0 7px;color:var(--accent);border-radius:12px}
 #mailUnreadBadge:not(.hidden){background:#e53e4a;color:white}
-#gameShortcuts:not([hidden]){display:flex;align-items:center;gap:6px;overflow-x:auto;max-width:100%;min-width:0;color:var(--text-muted);font-size:11px;scrollbar-width:none}
-#gameShortcuts button{font:inherit;white-space:nowrap;padding:6px 9px;border-radius:12px;color:var(--text);border:1px solid var(--border);background:var(--surface-2)}
-#gameShortcuts button:first-child{color:var(--accent);font-size:16px}
 .jl-bet{flex-wrap:wrap;height:auto!important}
 .jl-bet .quick-mults{display:flex;flex:1 1 100%;width:100%;gap:5px;padding:3px 0}
 .jl-bet .quick-mults button{flex:1;padding:6px 2px;min-width:0}

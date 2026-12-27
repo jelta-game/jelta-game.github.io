@@ -205,31 +205,6 @@ document.addEventListener('DOMContentLoaded',()=>{
     refresh();
   }
 
-  const shortcuts=el('gameShortcuts'),tabs=[...document.querySelectorAll('.tab-btn[data-tab]')];
-  let recent=local('recent',[]);
-  function drawGames(){
-    const active=tabs.find(b=>b.classList.contains('active'));if(!active)return;
-    shortcuts.hidden=active.dataset.section==='bank';
-    shortcuts.replaceChildren();
-    for(const key of recent){
-      const tab=tabs.find(b=>b.dataset.tab===key);
-      if(!tab||tab.dataset.section==='bank'||tab.hidden)continue;
-      const button=document.createElement('button');
-      button.textContent='↺ '+tab.textContent.trim();
-      button.onclick=()=>{
-        if(tab.dataset.section!==active.dataset.section)document.querySelector('.mode-half[data-mode="'+tab.dataset.section+'"]')?.click();
-        tab.click();tab.scrollIntoView({block:'nearest',inline:'center'});
-      };
-      shortcuts.append(button);
-    }
-    if(!recent.length)shortcuts.hidden=true;
-  }
-  window.addEventListener('jelta:tabchange',drawGames);
-  window.addEventListener('jelta:played',e=>{
-    if(!e.detail)return;
-    recent=[e.detail,...recent.filter(k=>k!==e.detail)].slice(0,3);set('recent',recent);drawGames();
-  });
-  drawGames();
   const hist=el('historyOpenBtn');
   document.querySelector('.balance-group').append(hist);
   hist.title='История игр';
