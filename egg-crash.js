@@ -180,7 +180,7 @@
     const coinStake = Math.floor((bal * betPct) / 100);
     const st = CasinoApp.getState();
     const nftItems = st.nfts.filter(x => {
-      if (x.protected || !selectedNftUids.has(x.uid)) return false;
+      if (!selectedNftUids.has(x.uid)) return false;
       const d = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(x.id) : null;
       return d && !isLimitedNft(d);
     });

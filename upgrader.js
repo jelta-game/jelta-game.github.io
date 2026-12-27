@@ -84,7 +84,7 @@
     const st = CasinoApp.getState();
     const coinBet = Math.max(0, Math.floor(Number(betInput?.value) || 0));
     const srcItems = st.nfts.filter(x => {
-      if (x.protected || !selectedSourceUids.has(x.uid)) return false;
+      if (!selectedSourceUids.has(x.uid)) return false;
       const d = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(x.id) : null;
       return d && !isLimitedNft(d);
     });

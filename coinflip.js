@@ -202,7 +202,7 @@
 
     if (stakeMode === 'nft') {
       const st = CasinoApp.getState();
-      const picked = (st.nfts || []).filter(x => !x.protected && selectedNftUids.has(x.uid));
+      const picked = (st.nfts || []).filter(x => selectedNftUids.has(x.uid));
       if (picked.length === 0) {
         CasinoApp.toast('Выберите хотя бы одно NFT-яйцо для ставки!', 'error');
         return;

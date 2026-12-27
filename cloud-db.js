@@ -491,7 +491,7 @@
     const pinnedIds = (st.profile.pinnedNfts || [])
       .map(uid => st.nfts.find(x => x.uid === uid)?.id)
       .filter(Boolean)
-      .slice(0, 3);
+      .slice(0, 1);
     const ts = Number(st.updatedAt) || Date.now();
     const resolvedNick = resolveDisplayNick(st.profile.nick, shortId);
     // Keep cloud payload lightweight so uploads finish fast even with 1000+ NFTs
@@ -547,9 +547,9 @@
   }
 
   function localAssets(st) {
-    const profilePins = (st.profile.pinnedNfts || []).slice(0,6)
+    const profilePins = (st.profile.pinnedNfts || [])
       .map(uid => st.nfts.find(item => item && item.uid === uid))
-      .filter(item => item && !isStudioItem(item))
+      .filter(item => item && !isStudioItem(item)).slice(0,1)
       .map(item => ({id:item.id,serial:Number(item.serial)||0}));
     const ownedNfts = (st.nfts || []).filter(x => x && x.id&&!isStudioItem(x)).map(x => ({
       id: x.id, serial: Number(x.serial) || 0, ...(x.backdropId ? { backdropId: x.backdropId } : {})
@@ -1610,7 +1610,7 @@
 
       const amt = Math.max(0, Math.floor(Number(transferAmountInput?.value) || 0));
       const nftItems = st.nfts.filter(x => {
-        if (x.protected || !selectedTransferNftUids.has(x.uid)) return false;
+        if (!selectedTransferNftUids.has(x.uid)) return false;
         const d = window.CasinoNFTs?.getNftDef(x.id);
         if (!d) return false;
         if (d.custom && (x.soulbound || !(CasinoApp.isFounder && CasinoApp.isFounder()))) return false;
@@ -1860,7 +1860,7 @@
     const st = CasinoApp.getState();
     const isFounder = Boolean(CasinoApp.isFounder && CasinoApp.isFounder());
     const eggsVal = Math.max(0, Math.floor(Number(promoEggsInput?.value) || 0));
-    const nftItem = selectedPromoNftUid ? st.nfts.find(x => !x.protected&&x.uid === selectedPromoNftUid) : null;
+    const nftItem = selectedPromoNftUid ? st.nfts.find(x => x.uid === selectedPromoNftUid) : null;
     const nftDef = nftItem ? window.CasinoNFTs?.getNftDef(nftItem.id) : null;
     const rawUses = promoMaxUsesInput && promoMaxUsesInput.value !== '' ? Math.floor(Number(promoMaxUsesInput.value)) : 1;
     let maxUses = Math.max(1, Math.min(100000, isNaN(rawUses) || rawUses < 1 ? 1 : rawUses));
@@ -1884,7 +1884,7 @@
     const st = CasinoApp.getState();
     const items=st.nfts.filter(item=>{
       const def=CasinoNFTs.getNftDef(item.id);
-      return !item.protected&&def&&(!def.custom||(!item.soulbound&&CasinoApp.isFounder?.()));
+      return def&&(!def.custom||(!item.soulbound&&CasinoApp.isFounder?.()));
     });
     if(!items.some(x=>x.uid===selectedPromoNftUid))selectedPromoNftUid=null;
     CasinoNFTs.renderStakePicker(promoNftPicker,items,new Set([selectedPromoNftUid]),()=>false,false,uid=>{
@@ -2373,7 +2373,7 @@
             const dt = chatTimeFormat.format(new Date(m.t || Date.now()));
             const avHtml = window.CasinoNFTs?.renderAvatarSVG ? window.CasinoNFTs.renderAvatarSVG(chatAvId, 26) : '🥚';
             const chatPinnedIds = Array.isArray(m.pinnedNftIds)
-              ? m.pinnedNftIds.slice(0, 3)
+              ? m.pinnedNftIds.slice(0, 1)
               : (m.pinnedNftId ? [m.pinnedNftId] : []);
             const nftHtml = chatPinnedIds.map(nid => {
               const nftDef = window.CasinoNFTs?.getNftDef(nid);
@@ -2462,7 +2462,7 @@
     const pinnedNftIds = (st.profile.pinnedNfts || [])
       .map(uid => st.nfts.find(x => x.uid === uid)?.id)
       .filter(Boolean)
-      .slice(0, 3);
+      .slice(0, 1);
     const pinnedNftId = pinnedNftIds[0] || null;
     const msgId = `m_${now}_${Math.random().toString(36).slice(2, 6)}`;
     chatInput.value = '';
@@ -2598,7 +2598,7 @@
     const pins = Array.isArray(prof.profilePins) ? prof.profilePins :
       (Array.isArray(prof.pinnedIds) ? prof.pinnedIds.map(id=>({id})) : []);
     const used = new Set();
-    for (const pin of pins.slice(0,6)) {
+    for (const pin of pins) {
       const item = owned.find(x => x.id === pin?.id && !used.has(x) &&
         (pin.serial == null || Number(pin.serial) === (Number(x.serial)||0)));
       const def = item && window.CasinoNFTs?.getNftDef(item.id);
@@ -2611,6 +2611,7 @@
       btn.innerHTML = CasinoNFTs.renderNftSVG(def,44);
       btn.onclick = () => CasinoNFTs.openHoloInspector(def,Number(item.serial)||0,item.backdropId||null);
       container.append(btn);
+      break;
     }
   }
   const profileEdit = document.getElementById('pubProfSettingsBtn');
@@ -2726,7 +2727,7 @@
               <div class="pub-prof-kpi"><div class="pub-prof-kpi-lbl">NFT</div><div class="pub-prof-kpi-val">${CasinoApp.formatNum(nftWorth)}</div></div>
             </div>
             <small>${Number(prof.createdAt)>0?'В игре с '+new Date(+prof.createdAt).toLocaleDateString('ru-RU'):''}${prof.hideStats&&!isMe?'':' · Игр '+CasinoApp.formatNum(prof.gamesPlayed||0)}</small>
-            ${isMe?'<p class="subtle-hint">Зажми яйцо для перемещения. Звезда закрепит его у аватарки.</p>':'<div class="jl-gifts"><button data-gift>Подарить</button><button data-pay>Перевести</button><button data-barter>Предложить обмен</button></div>'}
+            ${isMe?'<p class="subtle-hint">Зажми яйцо для перемещения.</p>':'<div class="jl-gifts"><button data-gift>Подарить</button><button data-pay>Перевести</button><button data-barter>Предложить обмен</button></div>'}
             ${badges?'<div class="studio-badges" aria-label="Эксклюзивные аватарки">'+badges+'</div>':''}
           </div>
         `;
@@ -2789,29 +2790,19 @@
               });
               const tile=document.createElement('div');tile.className='jl-profile-tile';
               tile.append(card);
-              const action=document.createElement('button');action.type='button';
               if(isMe){
                 const st=CasinoApp.getState();
                 const original=st.nfts.find(x=>x.id===it.id&&Number(x.serial)===Number(it.serial));
                 if(!original)continue;
                 tile.dataset.uid=original.uid;card.jlItem=original;
                 if(original.unseen)card.insertAdjacentHTML('beforeend','<small class="jl-ribbon">Новое</small>');
-                const paint=()=>{
-                  const on=(st.profile.pinnedNfts||[]).includes(original.uid);
-                  action.textContent=on?'★':'☆';action.ariaLabel=on?'Открепить':'Закрепить у аватарки';
-                  action.setAttribute('aria-pressed',String(on));
-                };
-                action.className='jl-pin';paint();
-                action.onclick=()=>{
-                  CasinoNFTs.togglePin(original);paint();
-                  const floats=pubProfHeroEl.querySelector('.profile-floats');
-                  floats.replaceChildren();showProfilePins(floats,localAssets(st),owned);
-                };
               }else{
-                action.className='jl-offer';action.textContent='Оффер';
+                const action=document.createElement('button');action.type='button';
+                action.className='jl-offer';action.disabled=CasinoNFTs.isHolidayLimited(it.id);action.textContent=action.disabled?'Лимитка':'Оффер';
                 action.onclick=()=>CasinoNFTs.openOfferModal({def,serial:Number(it.serial)||0,ownerNick:dispNick,ownerSid:sid,backdropId:it.backdropId});
+                tile.append(action);
               }
-              tile.append(action);frag.append(tile);
+              frag.append(tile);
             }
             cursor = end;
             if (cursor < owned.length) {

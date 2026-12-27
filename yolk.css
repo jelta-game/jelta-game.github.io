@@ -362,12 +362,7 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
   width:clamp(35px,11vw,48px); aspect-ratio:1; padding:0; cursor:pointer; pointer-events:auto;
   animation:profileBob 3.8s ease-in-out infinite alternate; animation-delay:var(--delay,0s) }
 .profile-float svg { width:100%; height:auto; max-height:100% }
-.profile-float:nth-child(odd) { left:calc(50% - clamp(96px,29vw,122px)) }
-.profile-float:nth-child(even) { right:calc(50% - clamp(96px,29vw,122px)); --delay:-2s }
-.profile-float:nth-child(-n+2) { top:-6% }
-.profile-float:nth-child(3) { left:3%; top:31%; --delay:-1s }
-.profile-float:nth-child(4) { right:3%; top:31%; --delay:-3s }
-.profile-float:nth-child(n+5) { bottom:-6%; animation-duration:3.1s }
+.profile-float:only-child { left:calc(50% + 58px); top:32% }
 #pubProfHero:has(.profile-float)::before,#pubProfHero:has(.profile-float)::after { display:none }
 @keyframes profileBob {
   from { transform:translateY(-3px) rotate(-6deg) }
@@ -414,7 +409,7 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
 #jlSheet button{color:inherit;background:var(--surface-2);border:none;font:inherit;border-radius:12px;padding:12px;min-height:42px}
 #jlSheet section{display:grid;overflow:auto;gap:4px;overscroll-behavior:contain}
 #jlSheet section button{justify-content:flex-start;text-align:left;font-size:14px}
-#jlSheet button[aria-pressed=true],#marketStars[aria-pressed=true],.jl-pin[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#jlSheet button[aria-pressed=true],#marketStars[aria-pressed=true]{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 #jlSheet button[aria-pressed=true]:after{content:'✓';margin-left:auto}
 #jlSheet i{height:24px;width:24px;border-radius:50%;border:1px solid var(--border-strong)}
 .jl-total{font-weight:750;color:var(--accent);padding:10px 0}
@@ -434,9 +429,7 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
 #nftShopGrid .shop-qty-slider{grid-column:1/-1;grid-row:2;width:100%;min-width:0}
 #nftShopGrid .shop-qty-val{grid-column:2;grid-row:1;min-width:0;font-size:10px}
 #nftShopGrid .shop-qty-step{min-width:0;width:100%;height:28px}
-#nftInventoryGrid .nft-card:has(.jl-lock){padding-top:30px}
-#nftInventoryGrid .jl-lock,.jl-pin,.jl-star{border:none;background:var(--surface-2);border-radius:10px;color:var(--accent);font-size:18px;padding:0;width:30px;height:30px;z-index:3;cursor:pointer}
-#nftInventoryGrid .jl-lock,.jl-pin{position:absolute;top:3px;right:3px;font-size:14px}
+.jl-star{border:none;background:var(--surface-2);border-radius:10px;color:var(--accent);font-size:18px;padding:0;width:30px;height:30px;z-index:3;cursor:pointer}
 #nftModal .nft-card small.jl-ribbon,.jl-ribbon{position:absolute;z-index:2;left:0;top:7px;border-radius:0 6px 6px 0;background:#ffd255;color:#45210a;font:800 10px/16px sans-serif;padding:1px 5px;pointer-events:none}
 #nftModal .nft-explorer-list{height:auto;max-height:none;min-height:0;overflow:visible;padding:0 0 24px;min-width:0}
 #nftModal .nft-exp-row{flex:none;min-width:0;height:auto;max-height:none;padding:10px;overflow-wrap:anywhere}
@@ -465,7 +458,6 @@ html #publicProfileModal #pubProfHero.custom-profile-color {
 .jl-moving{opacity:.35}
 .jl-target{outline:2px dashed var(--accent);border-radius:12px}
 .jl-ghost{width:84px;position:fixed;left:0;top:0;pointer-events:none;z-index:99999;filter:drop-shadow(0 6px 7px #0006)}
-.jl-ghost .jl-pin{display:none}
 #pubProfHero .pub-prof-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #pubProfHero .pub-prof-kpi{min-width:0;padding:8px 2px;overflow-wrap:anywhere}
 #pubProfHero .pub-prof-kpi-val{font-size:12px;white-space:normal}
@@ -496,7 +488,6 @@ html:not(.jlLite) .game-panel.active{animation:jlIn .14s ease-out}
   #nftModal .nft-exp-row button{white-space:normal;min-width:0}
 }
 
-#nftModal #nftInventoryGrid .nft-card:has(.jl-lock){padding-top:37px!important}
 #nftModal #nftInventoryGrid .nft-card>.nft-rarity-tag{position:static!important;transform:none!important;line-height:1.28}
 #pubProfNftGrid .jl-profile-tile .pub-prof-nft-card{padding-top:34px}
 #pubProfNftGrid .jl-profile-tile .pub-prof-nft-ser{left:3px;right:auto;top:3px;width:auto;max-width:60%;padding:2px}
@@ -520,3 +511,9 @@ html:not(.jlLite) .game-panel.active{animation:jlIn .14s ease-out}
 .yolk .toast-container{z-index:5000;pointer-events:none}
 .yolk .toast{border-radius:16px;box-shadow:0 6px 24px #10080438;padding:12px 15px;overflow-wrap:anywhere}
 #pubProfHero .jl-gifts button{color:var(--text);background:var(--surface-2)}
+
+/* Keep native wheel, keyboard and touch scrolling. */
+html,html body,html body * { scrollbar-width:none!important; scrollbar-gutter:auto!important; -ms-overflow-style:none }
+html::-webkit-scrollbar,body::-webkit-scrollbar,body *::-webkit-scrollbar { display:none!important;width:0!important;height:0!important }
+
+#nftModal #nftInventoryGrid .nft-card:has(.jl-ribbon){padding-top:29px}

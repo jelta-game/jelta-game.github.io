@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   let drag,blockUntil=0;
   function start(e){
     const tile=e.target.closest('.jl-profile-tile[data-uid]');
-    if(!tile||e.target.closest('.jl-pin')||e.button>0||e.touches?.length>1||drag)return;
+    if(!tile||e.button>0||e.touches?.length>1||drag)return;
     const point=e.touches?.[0]||e;
     const d=drag={tile,x:point.clientX,y:point.clientY};
     d.timer=setTimeout(()=>{

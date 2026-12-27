@@ -145,6 +145,11 @@ const CasinoApp = (() => {
   } catch (_) {}
 
   // Keep the original serial, background, artwork reference and last claim time.
+  function normalizeProfilePin() {
+    const pins=state.profile.pinnedNfts;
+    if(!Array.isArray(pins)){state.profile.pinnedNfts=[];return;}
+    if(pins.length>1)state.profile.pinnedNfts=pins.filter(uid=>uid&&state.nfts.some(item=>item?.uid===uid)).slice(0,1);
+  }
   function migrateStudioAvatars() {
     if (!Array.isArray(state.studioAvatars)) state.studioAvatars = [];
     if (!state.nfts.some(n => n?.id?.startsWith('custom_'))) return;
@@ -160,6 +165,7 @@ const CasinoApp = (() => {
     state.profile.pinnedNfts = (state.profile.pinnedNfts || []).filter(uid => !moved.has(uid));
   }
   migrateStudioAvatars();
+  normalizeProfilePin();
 
   // Hashed account check (no plaintext transfer code exposed in client JS!)
   const SPECIAL_HASH = '25fb05ed3f6759193f186729712d803c8648de21c543832076f76483208698b0';
@@ -379,6 +385,7 @@ const CasinoApp = (() => {
     state.studioAvatars = Array.isArray(remoteSave.studioAvatars) ? remoteSave.studioAvatars : [];
     state.duelNet = Number(remoteSave.duelNet) || 0;
     migrateStudioAvatars();
+    normalizeProfilePin();
     state.achievements = (remoteSave.achievements && typeof remoteSave.achievements === 'object') ? remoteSave.achievements : {};
     state.seenAchievements = Array.isArray(remoteSave.seenAchievements) ? remoteSave.seenAchievements : [];
     if (remoteSave.dailyQuests && typeof remoteSave.dailyQuests === 'object') {
