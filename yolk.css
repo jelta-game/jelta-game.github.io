@@ -537,3 +537,11 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,body *::-webkit-scrollbar { disp
 .album-editor label:has(:checked){background:#ffbc3626;border-radius:12px}
 .album-editor input:first-child:not([type=checkbox]){width:100%;box-sizing:border-box}
 .album-editor footer{justify-content:flex-end}
+
+#driveOpen{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid #ad89ed;border-radius:11px;background:linear-gradient(160deg,#653a99,#252045);cursor:pointer}
+#driveOpen:active{transform:scale(.92)}
+#drivePanel[open]{display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;background:#111429}
+#drivePanel iframe{width:100%;height:100%;display:block;border:0}
+html:has(#drivePanel[open]){overflow:hidden}
+@media(max-width:440px){.top-bar-left .brand-wordmark{display:none!important}}
+

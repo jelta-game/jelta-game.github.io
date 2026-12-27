@@ -2920,6 +2920,7 @@
     }).catch(()=>{});
   }
   window.CasinoCloud = {
+    refreshJtaMail:()=>fetchMail(false,{full:true}),
     notifyGameEvent,
     openPlayerProfile: openPublicPlayerProfile,
     now: serverNow,
