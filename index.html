@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="styles.css?v=rtp100b" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
-  <link rel="stylesheet" href="yolk.css?v=drive30" />
+  <link rel="stylesheet" href="yolk.css?v=city31" />
   <script src="yolk.js?v=clean29"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
@@ -158,13 +158,7 @@
           <div class="brand-wordmark">
             <span class="brand-name">JELTA</span>
           </div>
-          <button type="button" id="driveOpen" aria-label="JTA 7 — поездка по городу" title="JTA 7">
-            <svg width="32" height="31" viewBox="0 0 32 35" fill="none" aria-hidden="true">
-              <g transform="translate(0,-2)"><path d="M3 12h26M6 9h20M10 6h12" stroke="#fd8e9e" stroke-width="2" stroke-linecap="round"/>
-              <path d="M3 22v-6l4-2 3-5h12l3 5 4 2v6h-3v2h-4v-2H10v2H6v-2z" fill="#73f5ee" stroke="#221844" stroke-width="1.5"/>
-              <path d="M9 14l2-4h10l2 4zM11 19h10v2H11z" fill="#251c48"/><path d="M5 17h5m12 0h5" stroke="white" stroke-width="2"/></g><text x="16" y="31" font-size="9" font-family="Arial" font-weight="1000" font-style="italic" text-anchor="middle" fill="#fff">JTA 7</text>
-            </svg>
-          </button>
+          
         </div>
 
         <button type="button" class="profile-pill" id="profileOpenBtn" title="Профиль, аватар и закреплённые NFT">
@@ -206,10 +200,17 @@
         <div class="season-actions">
         <button type="button" class="ny-wheel-hero-btn" id="dailyOpenBtn" title="Новогоднее ежедневное колесо" aria-label="Новогоднее ежедневное колесо">
           <span class="ny-wh-ico">🎄</span>
-          <span class="ny-wh-txt">Колесо</span>
+          <span class="ny-wh-txt"></span>
           <span class="icon-counter hidden" id="dailyReadyBadge">!</span>
         </button>
 
+        <button type="button" id="driveOpen" aria-label="JTA 7 — поездка по городу" title="JTA 7">
+            <svg width="32" height="31" viewBox="0 0 32 35" fill="none" aria-hidden="true">
+              <g transform="translate(0,-2)"><path d="M3 12h26M6 9h20M10 6h12" stroke="#fd8e9e" stroke-width="2" stroke-linecap="round"/>
+              <path d="M3 22v-6l4-2 3-5h12l3 5 4 2v6h-3v2h-4v-2H10v2H6v-2z" fill="#73f5ee" stroke="#221844" stroke-width="1.5"/>
+              <path d="M9 14l2-4h10l2 4zM11 19h10v2H11z" fill="#251c48"/><path d="M5 17h5m12 0h5" stroke="white" stroke-width="2"/></g><text x="16" y="31" font-size="9" font-family="Arial" font-weight="1000" font-style="italic" text-anchor="middle" fill="#fff">JTA 7</text>
+            </svg>
+          </button>
         <button type="button" class="nova-shortcut" id="desktopStore">Косметика</button>
         <button type="button" disabled hidden style="display:none!important" class="kaneki-event-btn theme-gojo hidden" id="kanekiEventBtn" title="Последний розыгрыш 27 декабря в 12:00 МСК" aria-label="Финал колеса 27 декабря в 12:00 МСК">
           <img class="kaneki-btn-art" id="kanekiBtnArt" src="natsuki-gudetama.jpg" alt="" />
@@ -2948,7 +2949,7 @@
         if(panel.open)return;
         const frame=document.createElement('iframe');
         frame.title='JTA 7';
-        frame.src='drive.html?v=1';
+        frame.src='drive.html?v=2';
         panel.append(frame);
         panel.showModal();
         frame.focus();

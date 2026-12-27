@@ -12,7 +12,7 @@ button{cursor:pointer;min-width:42px;min-height:44px}
 #job{flex:1;min-width:0;padding:9px 13px}
 b{color:#7dfade;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;display:block;margin-bottom:3px}
 #route{font-size:clamp(11px,3.55vw,15px)}
-#info{top:calc(max(12px,env(safe-area-inset-top)) + 84px);justify-content:space-between;align-items:flex-start;pointer-events:none}
+#info{top:calc(max(12px,env(safe-area-inset-top)) + 84px);justify-content:flex-end;align-items:flex-start;pointer-events:none}
 #speed{font-variant-numeric:tabular-nums;font-weight:800;font-size:19px;text-align:right}
 small{display:block;font-size:11px;color:#c3cae2;font-weight:500}
 footer{bottom:max(18px,env(safe-area-inset-bottom));justify-content:space-between}
@@ -32,13 +32,23 @@ i{display:inline-block;font:1000 italic 16px/1 Arial;letter-spacing:-.7px;color:
 #job{background:linear-gradient(125deg,#22183bf5,#0f203afa);border-top-color:#8777ad}
 #speed{background:#12162cdd;border-top:2px solid #72dfef}#km{font-style:italic;font-size:23px}#clock{font-size:13px;color:#7dfade}
 #hint{border:1px solid #ffda5366;color:#ffdf91}
+#mapBtn{position:absolute;padding:0;top:max(99px,calc(env(safe-area-inset-top) + 88px));left:max(3%,calc(50% - 325px));width:106px;overflow:hidden;box-shadow:0 6px 12px #08061f44}
+#radar{width:100%;height:auto}
+#mapBtn span{display:none}
+#mapBtn.expanded{width:min(94vw,80dvh);left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;box-shadow:0 0 0 100vmax #0b0b21c9}
+#mapBtn.expanded span{display:block;padding:9px}
+#skip{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:16px;z-index:9}
+body.cinematic :is(footer,#info,#mapBtn,#hint,#job,#finish,#newJob){display:none!important}
+#finish{z-index:7}
+body:has(#finish:not([hidden])) :is(#mapBtn,footer,#info,#hint,#job){visibility:hidden}
+@media(max-height:500px){#mapBtn{width:72px;top:78px}}
 </style>
-<canvas></canvas>
-<header><button id="leave" aria-label="Выйти">✕</button><div id="job"><b><i>JTA <em>7</em></i> &nbsp; Курьер · <span id="score">0 / 6</span></b><span id="route"></span><small id="bonus"></small></div><button id="reset" title="Вернуть машину на дорогу" aria-label="Вернуть машину на дорогу">SOS</button></header>
-<div id="info"><div></div><div id="speed"><span id="km">0</span> <small>км/ч</small><span id="clock">0:00</span></div></div>
+<canvas></canvas><button id="skip" hidden>Пропустить ›</button>
+<header><button id="leave" aria-label="Выйти">✕</button><div id="job"><b><i>JTA <em>7</em></i> &nbsp; Курьер · <span id="score">1 / 10</span></b><span id="route"></span><small id="bonus"></small></div><button id="newJob" hidden>Заказ</button></header>
+<button id="mapBtn" aria-label="Открыть карту города"><canvas id="radar" width="240" height="240"></canvas><span>× Свернуть</span></button><div id="info"><div id="speed"><span id="km">0</span> <small>км/ч</small></div></div>
 <div id="hint">Зажми газ и доедь до жёлтой метки</div>
 <footer><div><button data-key="l" aria-label="Влево">‹</button><button data-key="r" aria-label="Вправо">›</button></div><div><button data-key="b" aria-label="Тормоз и задний ход">ТОРМ<br>R</button><button id="gas" data-key="g">ГАЗ</button></div></footer>
-<div id="finish" hidden><article><b>Смена завершена</b><h2>Подарки доставлены!</h2><p id="result"></p><p id="prize"></p><button id="retry" hidden>Повторить</button><button id="again">Новый маршрут</button><button id="free">Кататься</button></article></div>
+<div id="finish" hidden><article><b>JTA 7 · Доставка</b><h2>Подарки доставлены!</h2><p id="result"></p><p id="prize"></p><button id="retry" hidden>Повторить</button><button id="again">Новый маршрут</button><button id="free">Кататься</button></article></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -83,7 +93,6 @@ function tree(x,y){
   }
   c.restore();
 }
-const signs=['MOTEL','JELTA','КАТОК','NOVA','АРКАДА','ПОРТ','КЛУБ','КИНО'];
 const palette=['#fe508d','#41ffdc','#ffbd55','#bd78ff'];
 function building(x,y,W,H,i){
   const neon=palette[i%4];
@@ -123,66 +132,92 @@ function building(x,y,W,H,i){
     glow(x+W/2,y+H-17,69,neon+'77');
     box(x+W/2-49,y+H-34,98,26,neon,5);
     box(x+W/2-48,y+H-33,96,24,'#19152f',4);
-    c.shadowBlur=14;c.shadowColor=neon;label(signs[i%8],x+W/2,y+H-15,16,neon);c.shadowBlur=0;
+    c.shadowBlur=14;c.shadowColor=neon;label(places[i].toUpperCase(),x+W/2,y+H-16,Math.min(14,122/places[i].length),neon);c.shadowBlur=0;
   }
 }
-function block(i){
-  const tile=document.createElement('canvas');tile.width=tile.height=S*2;c=tile.getContext('2d');c.scale(2,2);
-  box(0,0,S,S,'#1b2036');
-  for(let k=0;k<4;k++){
-    c.save();c.translate(150,150);c.rotate(k*Math.PI/2);c.translate(-150,-150);
-    for(let n of [12,26,34])box(n,0,4,300,'#090e2138');
-    box(42,65,1,170,'#989fbe77');
-    for(let n=0;n<2000;n++)box(Math.random()*48,Math.random()*300,Math.random()*2,1,Math.random()>.5?'#b4d7ff13':'#090c171c');
-    for(let n=0;n<180;n++)dot(48-Math.random()*4,59+Math.random()*182,Math.random()*1.7,'#c7e9ff6b');
-    c.restore();
-  }
-  for(let j=76;j<240;j+=40){
-    box(j,0,20,2,'#d7ad72');box(0,j,2,20,'#d7ad72');
-    box(j,S-1,20,1,'#d7ad72');box(S-1,j,1,20,'#d7ad72');
-  }
-  for(const a of [54,238])for(let j=4;j<44;j+=10){
-    for(const n of [j,S-j-6]){box(a,n,9,5,'#adb9d6');box(n,a,5,9,'#adb9d6')}
-  }
-  box(47,47,206,206,'#aabbda',19);box(50,50,200,200,'#4c587b',17);
-  for(let n=64;n<=236;n+=10)for(let k of [50,238]){box(n,k,.6,12,'#232b48');box(k,n,12,.6,'#232b48')}
-  box(62,62,176,176,'#8fa6c9',10);
-  for(let n=0;n<620;n++)dot(68+Math.random()*163,68+Math.random()*163,Math.random()*2,'#d7f0ff52');
-  if(i===2){
-    box(68,68,164,164,'#829dc5',16);
-    dot(150,150,62,'#ddf5ff');dot(150,150,56,'#5aa6ce');dot(150,150,51,'#8dddf4');
-    label('КАТОК',150,155,15,'#3479a5');
-    for(let j=84;j<230;j+=34){tree(j,82);tree(j,222)}
-  }else if(i%2){
-    building(77,80,146,132,i);
-    for(let j=0;j<4;j++)tree(94+j*37,231);
-  }else{
-    building(76,72,148,80,i);
-    building(78,172,78,50,i+1);tree(187,188);tree(212,217);
-  }
-  for(let j=76;j<230;j+=12)dot(j,54,2,palette[(i+j/4)%4]);
-  for(let [x,y] of [[57,62],[243,239]]){
-    const g=c.createRadialGradient(x,y,1,x,y,43);g.addColorStop(0,'#ffcf8477');g.addColorStop(1,'#ffce7000');
-    dot(x,y,43,g);dot(x,y,4,'#fff6b8');
-  }
-  c.globalCompositeOperation='screen';
-  for(let k=0;k<4;k++){
-    c.save();c.translate(150,150);c.rotate(k*Math.PI/2);c.translate(-150,-150);
-    const tint=palette[(i+k)%4];
-    glow(45,135,105,tint+'38');
-    for(let n=0;n<310;n++){
-      const len=Math.random();
-      box(45-43*len,135+(Math.random()-.5)*(62+len*60),Math.random()*1.5,Math.random()*12,tint+(len>.5?'0c':'22'));
+const places=['Маяк','Верфь','Терминал','Порт','Склады','Пирс',
+  'Мотель','Полярис','Северный сад','Музей','Университет','Театр',
+  'Яхт-клуб','Арена','Кино','Каток','Аркада','Банк',
+  'Океанариум','Сакура','Рынок','Кафе','Нова','Отель',
+  'Вокзал','Оранжерея','Парк','Джем','Студия','Салон',
+  'Ангар','Гараж','Депо','Башня','Кондитерская','Аэропорт'];
+const city=jtaRun(0).city,margin=70,world=document.createElement('canvas');
+function buildCity(){
+  const {cols,rows,half,edge,corner,lots,E}=city;
+  world.width=world.height=E+2*margin;
+  c=world.getContext('2d');c.translate(margin,margin);
+  box(-margin,-margin,world.width,world.height,'#173459');
+  box(-edge-4,-edge-4,E+2*edge+8,E+2*edge+8,'#b4d7ed',4);
+  box(-edge,-edge,E+edge*2,E+edge*2,'#1b2036');
+  for(let n=0;n<96000;n++)box(Math.random()*1910-edge,Math.random()*1910-edge,2,1,n%2?'#abbfef14':'#090c171c');
+  function street(lines,intersections){
+    for(const x of lines){
+      for(const d of [-33,-16,13,30])box(x+d,-edge,4,E+edge*2,'#080c1a30');
+      for(let j=1;j<intersections.length;j++){
+        const a=intersections[j-1]+half,b=intersections[j]-half;
+        for(const y of [a+6,b-15])for(let n=-42;n<=42;n+=10)box(x+n,y,5,9,'#aabbcf');
+        for(let y=a+25;y<b-32;y+=36)box(x-1,y,2,17,'#e1ba76');
+        for(const d of [-46,45])box(x+d,a+10,1,b-a-20,'#bfc9ea90');
+      }
     }
-    for(let n=65;n<237;n+=13){
-      const color=palette[(n+i)%4];
-      glow(52,n,8,color+'99');dot(52,n,1.3,'#fffada');
+  }
+  street(cols,rows);c.save();c.transform(0,1,1,0,0,0);street(rows,cols);c.restore();
+  lots.forEach(({x,y,right,bottom},i)=>{
+    const W=right-x,H=bottom-y,tint=palette[i%4],mx=W/2,my=H/2;
+    c.save();c.translate(x,y);
+    box(0,0,W,H,'#aecde4',corner);box(3,3,W-6,H-6,'#4e5e79',corner-3);
+    for(let n=18;n<W-16;n+=10)for(let k of [3,H-13])box(n,k,1,10,'#293657');
+    for(let n=18;n<H-16;n+=10)for(let k of [3,W-13])box(k,n,10,1,'#293657');
+    box(13,13,W-26,H-26,'#869bb9',9);
+    for(let n=0;n<360;n++)dot(17+Math.random()*(W-34),17+Math.random()*(H-34),Math.random()*2,'#d7f0ff52');
+    c.save();c.beginPath();c.rect(11,11,W-22,H-22);c.clip();
+    if([8,19,25,26].includes(i)){
+      box(14,14,W-28,H-28,'#387080',10);
+      box(20,my-9,W-40,18,'#c1def7');box(mx-9,15,18,H-30,'#c1def7');
+      for(let a=35;a<W-23;a+=34)for(let b=37;b<H-22;b+=38)
+        if(Math.abs(a-mx)>18&&Math.abs(b-my)>22)tree(a,b);
+      dot(mx,my,29,'#142d52');glow(mx,my,40,tint);tree(mx,my);
+    }else if(i===15||i===13||i===18){
+      box(24,22,W-48,H-44,'#e1f4ff',53);
+      box(29,27,W-58,H-54,i===13?'#337269':i===15?'#66bad6':'#21507e',48);
+      for(const r of [16,34]){c.strokeStyle='#e3faffaa';c.lineWidth=2;dot(mx,my,r,'#ffffff11');c.stroke()}
+      if(i!==18)box(mx-1,27,2,H-54,'#ffffffbb');
+      else for(let j=0;j<20;j++)dot(55+Math.random()*(W-110),60+Math.random()*(H-120),3,'#b3ecff');
+    }else if(i<6||i===12||i===35){
+      box(14,14,W-28,H-28,i===35?'#394864':'#214562',8);
+      if(i===35){
+        dot(mx,my,48,'#182842');c.lineWidth=4;c.strokeStyle='#fff3c1';c.stroke();label('H',mx,my+13,42,'#fff3c1');
+      }else if(i===0){
+        dot(mx,my,58,'#89b2cd');dot(mx,my,33,'#f1f5fe');dot(mx,my,26,'#e56173');glow(mx,my,80,'#ffd77d');dot(mx,my,14,'#fff4c9');
+      }else{
+        box(18,H-65,W-36,48,'#817285');
+        for(let a=33;a<W-45;a+=46){
+          box(a,48,9,H-90,'#ac8a7a');box(a+13,58+(a%5)*8,19,58,'#e5e9fe',10);
+          box(a+16,77+(a%5)*8,13,21,tint,6);
+        }
+      }
+    }else{
+      const width=Math.min(W-50,118+(i*29)%82),height=Math.min(H-66,83+(i*17)%65);
+      const left=i%2?25:W-width-25;
+      building(left,23,width,height,i);
+      if(H-height>103)for(let a=31;a<W-66;a+=54)building(a,H-72,46,43,i+1);
+      else for(let a=34;a<W-26;a+=41)tree(a,H-26);
+      if(W-width>72)for(let b=40;b<height+15;b+=35)tree(i%2?W-32:32,b);
+    }
+    if([0,1,2,3,4,5,8,12,13,15,18,19,25,26,35].includes(i)){
+      box(mx-53,H-43,106,22,'#171b34eb',7);label(places[i],mx,H-27,12,'#fdeddf');
     }
     c.restore();
-  }
-  c=ctx;return tile;
+    for(let n=21;n<W-18;n+=12)dot(n,7,2,palette[(i+(n-21)/12)%4]);
+    c.globalCompositeOperation='screen';
+    for(const [a,b] of [[10,10],[W-10,H-10]]){glow(a,b,62,'#ffc58677');dot(a,b,4,'#ffecb7')}
+    glow(mx,H,92,tint+'55');
+    for(let k=0;k<180;k++)box(mx-53+Math.random()*106,H+Math.random()*40,1,3+Math.random()*8,tint+'26');
+    c.restore();
+  });
+  c=ctx;
 }
-const tiles=signs.map((_,i)=>block(i));
+buildCity();
 let controls=new Set(),pointers=new Map(),keys=new Set();
 function updateKeys(){
   controls=new Set([...keys,...pointers.values()]);
@@ -202,28 +237,42 @@ function clearKeys(){keys.clear();pointers.clear();updateKeys()}
 onblur=clearKeys;document.onvisibilitychange=clearKeys;oncontextmenu=e=>e.preventDefault();
 function leave(){const dialog=parent.document.getElementById('drivePanel');if(dialog)dialog.close();else location.href='index.html'}
 $('leave').onclick=leave;
-function jtaRun(seed){
-  const S=300,E=1800,car={x:920,y:1220,a:0,v:0};
-  const traffic=Array.from({length:12},(_,i)=>({x:-100,y:-100,row:i%2===0,lane:(i%6+1)*S-20,dir:i<6?1:-1,pos:(i*539+92)%E,v:51+i*4}));
-  const inside=x=>Math.abs(x-Math.round(x/S)*S)<36;
-  const road=(x,y)=>x>=-32&&x<=E+32&&y>=-32&&y<=E+32&&(inside(x)||inside(y));
-  const route=[{x:920,y:950}],dt=1/40;
-  for(let i=1;i<6;i++){
-    const choices=[];
-    for(let a=1;a<6;a++)for(let b=1;b<6;b++){
-      const x=a*S+20,y=b*S+20,dist=Math.hypot(route[i-1].x-x,route[i-1].y-y);
-      if(dist>350&&dist<1050&&!route.some(p=>p.x===x&&p.y===y))choices.push({x,y,id:(a*3+b*5)%8});
-    }
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    route.push(choices[seed%choices.length]);
+function jtaRun(order=0){
+  const E=1800,car={x:920,y:1220,a:0,v:0};
+  const cols=[0,295,625,900,1270,1520,E],rows=[0,355,610,900,1200,1540,E];
+  const half=50,corner=16,edge=54,radius=14;
+  const lots=[];
+  for(let j=0;j<6;j++)for(let i=0;i<6;i++)lots.push({
+    x:cols[i]+half,y:rows[j]+half,right:cols[i+1]-half,bottom:rows[j+1]-half
+  });
+  const city={cols,rows,half,corner,edge,lots,E,radius};
+  const traffic=Array.from({length:12},(_,i)=>({x:-100,y:-100,row:i%2===0,lane:(i%2?cols:rows)[1+i%5]+(i<6?-22:22),dir:i<6?1:-1,pos:(i*539+92)%E,v:51+i*4}));
+  // Rounded curb expanded by the car radius. Test the front, middle and rear of the body.
+  const band=(lines,z)=>z<lines[1]?0:z<lines[2]?1:z<lines[3]?2:z<lines[4]?3:z<lines[5]?4:5;
+  function clear(x,y){
+    if(x<radius-edge||x>E+edge-radius||y<radius-edge||y>E+edge-radius)return false;
+    const b=lots[band(rows,y)*6+band(cols,x)];
+    const dx=Math.max(0,b.x+corner-x,x-b.right+corner);
+    const dy=Math.max(0,b.y+corner-y,y-b.bottom+corner);
+    return dx*dx+dy*dy>=(corner+radius)**2;
   }
-  let flash=0,done=0;
+  function fits(x,y,a){
+    const dx=Math.sin(a)*11.5,dy=-Math.cos(a)*11.5;
+    return clear(x,y)&&clear(x+dx,y+dy)&&clear(x-dx,y-dy);
+  }
+  const ids=[21,15,16,23,20,9,8,13,24,28,34];
+  const route=ids.map(id=>({id,x:cols[id%6]+20,y:rows[Math.floor(id/6)]+20}));
+  route[0].y=950;
+  const dt=1/40;
+  if(order)Object.assign(car,{x:route[order].x,y:route[order].y});
+  let flash=0,done=order?1:0,safe=0;
+  let target=route[order+done];
+  for(const t of traffic){
+    if(Math.abs((t.row?car.x:car.y)-t.pos)<80)t.pos=(t.pos+150)%E;
+    t.x=t.row?t.pos:t.lane;t.y=t.row?t.lane:t.pos;
+  }
   function tick(mask){
-    const target=route[done];
-    if(mask&16){
-      car.v=0;
-      car.a=inside(car.x)?(target?.y>car.y?Math.PI:0):(target?.x>car.x?1:-1)*Math.PI/2;
-    }
+    const prev=car.a,ox=car.x,oy=car.y;
     flash-=dt;
     const acc=(mask&1)-((mask>>1)&1);
     if(acc)car.v+=dt*acc*(acc*car.v<0?430:180);
@@ -234,89 +283,273 @@ function jtaRun(seed){
       const aligned=Math.round(car.a/(Math.PI/2))*Math.PI/2;
       if(Math.abs(aligned-car.a)<.12)car.a=aligned;
     }
+    if(!fits(car.x,car.y,car.a)){
+      // Shift off the curb by at most the change in nose position while steering.
+      const ax=Math.sin(car.a)-Math.sin(prev),ay=Math.cos(prev)-Math.cos(car.a);
+      let turned=false;
+      for(const d of [11.5,-11.5]){
+        if(fits(car.x+d*ax,car.y+d*ay,car.a)){
+          car.x+=d*ax;car.y+=d*ay;turned=true;break;
+        }
+      }
+      if(!turned)car.a=prev;
+    }
     const x=car.x+car.v*Math.sin(car.a)*dt,y=car.y-car.v*Math.cos(car.a)*dt;
-    if(road(x,car.y))car.x=x;else car.v*=.89;
-    if(road(car.x,y))car.y=y;else car.v*=.89;
-    car.x=Math.round(car.x*10000)/10000;car.y=Math.round(car.y*10000)/10000;
+    for(const axis of ['x','y']){
+      const delta=(axis==='x'?x:y)-car[axis];
+      if(!delta)continue;
+      let amount=1;
+      while(amount>=.03125&&!fits(car.x+(axis==='x'?delta*amount:0),car.y+(axis==='y'?delta*amount:0),car.a))amount/=2;
+      if(amount>=.03125)car[axis]+=delta*amount;
+      if(amount<1)car.v*=.89;
+    }
+    let impact=false;
     for(const t of traffic){
+      const old=t.pos;
       t.pos=(t.pos+t.dir*t.v*dt+E+200)%(E+100)-100;
       t.x=t.row?t.pos:t.lane;t.y=t.row?t.lane:t.pos;
-      if(flash<=0&&Math.hypot(car.x-t.x,car.y-t.y)<24){
-        car.v*=-.24;flash=1.3;
+      if(Math.abs(car.x-t.x)>47||Math.abs(car.y-t.y)>47)continue;
+      let hit=false;
+      for(let offset=-11.5;offset<=11.5;offset+=11.5){
+        const dx=Math.abs(car.x-t.x+offset*Math.sin(car.a)),dy=Math.abs(car.y-t.y-offset*Math.cos(car.a));
+        if(Math.max(0,dx-(t.row?9:0))**2+Math.max(0,dy-(t.row?0:9))**2<25**2){hit=true;break}
+      }
+      if(!hit)continue;
+      t.dir=(old-(t.row?ox:oy))>=0?1:-1;
+      t.pos=old+t.dir*t.v*dt;t.x=t.row?t.pos:t.lane;t.y=t.row?t.lane:t.pos;
+      impact=true;
+    }
+    if(impact){
+      car.x=ox;car.y=oy;car.a=prev;car.v*=-.34;
+      flash=.35;safe=0;
+    }else safe+=Math.abs(car.v)*dt;
+    if(target&&Math.hypot(car.x-target.x,car.y-target.y)<47){
+      const v=car.v;
+      if(!done){
+        done=1;target=route[1];
+      }else if([Math.abs(v)<2,v>=115,v< -8,Math.abs(v)<45,safe>=150,
+                 v>0&&v<60,Math.abs(v)<2,v>=80,v< -8,Math.abs(v)<2][order]){
+        done=2;target=undefined;
       }
     }
-    if(target&&Math.hypot(car.x-target.x,car.y-target.y)<47)done++;
     return done;
   }
-  return {car,traffic,route,tick,get flash(){return flash}};
+  return {city,fits,car,traffic,route,tick,get target(){return target},get safe(){return safe},get flash(){return flash}};
 }
-let target,done,seconds,started,free,flash=0,tip=0,last=0;
-let seed,sim,car,traffic,trace,rescue,elapsed=0;
+let target,done=0,started,free,flash=0,tip=0,last=0;
+let sim,car,traffic,trace,elapsed=0,scene=null,pending,locked=false,practice=false;
 const sid=Number(parent.CasinoCloud?.getShortId());
-const pendingKey='jta7-pending-'+sid,paidKey='jta7-paid-'+sid;
-let paid=false,sending=false;
-try{paid=!!localStorage.getItem(paidKey)}catch{}
-async function claim(record){
-  if(sending||paid)return;
-  sending=true;$('retry').hidden=true;$('prize').textContent='Проверяем маршрут…';
-  try{
-    const initData=parent.Telegram?.WebApp?.initData;
-    if(!initData||!sid){$('prize').textContent='Открой игру в Telegram для получения приза';return}
-    const res=await fetch('https://jelta.makarminkov2010.workers.dev/api/jta7',{
-      method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),
-      body:JSON.stringify({...record,initData,sid})});
-    const {state}=await res.json();
-    if(state==='invalid'){$('prize').textContent='Маршрут не подтверждён. Пройди смену ещё раз.';localStorage.removeItem(pendingKey);return}
-    if(!res.ok||!['claimed','paid'].includes(state))throw Error();
-    paid=true;$('bonus').textContent='Приз выдан';
-    $('prize').textContent=state==='paid'?'100 000 🥚 отправлены в игровую почту':'Приз за первое прохождение уже выдан';
-    parent.CasinoCloud?.refreshJtaMail?.();
-    try{localStorage.setItem(paidKey,'1');localStorage.removeItem(pendingKey)}catch{}
-  }catch{
-    $('prize').textContent='Не удалось проверить награду. Повтори отправку.';
-    $('retry').hidden=false;
-  }finally{sending=false}
+const pendingKey='jta7-jobs-'+sid;
+const initData=parent.Telegram?.WebApp?.initData;
+const tasks=['Припаркуйся','Проедь от 60 км/ч','Сдай назад','Едь до 23 км/ч','68 м без ДТП','Въедь до 31 км/ч','Остановись','Проедь от 42 км/ч','Задним ходом','Остановись у кафе'];
+const foods=['Омлет','Бургер','Рамен','Пицца','Кофе','Вафли','Сэндвич','Какао','Яичница','Торт'];
+function message(title,detail,prize){
+  $('finish').hidden=false;
+  $('finish').querySelector('h2').textContent=title;
+  $('result').textContent=detail;$('prize').textContent=prize;
+  $('again').hidden=$('free').hidden=$('retry').hidden=true;
 }
-function retry(){try{const p=localStorage.getItem(pendingKey);if(p)claim(JSON.parse(p))}catch{}}
-$('retry').onclick=retry;
-const stops=['Мотель','Башня JELTA','Каток','Отель Nova','Аркада','Порт','Клуб','Кинотеатр'];
-const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+async function request(data){
+  const res=await fetch('https://jelta.makarminkov2010.workers.dev/api/jta7',{
+    method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(20000),
+    body:JSON.stringify({...data,initData,sid})});
+  const {state}=await res.json();
+  if(!res.ok&&state!=='invalid')throw Error();
+  return state;
+}
 function start(){
-  clearKeys();seed=crypto.getRandomValues(new Uint32Array(1))[0];sim=jtaRun(seed);
-  ({car,traffic}=sim);trace=[];rescue=elapsed=done=seconds=flash=0;free=started=false;target=sim.route[0];
-  $('finish').hidden=true;$('score').textContent='0 / 6';
-  tip=6;$('hint').textContent=matchMedia('(pointer:fine)').matches?'Стрелки или WASD · цель отмечена жёлтым':'Зажми газ и доедь до жёлтой метки';
-  $('bonus').textContent=paid?'Заезд на рекорд':'За 30 мин · +100 000 🥚';
+  clearKeys();sim=jtaRun(done);({car,traffic,target}=sim);
+  trace=[];elapsed=flash=0;free=started=false;locked=false;
+  $('finish').hidden=true;$('newJob').hidden=true;$('score').textContent=(done+1)+' / 10';
+  tip=5;$('hint').textContent=done?'Нажми на мини-карту, чтобы увидеть путь':'Зажми газ и забери заказ в кафе';
+  $('bonus').textContent=practice?'Свободная смена · без выплат':'Награда за заказ · 10 000 🥚';
+  if(done>0)cut('cook');
 }
-start();retry();$('again').onclick=start;
-$('free').onclick=()=>{free=true;$('finish').hidden=true;$('score').textContent='Свободная езда';$('reset').textContent='Заказ';$('bonus').textContent=''};
-$('reset').onclick=()=>{if(free){$('reset').textContent='SOS';start()}else rescue=16};
+async function boot(){
+  if(!initData||!sid){practice=true;return start()}
+  message('Заказы','Проверяем доставки…','');
+  try{
+    const progress=await request({order:'progress'});
+    if(progress==='legacy'||progress===10){practice=true;done=0;return start()}
+    if(!Number.isInteger(progress)||progress<0||progress>9)throw Error();
+    done=progress;
+    try{pending=JSON.parse(localStorage.getItem(pendingKey))}catch{}
+    if(pending?.order===done)return submit();
+    start();
+  }catch{message('Заказы','Нет связи с игрой. Прогресс сохранён.','');$('retry').hidden=false}
+}
+async function submit(){
+  if(locked)return;
+  locked=true;message('Доставка','Подтверждаем заказ…','');
+  let prize='Тренировочная доставка';
+  try{
+    if(!practice){
+      const state=await request(pending);
+      if(state==='invalid'){
+        localStorage.removeItem(pendingKey);pending=null;
+        message('Повтори заказ','Не удалось подтвердить поездку.','');$('again').hidden=false;return;
+      }
+      if(!['paid','claimed','legacy'].includes(state))throw Error();
+      prize=state==='paid'?'+10 000 🥚 в игровой почте':'Награда уже выдана';
+      parent.CasinoCloud?.refreshJtaMail?.();
+      try{localStorage.removeItem(pendingKey)}catch{}
+    }
+    pending=null;done++;
+    message(done===10?'Смена завершена!':'Заказ доставлен',done+' из 10 · '+foods[done-1],prize);
+    $('again').textContent=done===10?'Пройти заново':'Следующий заказ';
+    $('again').hidden=false;$('free').hidden=done!==10;
+  }catch{message('Нет связи','Результат сохранён. Отправь ещё раз.','');$('retry').hidden=false}
+  finally{locked=false}
+}
+$('retry').onclick=()=>pending?submit():boot();
+$('again').onclick=()=>{if(done===10){practice=true;done=0}start()};
+$('free').onclick=()=>{
+  if(!sim)return;
+  free=true;scene=null;clearKeys();target=null;car.v=0;$('finish').hidden=true;
+  $('score').textContent='Свободная езда';$('newJob').hidden=false;$('bonus').textContent='';
+};
+$('newJob').onclick=()=>{done=0;practice=true;start()};
 function step(){
   const held=k=>Number(controls.has(k));
-  const mask=held('g')+2*held('b')+4*held('r')+8*held('l')+rescue;rescue=0;
+  const mask=held('g')+2*held('b')+4*held('r')+8*held('l');
   if(mask)started=true;
   if(!started)return;
   tip-=.025;
-  if(!free){
-    seconds+=.025;
-    if(trace.length<72001)trace.push(mask);
+  if(!free)trace.push(mask);
+  const old=target;
+  sim.tick(mask);flash=sim.flash;
+  if(free)return;
+  target=sim.target;
+  if(old===target)return;
+  if(target){tip=0;return cut('cook')}
+  if(!practice){
+    pending={order:done,run:btoa(trace.map(x=>String.fromCharCode(x)).join(''))};
+    try{localStorage.setItem(pendingKey,JSON.stringify(pending))}catch{}
   }
-  const n=sim.tick(mask);flash=sim.flash;
-  if(n===done)return;
-  done=n;target=sim.route[n];$('score').textContent=done+' / 6';
-  if(n<6){
-    target.name=stops[target.id];tip=1.6;$('hint').textContent='Готово! Следующая точка на карте';return;
+  cut('deliver');
+}
+function cut(kind){
+  clearKeys();elapsed=0;
+  scene={kind,t:performance.now(),job:done};
+  document.body.classList.add('cinematic');$('skip').hidden=false;
+  if(kind==='deliver')submit();
+}
+function endScene(){
+  scene=null;clearKeys();elapsed=0;last=performance.now();
+  document.body.classList.remove('cinematic');$('skip').hidden=true;
+}
+$('skip').onclick=endScene;
+function pill(x,y,X,Y,r,color){
+  c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=r;c.lineCap='round';c.stroke();
+}
+function parcel(x,y,lift){
+  c.save();c.translate(x,y);
+  box(-56,-36,112,51,'#693444',9);box(-53,-33,106,45,'#e55a49',7);
+  box(-59,-43-lift,118,19,'#ffb553',6);box(-58,-42-lift,116,8,'#ffdb93',5);
+  box(-10,-43-lift,20,19,'#dc4644',2);
+  dot(0,-8,17,'#ffe7b0');dot(0,-8,12,'#ffbd3e');
+  dot(-4,-10,2,'#582e32');dot(4,-10,2,'#582e32');pill(-2,-5,2,-5,2,'#582e32');
+  c.restore();
+}
+function drawScene(now){
+  const t=(now-scene.t)/1000,kitchen=scene.kind==='cook',i=scene.job;
+  if(t>(kitchen?4.7:2.7)){endScene();return}
+  const ease=(a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
+  const scale=Math.min(w/380,h/650),accent=palette[i%4];
+  c.setTransform(dpr,0,0,dpr,0,0);box(0,0,w,h,'#101427');c.save();c.translate(w/2,h/2);c.scale(scale,scale);
+  const W=w/scale,H=h/scale;
+  const wall=c.createLinearGradient(0,-H/2,0,130);
+  wall.addColorStop(0,'#141632');wall.addColorStop(1,kitchen?'#26767b':'#4b426f');
+  box(-W/2,-H/2,W,H,wall);
+  for(let j=-13;j<4;j++)for(let n=-12;n<12;n++)
+    box(n*66+(j%2)*33,j*33,64,31,'#91ffff0b',3);
+  box(-144,-246,288,238,'#132038',15);box(-136,-238,272,220,'#303567',9);
+  dot(78,-188,24,'#ffdfae');glow(78,-188,78,'#ffc58677');
+  for(let j=0;j<10;j++){
+    const y=-80-72*(.5+.5*Math.sin(j*9));
+    box(-135+j*27,y,26,-18-y,'#182344');
+    for(let n=y+8;n< -22;n+=11)box(-128+j*27,n,7,5,n%3<1?'#e57c85':'#93758a');
   }
-  clearKeys();car.v=0;
-  let best=seconds;
-  try{best=Math.min(Number(localStorage.driveBest)||seconds,seconds);localStorage.driveBest=best}catch{}
-  $('result').textContent='Время '+time(seconds)+' · Рекорд '+time(best);
-  $('finish').hidden=false;
-  if(paid){$('prize').textContent='Приз за первое прохождение уже выдан';return}
-  if(trace.length>72000){$('prize').textContent='Смена превысила 30 минут. Попробуй ещё раз.';return}
-  const record={seed,run:btoa(trace.map(x=>String.fromCharCode(x)).join(''))};
-  try{localStorage.setItem(pendingKey,JSON.stringify(record))}catch{}
-  claim(record);
+  for(let j=0;j<74;j++)dot(-129+((j*97+t*12)%257),-231+(j*41+t*42)%204,1+j%2,'#fff9');
+  box(-9,-238,12,220,'#132038');box(-136,-162,272,9,'#132038');
+  for(let j=0;j<16;j++){
+    const x=-166+22*j,y=-229+30*Math.cos(x/115);
+    glow(x,y,20,palette[j%4]);dot(x,y,3,'#fff9c6');
+  }
+  for(const x of [-157,157]){
+    box(x-2,-H/2,4,H/2-146,'#18142a');dot(x,-145,12,'#ffdc84');glow(x,-138,105,'#ffbc5d88');
+    box(x-24,-170,48,25,'#de624b',12);box(x-29,-153,58,8,'#ffac57',4);
+  }
+  const bob=Math.sin(t*5)*3,x=kitchen?19:-22;
+  c.save();c.translate(x,bob);
+  c.beginPath();c.ellipse(0,14,81,100,0,0,TAU);c.fillStyle='#ffae35';c.fill();
+  glow(-14,-16,80,'#fff884cc');
+  if(kitchen){
+    box(-58,-101,116,40,'#d7e2ee',13);
+    for(const a of [-42,42,0])dot(a,-102-Math.cos(a/30)*15,36,'#fff5e3');
+    box(-56,-81,112,11,'#fff5e3',6);
+    box(-52,33,104,75,'#e9f4f4',18);box(-45,44,90,7,'#ef5f50',3);
+  }else{
+    box(-69,-103,138,52,accent,25);dot(0,-109,20,'#fff6dc');box(-75,-74,150,22,'#fff6dc',11);
+    box(-84,27,168,45,accent,21);box(23,50,33,66,accent,9);
+  }
+  for(const a of [-1,1]){
+    box(a*31-6,-30,12,Math.cos(t*6)>.96?3:18,'#371d35',6);
+    box(a*51-11,-9,22,10,'#ee6d54',6);
+  }
+  c.beginPath();c.arc(0,-7,11,0,Math.PI);c.strokeStyle='#371d35';c.lineWidth=4;c.stroke();
+  c.restore();
+  box(-W/2,90,W,92,'#c5734e');box(-W/2,100,W,6,'#ffbb6c');box(-W/2,171,W,H/2,'#291934');
+  for(let j=0;j<5;j++)box(-W/2,113+12*j,W,1,'#80413566');
+  if(kitchen){
+    const u=Math.min(1,Math.max(0,(t-1.35)/1.12)),flip=4*u*(1-u),exit=ease(2.42,3.04);
+    box(-158,90,166,38,'#283753',10);
+    for(let n=0;n<10;n++){
+      const X=-140+14*n;
+      glow(X,86,24,'#50ceff77');pill(X,88,X+1,76+Math.sin(20*t+n)*6,8,'#69ecff');
+    }
+    const panX=-72-190*exit,panY=66-15*Math.sin(t*5)-18*flip;
+    pill(-48,33,panX-57,panY-18,27,'#f7aa39');
+    pill(panX-100,panY-30,panX,panY,14,'#291e35');dot(panX-73,panY-22,14,'#ffcb59');
+    box(panX-68,panY-6,136,28,'#15223b',14);box(panX-72,panY-7,144,8,'#9babc7',4);
+    const pack=190-119*ease(1.25,2.1)-69*ease(2.8,3.5);
+    const py=123+23*ease(3.9,4.6);
+    box(pack-55,py-29,110,43,'#ff955b',7);
+    const foodX=-72+(pack+72)*u,foodY=(panY-15)*(1-u)+(py-47)*u-182*flip;
+    c.save();c.translate(foodX,foodY);c.rotate(TAU*ease(1.35,2.47));
+    if(i===1||i===6){
+      box(-41,-7,82,16,'#9acc58',7);box(-39,-15,78,13,'#6a342a',6);box(-41,-31,82,19,'#ffbb57',12);
+      for(let j=0;j<7;j++)dot(-27+j*9,-24+j%2*4,2,'#fff0bf');
+    }else if([2,4,7].includes(i)){
+      box(-30,-44,60,55,accent,12);box(-33,-45,66,9,'#fffbdd',5);dot(0,-17,11,'#ffffffaa');
+    }else{
+      for(let j=0;j<6;j++)dot(Math.cos(j*TAU/6)*28,Math.sin(j*TAU/6)*12-9,15,i===3?'#ff9b45':'#fff9e8');
+      dot(0,-10,17,'#ffaf1a');dot(-6,-17,5,'#fff7b2');
+    }
+    c.restore();
+    for(let n=0;n<8;n++){
+      const d=(t*65+17*n)%79;c.globalAlpha=(1-d/80)*.44;
+      dot(foodX+22*Math.sin(d/13+n),foodY-34-d,3+d/12,'#fff6df');
+    }
+    c.globalAlpha=1;
+    const hand=ease(2.4,3.3);
+    pill(68,35,147-hand*69,73+hand*47,28,'#f7ab44');
+    if(t>2.65)parcel(pack,py,(1-ease(2.65,3.7))*136);
+    if(t>3.6)for(const dir of [-1,1])pill(pack+dir*87,H/2,pack+dir*56,H/2-(H/2-142)*ease(3.6,4.4),32,'#ffc751');
+  }else{
+    const pass=ease(.15,1.55),x=115-140*pass,y=170-94*pass;
+    for(const dir of [-1,1])pill(dir*48-15,37,x+dir*52,y-3,26,'#ffbe46');
+    parcel(x,y-6*Math.sin(pass*Math.PI),0);
+    for(const dir of [-1,1])pill(x+dir*68,248,x+dir*46,y+15+119*ease(1.46,2),32,'#ffd174');
+    for(let n=0;n<32;n++){
+      const u=ease(1.28,2.84);
+      if(u>0)box(x+170*u*Math.sin(n*17),y-u*(105+n%9*27)+156*u*u,6,9,palette[n%4],2);
+    }
+  }
+  const fade=Math.min(1,t*5);c.globalAlpha=fade;
+  label(kitchen?'К А Ф Е   •   J E L T A':places[sim.route[i+1].id].toUpperCase(),0,196,13,'#76fadd');
+  label(kitchen?(t<2.6?'Готовим заказ':'Забираем заказ'):'Доставлено!',0,222,22,'#fff8df');
+  c.restore();
 }
 function vehicle(x,y,a,color,hero=false){
   c.save();c.translate(x,y);c.rotate(a);
@@ -341,21 +574,73 @@ function pointer(x,y,a,col){
   c.save();c.translate(x,y);c.rotate(a);c.fillStyle=col;c.beginPath();
   c.moveTo(0,-9);c.lineTo(7,7);c.lineTo(0,4);c.lineTo(-7,7);c.fill();c.restore();
 }
+const radar=$('radar'),mapBtn=$('mapBtn');
+let expanded=false;
+mapBtn.onclick=()=>{
+  expanded=!expanded;clearKeys();
+  mapBtn.classList.toggle('expanded',expanded);
+  mapBtn.setAttribute('aria-expanded',String(expanded));
+  mapBtn.setAttribute('aria-label',expanded?'Свернуть карту':'Открыть карту города');
+  radar.width=radar.height=expanded?1000:240;drawMap();
+  $('hint').hidden=true;
+};
+function navigation(){
+  const {cols,rows,half}=city;
+  const closest=(v,list)=>list.reduce((a,b)=>Math.abs(a-v)<Math.abs(b-v)?a:b);
+  const x=closest(car.x,cols),y=closest(car.y,rows),tx=target&&closest(target.x,cols),ty=target&&closest(target.y,rows);
+  const path=[[car.x,car.y]];
+  if(target){
+    const vertical=Math.abs(car.x-x)<Math.abs(car.y-y);
+    if(x===tx&&Math.abs(car.x-x)<40)path.push([x,car.y],[x,target.y]);
+    else if(y===ty&&Math.abs(car.y-y)<40)path.push([car.x,y],[target.x,y]);
+    else if(vertical)path.push([x,car.y],[x,ty],[tx,ty]);
+    else path.push([car.x,y],[tx,y],[tx,ty]);
+    path.push([target.x,target.y]);
+  }
+  return path;
+}
+function drawMap(){
+  const R=radar.width,F=R/(E+margin*2),points=navigation();
+  c=radar.getContext('2d');c.save();c.scale(F,F);c.translate(margin,margin);
+  if(expanded)c.drawImage(world,-margin,-margin);
+  else{
+    box(-margin,-margin,E+margin*2,E+margin*2,'#121831');
+    for(const x of city.cols)box(x-35,-35,70,E+70,'#637597');
+    for(const y of city.rows)box(-35,y-35,E+70,70,'#637597');
+    for(let i=0;i<36;i++){
+      const b=city.lots[i];
+      box(b.x+7,b.y+7,b.right-b.x-14,b.bottom-b.y-14,[8,19,25,26].includes(i)?'#205754':i<6?'#1e4c69':'#2b385a',18);
+    }
+  }
+  if(target){
+    c.lineJoin=c.lineCap='round';c.beginPath();
+    for(const [x,y] of points)c.lineTo(x,y);
+    c.strokeStyle='#191337';c.lineWidth=expanded?24:60;c.stroke();
+    c.strokeStyle='#e291ff';c.lineWidth=expanded?14:38;c.stroke();
+    dot(target.x,target.y,expanded?33:81,'#241739');dot(target.x,target.y,expanded?23:60,'#ffdb54');
+  }
+  c.translate(car.x,car.y);c.scale(expanded?4.7:12,expanded?4.7:12);
+  dot(0,0,10,'#0c173e');pointer(0,0,car.a,'#64ffe2');
+  c.restore();c=ctx;
+}
+function missionText(){
+  if(!target)return free?'Город открыт':'Доставка';
+  const d=Math.ceil(Math.hypot(car.x-target.x,car.y-target.y)*.45);
+  return (target===sim.route[0]?'Забери заказ':tasks[done])+' · '+d+' м';
+}
 function paint(now){
   c.setTransform(dpr,0,0,dpr,0,0);box(0,0,w,h,'#173459');
   const cx=w/2,cy=h*.53;
   c.save();c.translate(cx,cy);c.scale(scale,scale);c.translate(-car.x,-car.y);
-  box(-49,-49,E+98,E+98,'#292e48',28);
+  c.drawImage(world,-margin,-margin);
   const visible=(x,y,r)=>Math.abs(x-car.x)<cx/scale+r&&Math.abs(y-car.y)<cy/scale+r;
-  for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(visible(i*S+150,j*S+150,151))
-    c.drawImage(tiles[(i*3+j*5)%8],i*S,j*S);
   for(const t of traffic)if(visible(t.x,t.y,65))vehicle(t.x,t.y,t.row?t.dir*Math.PI/2:t.dir>0?Math.PI:0,palette[Math.floor(t.v/4)%4]);
   let angle,distance;
   if(target){
     angle=Math.atan2(target.x-car.x,car.y-target.y);
     distance=Math.hypot(target.x-car.x,target.y-car.y);
     const {x,y}=target;
-    c.lineWidth=3;c.strokeStyle='#ffde71';dot(x,y,34+3*Math.sin(now/190),'#ffbd3744');c.stroke();
+    c.lineWidth=3;c.strokeStyle='#ffde71';dot(x,y,46,'#ffbd3744');c.stroke();
     dot(x,y,21,'#ffd775');box(x-10,y-7,20,16,'#db4063',2);box(x-2,y-9,4,18,'#fff1c8');box(x-11,y-6,22,3,'#fff1c8');
   }
   if(flash<0||Math.floor(now/85)%2)c.globalAlpha=1;else c.globalAlpha=.52;
@@ -364,22 +649,23 @@ function paint(now){
   c.restore();
   const shade=c.createRadialGradient(cx,cy,85,cx,cy,Math.max(w,h)*.61);
   shade.addColorStop(0,'#08072400');shade.addColorStop(1,'#08072499');box(0,0,w,h,shade);
-  const top=$('info').offsetTop;
-  c.save();c.translate(12+w*.03,top+9);
-  box(-9,-9,91,91,'#10162ddd',16);
-  for(let i=0;i<=6;i++){box(i*12,0,2,74,'#525e80');box(0,i*12,74,2,'#525e80')}
-  if(target)dot(target.x*.04,target.y*.04,5,'#ffda56');
-  pointer(car.x*.04,car.y*.04,car.a,'#71ffe2');c.restore();
+  drawMap();
   for(let n=0;n<65;n++)dot((n*131+now*.009+5*Math.sin(n+now*.001))%w,(n*61+now*(.02+n%3*.01))%h,1+n%3*.38,'#f3fcff88');
   function text(id,s){if($(id).textContent!==s)$(id).textContent=s}
-  text('km',String(Math.round(Math.abs(car.v)*.52)));text('clock',time(seconds));
-  text('route',target?(done?'Заказ · '+target.name:'Забери подарки')+' · '+Math.ceil(distance*.45)+' м':free?'Выбери «Заказ» для старта':'Финиш');
+  text('km',String(Math.round(Math.abs(car.v)*.52)));
+  text('route',missionText());
+  if(target&&target!==sim.route[0]){
+    const sub=done===4?'Без ДТП '+Math.min(68,Math.round(sim.safe*.45))+'/68 м':foods[done];
+    text('bonus',places[target.id]+' · '+sub+(practice?' · тренировка':' · +10 000 🥚'));
+  }
   if($('hint').hidden!==(tip<=0))$('hint').hidden=tip<=0;
 }
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(!document.hidden&&$('finish').hidden){elapsed+=dt;while(elapsed>=.025&&$('finish').hidden){elapsed-=.025;step()}paint(now)}
+  if(scene){drawScene(now);requestAnimationFrame(frame);return}
+  if(expanded){requestAnimationFrame(frame);return}
+  if(!document.hidden&&$('finish').hidden){elapsed+=dt;while(elapsed>=.025&&!scene&&$('finish').hidden){elapsed-=.025;step()}if(!scene)paint(now)}
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+boot();requestAnimationFrame(frame);
 </script></html>
