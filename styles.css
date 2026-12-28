@@ -981,7 +981,9 @@ body.has-farm-fs::before {
 
 /* Clicker */
 .clicker-arena { position: relative; min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; user-select: none; }
-.clicker-egg-btn { background: transparent; border: none; cursor: pointer; padding: 10px; border-radius: 50%; transition: transform 0.08s ease; }
+.clicker-egg-btn { background: transparent; border: none; cursor: pointer; padding: 10px; border-radius: 50%; filter:var(--egg-glow,none); transition: transform 0.08s ease, opacity 0.22s ease; }
+.clicker-egg-btn:disabled { filter:brightness(.62) saturate(.48); opacity:.72; cursor:default; }
+.clicker-egg-btn:disabled :is(#clickerSheenRect,.clicker-egg-svg > ellipse:last-child) { visibility:hidden; }
 .clicker-egg-btn.clicked { transform: scale(0.93); }
 #panel-clicker > .surface-card:not(.farm-game-fullscreen) {
   max-width: 560px;

@@ -38,7 +38,7 @@
 
   function renderEggSkin(level) {
     const sk = SKIN_CONFIGS[level] || SKIN_CONFIGS[1];
-    eggBtn.style.filter = `drop-shadow(0 0 ${14 + level * 2}px ${sk.glow})`;
+    eggBtn.style.setProperty('--egg-glow', `drop-shadow(0 0 ${14 + level * 2}px ${sk.glow})`);
     eggBtn.innerHTML = `
       <svg class="clicker-egg-svg" id="clickerEggSvg" viewBox="0 0 180 220" width="180" height="220">
         <defs>
@@ -76,6 +76,7 @@
   arenaEl.appendChild(upgradeCard);
 
   let sheenAnim = null;
+  let resetTimer = null;
 
   function getClickWindow() {
     const st = CasinoApp.getState();
@@ -87,22 +88,30 @@
   }
 
   function updateLimitUI() {
+    clearTimeout(resetTimer);
     const w = getClickWindow();
     const used = Math.max(0, Number(w.clicks) || 0);
     const capped = used >= CLICK_HOURLY_LIMIT;
+    if (eggBtn.disabled !== capped) eggBtn.disabled = capped;
+    const remaining = Math.max(0, HOUR_MS - (Date.now() - w.windowStart));
     if (capped) {
-      const remMs = Math.max(0, HOUR_MS - (Date.now() - w.windowStart));
-      const mins = Math.floor(remMs / 60000);
-      const secs = Math.ceil((remMs % 60000) / 1000);
+      if (sheenAnim !== null) {
+        cancelAnimationFrame(sheenAnim);
+        sheenAnim = null;
+        sheenRect?.setAttribute('x', '-160');
+      }
+      const seconds = Math.ceil(remaining / 1000);
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
       limitEl.style.color = '#F87171';
       limitEl.textContent = `Лимит 1 000 кликов / час достигнут. Сброс через ${mins}м ${secs}с`;
-      eggBtn.disabled = true;
-      eggBtn.style.opacity = '0.45';
     } else {
       limitEl.style.color = '';
       limitEl.textContent = `Кликов за этот час: ${CasinoApp.formatNum(used)} / ${CasinoApp.formatNum(CLICK_HOURLY_LIMIT)}`;
-      eggBtn.disabled = false;
-      eggBtn.style.opacity = '1';
+    }
+    if (used && !document.hidden) {
+      const countdown = capped && clickerPanelEl?.classList.contains('active');
+      resetTimer = setTimeout(updateLimitUI, countdown ? Math.min(1000, remaining) : remaining);
     }
     return capped;
   }
@@ -192,7 +201,9 @@
   }
 
   function handleSingleTap(clientX, clientY, arenaRect) {
-    if (updateLimitUI()) {
+    const w = getClickWindow();
+    if (w.clicks >= CLICK_HOURLY_LIMIT) {
+      if (!eggBtn.disabled) updateLimitUI();
       const now = Date.now();
       if (now - lastLimitToastMs > 2500) {
         lastLimitToastMs = now;
@@ -201,7 +212,6 @@
       return;
     }
 
-    const w = getClickWindow();
     w.clicks = (Number(w.clicks) || 0) + 1;
 
     const cur = getCurrentLevelDef();
@@ -213,9 +223,9 @@
     st.clicks = (st.clicks || 0) + gain;
     scheduleClickerSave();
     if (countEl) countEl.textContent = CasinoApp.formatNum(st.clicks);
-    updateLimitUI();
+    const capped = updateLimitUI();
     CasinoAudio.clickEgg(cur.level);
-    if (window.innerWidth > 768) playSheenSweep();
+    if (!capped && window.innerWidth > 768) playSheenSweep();
 
     eggBtn.classList.add('clicked');
     if (clickBounceTimer) clearTimeout(clickBounceTimer);
@@ -256,9 +266,9 @@
   window.CasinoClicker = { refresh: () => { renderUpgradeUI(); updateLimitUI(); } };
   renderUpgradeUI();
   updateLimitUI();
-  setInterval(() => {
-    if (!clickerPanelEl || clickerPanelEl.classList.contains('active')) {
-      updateLimitUI();
-    }
-  }, 1000);
+  window.addEventListener('jelta:tabchange', e => {
+    if (e.detail?.tab === 'clicker' || eggBtn.disabled) updateLimitUI();
+  });
+  document.addEventListener('visibilitychange', updateLimitUI);
+  window.addEventListener('pageshow', updateLimitUI);
 })();
