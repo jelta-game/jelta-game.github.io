@@ -538,8 +538,6 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,body *::-webkit-scrollbar { disp
 .album-editor input:first-child:not([type=checkbox]){width:100%;box-sizing:border-box}
 .album-editor footer{justify-content:flex-end}
 
-#driveOpen{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:1px solid #ad89ed;border-radius:11px;background:linear-gradient(160deg,#653a99,#252045);cursor:pointer}
-#driveOpen:active{transform:scale(.92)}
 #drivePanel[open]{display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;background:#111429}
 #drivePanel iframe{width:100%;height:100%;display:block;border:0}
 html:has(#drivePanel[open]){overflow:hidden}
@@ -547,7 +545,6 @@ html:has(#drivePanel[open]){overflow:hidden}
 #dailyOpenBtn .ny-wh-txt{display:none}
 #dailyOpenBtn .ny-wh-ico{display:inline-block!important;font-size:19px}
 .top-bar-right .season-actions #dailyOpenBtn{flex:0 0 36px;width:36px;height:36px;min-width:0;padding:0;justify-content:center}
-.top-bar-right .season-actions #driveOpen{height:36px;width:40px;padding:0;flex:0 0 40px;justify-content:center}
-@media(max-width:768px){.top-bar-right .season-actions{flex:0 0 84px;gap:4px}}
+@media(max-width:768px){.top-bar-right .season-actions{flex:0 0 36px;gap:4px}}
 
 
