@@ -2,19 +2,21 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://telegram.org/js/telegram-web-app.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://jelta-v2-default-rtdb.firebaseio.com https://jelta.makarminkov2010.workers.dev; frame-src 'self'" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#14100d" />
   <title>JELTA</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link id="uiFonts" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print">
   <link rel="stylesheet" href="styles.css?v=egg-limit1" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
-  <link rel="stylesheet" href="yolk.css?v=menu32" />
-  <script src="yolk.js?v=clean29"></script>
+  <link rel="stylesheet" href="yolk.css?v=guard1" />
+  <script src="yolk.js?v=guard1"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
     .nft-mini-picker .nft-pick-item { content-visibility:auto; contain-intrinsic-block-size:auto 98px; }
@@ -37,32 +39,6 @@
       }
     }
   </style>
-  <script>
-    (function () {
-      try {
-        var h = window.location.hash || '';
-        if (h.indexOf('#migrate=') === 0) {
-          var p = new URLSearchParams(h.slice(1));
-          var pid = (p.get('migrate') || '').trim().toUpperCase();
-          if (/^JLT-[A-Z0-9]{4,16}$/.test(pid)) {
-            var prevPid = (localStorage.getItem('jelta_player_id_v1') || '').trim().toUpperCase();
-            if (prevPid !== pid) {
-              localStorage.removeItem('jelta_casino_v3');
-              localStorage.removeItem('jelta_claimed_mail_v1');
-              localStorage.removeItem('jelta_seen_mail_v1');
-            }
-            localStorage.setItem('jelta_player_id_v1', pid);
-            var sid = parseInt(p.get('sid') || '', 10);
-            if (sid >= 100 && sid <= 999) localStorage.setItem('jelta_short_id_v1', String(sid));
-            var cat = parseInt(p.get('cat') || '', 10);
-            if (cat > 1700000000000) localStorage.setItem('jelta_created_at_v1', String(cat));
-            window.__jeltaMigrated = true;
-          }
-          history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
-      } catch (_) {}
-    })();
-  </script>
 </head>
 <body>
   <!-- New Year Snowfall Overlay & Top Twinkling Garland -->
@@ -1789,7 +1765,7 @@
     </div>
   </div>
 
-  <div class="modal-backdrop hidden game-page" id="profileModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden game-page" id="profileModal" role="dialog" aria-modal="true" aria-label="Настройки профиля">
     <div class="surface-card modal-box modal-md">
       <div class="card-header">
         <h2>Настройки профиля</h2>
@@ -1801,17 +1777,17 @@
       </div>
       <div id="profileItems"></div>
       <div class="control-block">
-        <label class="control-label" for="nickInput">Никнейм</label>
+        <label class="control-label" for="nickInput">Никнейм <small>Виден в профиле, топе и чате</small></label>
         <div class="input-currency-row">
           <input type="text" id="nickInput" maxlength="18" placeholder="Введите ник..." />
-          <button type="button" class="btn-primary btn-sm" id="saveNickBtn">Сохранить</button>
+          <button type="button" class="btn-primary btn-sm" id="saveNickBtn" aria-label="Сохранить ник">Сохранить</button>
         </div>
       </div>
       <div class="control-block">
         <label class="control-label" for="bioInput">Описание профиля <small style="color:var(--text-muted);font-weight:500">(до 120 символов • видно всем в профиле)</small></label>
         <div class="input-currency-row">
           <input type="text" id="bioInput" maxlength="120" placeholder="Напишите пару слов о себе..." />
-          <button type="button" class="btn-primary btn-sm" id="saveBioBtn">Сохранить</button>
+          <button type="button" class="btn-primary btn-sm" id="saveBioBtn" aria-label="Сохранить описание">Сохранить</button>
         </div>
       </div>
       <div class="control-block">
@@ -1827,19 +1803,6 @@
         <div class="account-id-row">
           <strong class="mono-gold" id="profileShortId">#000</strong>
           <button type="button" class="btn-mini" id="copyShortIdBtn">Копировать</button>
-        </div>
-        <div class="tg-hide-in-miniapp">
-          <div class="account-id-row" style="margin-top:6px">
-            <span>Код переноса: <strong class="mono-gold" id="profileAccountId">—</strong></span>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn-mini" id="copyAccountIdBtn">Копировать</button>
-              <button type="button" class="btn-mini" id="rotateAccountIdBtn" title="Создать новый код и выкинуть всех с других устройств">Сменить код</button>
-            </div>
-          </div>
-          <div class="input-currency-row" style="margin-top:8px">
-            <input type="text" id="loadAccountIdInput" placeholder="Ввести код переноса другого аккаунта..." />
-            <button type="button" class="btn-secondary btn-sm" id="loadAccountIdBtn">Войти</button>
-          </div>
         </div>
       </div>
     </div>
@@ -1873,43 +1836,12 @@
   </div>
 
   <!-- First-Launch Telegram Mini App Onboarding Modal (shown ONCE for unlinked Telegram users) -->
-  <div class="modal-backdrop hidden" id="tgOnboardModal" role="dialog" aria-modal="true" style="z-index:1200">
-    <div class="surface-card modal-box modal-sm tg-onboard-box">
-      <div class="modal-body" style="text-align:center;padding:24px 20px">
-        <div style="font-size:2.6rem;line-height:1;margin-bottom:8px">🥚</div>
-        <h3 style="margin:0 0 6px;font-size:1.25rem;color:#fde047">Добро пожаловать в JELTA!</h3>
-        <p class="subtle-hint" style="margin:0 0 18px;font-size:0.84rem">Выберите, как вы хотите начать играть в Telegram Mini App:</p>
-
-        <div id="tgOnboardStepChoice" style="display:flex;flex-direction:column;gap:10px">
-          <button type="button" class="btn-primary" id="tgOnboardNewBtn" style="width:100%;padding:12px">🐣 Я новичок в JELTA</button>
-          <button type="button" class="btn-secondary" id="tgOnboardHasAccBtn" style="width:100%;padding:12px">🔑 У меня уже есть аккаунт</button>
-        </div>
-
-        <div id="tgOnboardStepConfirmNew" class="hidden" style="display:flex;flex-direction:column;gap:10px">
-          <div class="tg-onboard-warn">
-            <strong>Подтверждение:</strong><br/>
-            Вы уверены, что у вас ещё нет аккаунта на сайте <strong>jelta-game.github.io</strong>?<br/>
-            После создания нового аккаунта ваш Telegram навсегда привяжется к нему.
-          </div>
-          <button type="button" class="btn-primary" id="tgOnboardConfirmNewBtn" style="width:100%;padding:11px">✅ Да, создать новый аккаунт</button>
-          <button type="button" class="btn-secondary btn-sm" id="tgOnboardBackFromNewBtn" style="width:100%">← Назад</button>
-        </div>
-
-        <div id="tgOnboardStepTransfer" class="hidden" style="display:flex;flex-direction:column;gap:10px;text-align:left">
-          <div class="tg-onboard-warn" style="text-align:left">
-            1. Откройте старый сайт в браузере и скопируйте свой <strong>Код переноса</strong> (в Профиле → ⚙️):
-          </div>
-          <button type="button" class="btn-secondary btn-sm" id="tgOnboardOpenSiteBtn" style="width:100%;padding:10px;border-color:rgba(245,197,24,0.45);color:#fde047">🌐 Открыть jelta-game.github.io за кодом</button>
-          <div class="tg-onboard-warn" style="text-align:left">
-            2. Вставьте код переноса сюда — аккаунт навсегда привяжется к вашему Telegram:
-          </div>
-          <input type="text" id="tgOnboardCodeInput" placeholder="Например: JLT-AB12CD" style="width:100%;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;text-transform:uppercase" />
-          <button type="button" class="btn-primary" id="tgOnboardApplyCodeBtn" style="width:100%;padding:11px">🔗 Привязать аккаунт навсегда</button>
-          <button type="button" class="btn-secondary btn-sm" id="tgOnboardBackFromTransferBtn" style="width:100%">← Назад</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <dialog id="sessionGate" aria-labelledby="gateTitle" aria-describedby="gateMessage">
+    <h2 id="gateTitle">Вход в JELTA</h2>
+    <p id="gateMessage" role="status">Проверяем профиль Telegram…</p>
+    <button type="button" class="btn-primary" id="gateContinue" hidden>Повторить</button>
+    <a id="gateHelp" href="https://t.me/jeltagame" target="_blank" rel="noopener noreferrer" hidden>Открыть бота · /support</a>
+  </dialog>
 
   <!-- Progress Modal -->
   <div class="modal-backdrop hidden" id="progressModal" role="dialog" aria-modal="true">
@@ -2677,7 +2609,7 @@
   </div>
 
   <!-- Global Mini-Chat Modal -->
-  <div class="modal-backdrop hidden game-page" id="chatModal" role="dialog" aria-modal="true">
+  <div class="modal-backdrop hidden game-page" id="chatModal" role="dialog" aria-modal="true" aria-label="Общий чат">
     <div class="surface-card modal-box modal-md">
       <div class="card-header">
         <h2>Общий чат игроков</h2>
@@ -2687,7 +2619,7 @@
         <div class="activity-empty jl-loading">Загрузка чата…</div>
       </div>
       <div class="chat-input-row">
-        <input type="text" id="chatMsgInput" maxlength="160" placeholder="Написать в чат (смайлы, промокоды...)" />
+        <input type="text" id="chatMsgInput" aria-label="Сообщение в общий чат" maxlength="160" placeholder="Написать в чат…" />
         <button type="button" class="btn-primary btn-sm" id="chatSendBtn">Отправить</button>
       </div>
     </div>
@@ -2903,17 +2835,17 @@
   </div>
 
   <div class="jackpot-banner hidden" id="jackpotBanner"></div>
-  <div id="toastContainer" class="toast-container"></div>
+  <div id="toastContainer" class="toast-container" role="status" aria-live="polite" aria-relevant="additions"></div>
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=onepin1"></script>
-  <script src="tg-app.js?v=tgbot2"></script>
+  <script src="app.js?v=guard1"></script>
+  <script src="tg-app.js?v=guard1"></script>
   <script src="bronze-upgrades.js?v=facets1"></script>
   <script src="amethyst-upgrades.js?v=facets1"></script>
   <script src="obsidian-upgrades.js?v=facets1"></script>
   <script src="star-box.js?v=closet2"></script>
-  <script src="nfts.js?v=album28"></script>
+  <script src="nfts.js?v=guard1"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=collect27"></script>
   <script src="slots.js?v=collect27"></script>
@@ -2938,24 +2870,8 @@
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=snow3"></script>
   <script src="kaneki-wheel.js?v=final1"></script>
-  <script src="cloud-db.js?v=drive30"></script>
+  <script src="cloud-db.js?v=guard1"></script>
   <dialog id="drivePanel" aria-label="JTA 7"></dialog>
-  <script>
-    (()=>{
-      const panel=document.getElementById('drivePanel');
-      function openDrive(preview){
-        if(panel.open || (preview && !CasinoApp.isFounder()))return;
-        const frame=document.createElement('iframe');
-        frame.title='JTA 7';
-        if(preview)frame.dataset.preview='true';
-        frame.src='drive.html?v=4';
-        panel.append(frame);
-        panel.showModal();
-        frame.focus();
-      }
-      document.getElementById('driveReplay').onclick=()=>openDrive(true);
-      panel.onclose=()=>panel.replaceChildren();
-    })();
-  </script>
+  <script src="drive-launch.js?v=guard1"></script>
 </body>
 </html>

@@ -547,4 +547,18 @@ html:has(#drivePanel[open]){overflow:hidden}
 .top-bar-right .season-actions #dailyOpenBtn{flex:0 0 36px;width:36px;height:36px;min-width:0;padding:0;justify-content:center}
 @media(max-width:768px){.top-bar-right .season-actions{flex:0 0 36px;gap:4px}}
 
+#sessionGate{color:var(--text,#fff);background:var(--surface,#211c19);border:1px solid #e8bc5e44;border-radius:22px;padding:24px;width:min(88vw,350px);text-align:center;box-shadow:0 12px 64px #0005}
+#sessionGate::backdrop{background:#12100efc}
+#sessionGate h2{margin:0;font-size:1.3rem}
+#gateMessage{line-height:1.5;overflow-wrap:anywhere;margin:12px 0}
+#gateContinue:not([hidden]),#gateHelp:not([hidden]){display:block;width:100%;margin-top:12px;min-height:44px}
+#gateHelp{color:inherit;line-height:44px}
+#sessionGate [hidden]{display:none!important}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #ffbc36;outline-offset:3px}
+.modal-backdrop[tabindex="-1"]:focus{outline:none}
+.activity-item>span:first-child,.chat-msg-text,.mail-item,.pub-prof-bio{min-width:0;overflow-wrap:anywhere}
+@media (prefers-reduced-motion: reduce){
+  .jl-loading,.modal-box,.btn-primary,.tab-btn,.toast,.avatar-option{animation:none!important;transition:none!important}
+  .snowflake,.floating-egg,.balance-delta{display:none!important}
+}
 

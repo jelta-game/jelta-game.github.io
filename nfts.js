@@ -3815,67 +3815,12 @@
       const toList = (curSt.nfts || []).filter(x => targetSet.has(x.uid));
       if (toList.length === 0) { CasinoApp.closeModal('nftBulkActionModal'); return; }
 
-      // Deduct synchronously first
-      curSt.nfts = (curSt.nfts || []).filter(x => !targetSet.has(x.uid));
-      curSt.profile.pinnedNfts = (curSt.profile.pinnedNfts || []).filter(u => !targetSet.has(u));
-      CasinoApp.saveState();
-
-      const failed = [];
-      const listedMeta = [];
-      let listedCnt = 0;
-      const mySid = getMyShortId();
-      const myNick = getMyNick();
-      for (const item of toList) {
-        const def = getNftDef(item.id);
-        if (!def) { failed.push(item); continue; }
-        const listingId = `mkt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const listing = {
-          id: listingId,
-          nftId: def.id,
-          serial: Number(item.serial) || 0,
-          backdropId: item.backdropId || null,
-          price,
-          sellerShortId: mySid,
-          sellerNick: myNick,
-          listedAt: Date.now(),
-          status: 'active'
-        };
-        try {
-          const res = await fetch(`${getDbBase()}/market/${listingId}.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(listing)
-          });
-          if (res.ok) {
-            listedCnt++;
-            listedMeta.push(buildMarketNotifyMeta(listingId, def, item));
-          } else {
-            failed.push(item);
-          }
-        } catch (_) {
-          failed.push(item);
-        }
-      }
-      if (listedMeta.length > 0) {
-        notifyMarketChannel(listedMeta);
-      }
-      if (failed.length > 0) {
-        curSt.nfts.push(...failed);
-      }
-      targetSet.forEach(u => selectedInvUids.delete(u));
-      if (listedCnt > 0) {
-        CasinoApp.logOperation('Маркет NFT', `Выставлено ${listedCnt} NFT по ${CasinoApp.formatNum(price)} 🥚`, 0);
-      }
-      CasinoApp.saveState();
+      const data=await requestTrade({action:'list',items:toList.map(n=>n.uid),price});
+      if(!data)return;
+      targetSet.forEach(u=>selectedInvUids.delete(u));
       CasinoApp.closeModal('nftBulkActionModal');
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
       CasinoAudio.chip();
-      CasinoApp.toast(
-        failed.length > 0
-          ? `Выставлено ${listedCnt} NFT (${failed.length} не удалось — возвращены в инвентарь)`
-          : `Выставлено ${listedCnt} NFT на маркет по ${CasinoApp.formatNum(price)} 🥚!`,
-        listedCnt > 0 ? 'win' : 'error'
-      );
+      CasinoApp.toast('На маркет выставлено NFT ×'+data.listings.length,'win');
       renderProfileHeader();
       renderInventory();
       await fetchMarket();
@@ -4804,29 +4749,20 @@
     return (st.profile && st.profile.nick && st.profile.nick.trim()) ? st.profile.nick.trim() : `Игрок ${sid}`;
   }
 
-  async function deliverViaMail(toShortId, payload) {
-    const txId = `sys_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const msg = {
-      txId,
-      kind: payload.kind || '',...(payload.sale?{sale:payload.sale}:{}),
-      fromShortId: getMyShortId(),
-      fromNick: getMyNick(),
-      toShortId: Number(toShortId),
-      amount: Math.max(0, Math.floor(Number(payload.amount) || 0)),
-      nfts: Array.isArray(payload.nfts) ? payload.nfts : [],
-      note: payload.note || '',
-      t: Date.now()
-    };
-    const delivered=await fetch(`${getDbBase()}/mail/${encodeURIComponent(toShortId)}/inbox/${txId}.json`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(msg)
-    });
-    if(!delivered.ok)throw Error('Inbox unavailable');
-    window.CasinoCloud?.notifyGameEvent?.('mail',toShortId,txId);
-    if (window.CasinoCloud && window.CasinoCloud.applyInstantLeaderboardDelta) {
-      await window.CasinoCloud.applyInstantLeaderboardDelta(toShortId, msg.amount, msg.nfts);
-    }
+  async function requestTrade(request){
+    if(!window.CasinoCloud?.trade){CasinoApp.toast('Для торговли открой игру из Telegram.','error');return}
+    if(request.items?.length>100){CasinoApp.toast('За раз можно выбрать до 100 NFT.','error');return}
+    const result=await window.CasinoCloud.trade(request);
+    if(result?.listings?.length)notifyMarketChannel(result.listings);
+    if(result?.market)notifyMarketStatusChange(result.market,request.action);
+    return result;
+  }
+  function lotRequest(action,m){
+    return {action,id:m.id,seller:m.sellerShortId,nftId:m.nftId,serial:m.serial,price:m.price,bg:m.backdropId||null};
+  }
+  function offerRequest(action,o){
+    return {action,id:o.id,from:o.fromShortId,to:o.toShortId,nftId:o.targetNftId,serial:o.targetSerial,
+      price:o.offerEggs,assets:getOfferNftsList(o).map(n=>({id:n.id,serial:n.serial,backdropId:n.backdropId||null}))};
   }
 
   // ---- P2P MARKET ----
@@ -4902,8 +4838,8 @@
       if (!listingId) return;
       fetch(MARKET_UPDATE_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ listingId, action })
+        credentials:'omit',redirect:'error',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body: JSON.stringify({listingId,action,initData:window.Telegram?.WebApp?.initData})
       }).catch(() => {});
     } catch (_) {}
   }
@@ -4944,39 +4880,14 @@
     return removed;
   }
 
-  function buildMarketNotifyMeta(listingId, def, item) {
-    try {
-      const bd = (item && item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdrop)
-        ? window.CasinoNftBackdrops.getBackdrop(item.backdropId)
-        : null;
-      const bonus = (item && item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.getBackdropSellBonus)
-        ? window.CasinoNftBackdrops.getBackdropSellBonus(item.backdropId, def)
-        : null;
-      const isBlackBg = Boolean((bd && bd.isBlack) || (bonus && bonus.isBlack));
-      const isMono = Boolean(bonus && (bonus.isMonochrome || bonus.label === 'Монохром'));
-      const dailyIncome = (typeof getNftDailyIncome === 'function') ? Number(getNftDailyIncome(def, item) || 0) : 0;
-      return {
-        listingId,
-        nftName: (def && (def.name || def.id)) || 'NFT Яйцо',
-        rarityLabel: (def && RARITY_LABELS[def.rarity]) || (def && def.rarity) || '',
-        backdropName: bd ? bd.name : '',
-        isBlackBg,
-        isMonochrome: isMono,
-        dailyIncome
-      };
-    } catch (_) {
-      return { listingId, nftName: (def && (def.name || def.id)) || 'NFT Яйцо' };
-    }
-  }
-
   function notifyMarketChannel(itemsMeta) {
     try {
       const list = Array.isArray(itemsMeta) ? itemsMeta : [itemsMeta];
       if (!list.length) return;
       fetch(MARKET_NOTIFY_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: list })
+        credentials:'omit',redirect:'error',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body: JSON.stringify({items:list.slice(0,15),initData:window.Telegram?.WebApp?.initData})
       }).catch(() => {});
     } catch (_) {}
   }
@@ -5000,66 +4911,14 @@
     if (idx === -1) return false;
 
     busyTxIds.add(item.uid);
-    // Deduct NFT synchronously BEFORE network PUT so it can NEVER be duped concurrently
-    const [removedItem] = st.nfts.splice(idx, 1);
-    const wasPinned = (st.profile.pinnedNfts || []).includes(item.uid);
-    st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => u !== item.uid);
-    CasinoApp.saveState();
-    renderProfileHeader();
-    renderInventory();
-
-    const listingId = `mkt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const listing = {
-      id: listingId,
-      nftId: nft.id,
-      serial: Number(item.serial) || 0,
-      backdropId: item.backdropId || null,
-      price,
-      sellerShortId: getMyShortId(),
-      sellerNick: getMyNick(),
-      listedAt: Date.now(),
-      status: 'active'
-    };
-
-    let putSucceeded = false;
-    try {
-      const res = await fetch(`${getDbBase()}/market/${listingId}.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(listing)
-      });
-      if (!res.ok) {
-        st.nfts.push(removedItem);
-        if (wasPinned && !st.profile.pinnedNfts.includes(removedItem.uid)) {
-          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 1);
-        }
-        CasinoApp.saveState();
-        renderProfileHeader();
-        renderInventory();
-        CasinoApp.toast('Ошибка маркета (проверьте Firebase Rules для ветки market)', 'error');
-        return false;
-      }
-      putSucceeded = true;
-      CasinoApp.logOperation('Маркет NFT', `Выставлено ${nft.name} #${item.serial} за ${CasinoApp.formatNum(price)} 🥚`, 0);
-      notifyMarketChannel([buildMarketNotifyMeta(listingId, nft, item)]);
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+    try{
+      if(!await requestTrade({action:'list',items:[item.uid],price}))return false;
+      renderProfileHeader();
+      renderInventory();
       CasinoAudio.chip();
       CasinoApp.toast(`Выставлено на маркет: ${nft.name} #${item.serial} за ${CasinoApp.formatNum(price)} 🥚`, 'win');
       await fetchMarket();
       return true;
-    } catch (_) {
-      if (!putSucceeded) {
-        st.nfts.push(removedItem);
-        if (wasPinned && !st.profile.pinnedNfts.includes(removedItem.uid)) {
-          st.profile.pinnedNfts = [...st.profile.pinnedNfts, removedItem.uid].slice(0, 1);
-        }
-        CasinoApp.saveState();
-        renderProfileHeader();
-        renderInventory();
-        CasinoApp.toast('Ошибка сети при выставлении на маркет', 'error');
-      }
-      return putSucceeded;
     } finally {
       busyTxIds.delete(item.uid);
     }
@@ -5070,7 +4929,9 @@
       const res = await fetch(`${getDbBase()}/market.json`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data && typeof data === 'object' && !data.error) {
-        cachedMarket = Object.values(data).filter(x => x && x.status === 'active' && x.nftId).sort((a, b) => (b.listedAt || 0) - (a.listedAt || 0));
+        cachedMarket=Object.entries(data).filter(([id,x])=>x?.id===id&&/^mkt_\d+_[a-z0-9]+$/i.test(id)&&x.status==='active'&&
+          Number.isSafeInteger(x.price)&&x.price>0&&Number.isSafeInteger(x.serial)&&Number.isSafeInteger(x.sellerShortId)&&getNftDef(x.nftId))
+          .map(([,x])=>x).sort((a,b)=>b.listedAt-a.listedAt);
       } else {
         cachedMarket = [];
       }
@@ -5274,39 +5135,7 @@
     if (busyTxIds.has(m.id)) return;
     busyTxIds.add(m.id);
     try {
-      const checkRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, { cache: 'no-store' });
-      const fresh = await checkRes.json();
-      if (!fresh || fresh.status !== 'active') {
-        CasinoApp.toast('Лот уже продан или снят', 'info');
-        await fetchMarket();
-        return;
-      }
-      const myCancelToken = `cancel_${getMyShortId()}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const patchRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'cancelled', resolveToken: myCancelToken })
-      });
-      if (!patchRes.ok) {
-        CasinoApp.toast('Не удалось снять лот — попробуйте ещё раз', 'error');
-        renderMarket();
-        return;
-      }
-      await new Promise(r => setTimeout(r, 120));
-      const verRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, { cache: 'no-store' });
-      const verLot = await verRes.json().catch(() => null);
-      if (!verLot || verLot.resolveToken !== myCancelToken) {
-        CasinoApp.toast('Лот уже был куплен или снят!', 'info');
-        await fetchMarket();
-        return;
-      }
-      const st = CasinoApp.getState();
-      st.nfts.push(createNftInstance(m.nftId, m.serial, m.backdropId || null));
-      dedupeOwnNfts();
-      CasinoApp.logOperation('Маркет NFT', `Снято с продажи ${def.name} #${m.serial}`, 0);
-      notifyMarketStatusChange(m.id, 'cancelled');
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+      if(!await requestTrade(lotRequest('unlist',m))){await fetchMarket();return}
       CasinoAudio.chip();
       CasinoApp.toast(`Лот снят: ${def.name} #${m.serial} возвращён в Мои NFT`, 'win');
       renderInventory();
@@ -5336,56 +5165,7 @@
     if (busyTxIds.has(m.id)) return;
     busyTxIds.add(m.id);
     try {
-      const checkRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, { cache: 'no-store' });
-      const fresh = await checkRes.json();
-      if (!fresh || fresh.status !== 'active') {
-        CasinoApp.toast('Этот лот уже купили или сняли!', 'error');
-        await fetchMarket();
-        return;
-      }
-      if (!CasinoApp.spend(m.price)) {
-        CasinoApp.toast('Недостаточно золотых яиц!', 'error');
-        renderMarket();
-        return;
-      }
-      const myBuyToken = `buy_${getMyShortId()}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const patchRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'sold', buyerShortId: getMyShortId(), soldAt: Date.now(), resolveToken: myBuyToken })
-      });
-      if (!patchRes.ok) {
-        CasinoApp.credit(m.price, false);
-        CasinoApp.toast('Ошибка покупки на маркете — средства возвращены', 'error');
-        renderMarket();
-        return;
-      }
-      await new Promise(r => setTimeout(r, 120));
-      const verRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(m.id)}.json`, { cache: 'no-store' });
-      const verLot = await verRes.json().catch(() => null);
-      if (!verLot || verLot.resolveToken !== myBuyToken) {
-        CasinoApp.credit(m.price, false);
-        CasinoApp.toast('Этот лот успел купить кто-то другой — яйца возвращены!', 'error');
-        await fetchMarket();
-        return;
-      }
-
-      const st = CasinoApp.getState();
-      st.nfts.push(createNftInstance(m.nftId, m.serial, m.backdropId || null));
-      dedupeOwnNfts();
-      CasinoApp.logOperation('Маркет NFT', `Куплено ${def.name} #${m.serial} у #${m.sellerShortId}`, -m.price);
-      notifyMarketStatusChange(m.id, 'sold');
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-
-      const sellerGets = m.price;
-
-      await deliverViaMail(m.sellerShortId, {
-        kind: 'market_sale',sale:{nftId:m.nftId,serial:m.serial,backdropId:m.backdropId||null,listingId:m.id},
-        amount: sellerGets,
-        note: `Продажа на маркете: ${def.name} #${m.serial}`
-      });
-
+      if(!await requestTrade(lotRequest('buy',m))){await fetchMarket();return}
       CasinoAudio.winTier(25);
       CasinoApp.toast(`Куплено на маркете: ${def.name} #${m.serial}!`, 'win');
       renderInventory();
@@ -5615,56 +5395,11 @@
         const capCheck = await checkLimitedCapAsync(offerTarget.def.id, 1, givingSame);
         if (!capCheck.ok) return;
       }
-      if (offerEggs > 0 && !CasinoApp.spend(offerEggs)) {
-        CasinoApp.toast('Недостаточно золотых яиц!', 'error');
-        return;
-      }
-      const offerNftsPayload = offerNftItems.map(item => {
-        const d = getNftDef(item.id);
-        const o = { id: item.id, name: d ? d.name : item.id, serial: Number(item.serial) || 0 };
-        if (item.backdropId) o.backdropId = item.backdropId;
-        return o;
-      });
-      if (offerNftItems.length > 0) {
-        const removeSet = new Set(offerNftItems.map(x => x.uid));
-        st.nfts = st.nfts.filter(x => !removeSet.has(x.uid));
-        st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !removeSet.has(u));
-      }
-
-      const offerId = `off_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const offerObj = {
-        id: offerId,
-        fromShortId: getMyShortId(),
-        fromNick: getMyNick(),
-        toShortId: offerTarget.ownerSid,
-        toNick: offerTarget.ownerNick,
-        targetNftId: offerTarget.def.id,
-        targetSerial: offerTarget.serial,
-        marketListingId: offerTarget.marketListingId || null,
-        offerEggs,
-        offerNft: offerNftsPayload[0] || null,
-        offerNfts: offerNftsPayload,
-        status: 'pending',
-        createdAt: Date.now()
-      };
-
-      const res = await fetch(`${getDbBase()}/offers/${offerId}.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(offerObj)
-      });
-      if (!res.ok) {
-        // Refund on rule error
-        if (offerEggs > 0) CasinoApp.credit(offerEggs, false);
-        offerNftsPayload.forEach(n => st.nfts.push(createNftInstance(n.id, n.serial, n.backdropId || null)));
-        CasinoApp.toast('Ошибка оффера (проверьте Firebase Rules для ветки offers)', 'error');
-        return;
-      }
-
-      window.CasinoCloud?.notifyGameEvent?.('offer',offerTarget.ownerSid,offerId);
+      const result=await requestTrade({action:'offer',to:Number(offerTarget.ownerSid),price:offerEggs,
+        items:offerNftItems.map(n=>n.uid),target:{id:offerTarget.def.id,serial:Number(offerTarget.serial)},
+        listing:offerTarget.marketListingId||null});
+      if(!result)return;
       selectedOfferNftUids.clear();
-      CasinoApp.logOperation('Оффер NFT', `Отправлен #${offerTarget.ownerSid} за ${offerTarget.def.name} #${offerTarget.serial}`, -offerEggs);
-      CasinoApp.saveState();
       if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
       CasinoAudio.chip();
       CasinoApp.closeModal('nftOfferModal');
@@ -5681,7 +5416,10 @@
       const res = await fetch(`${getDbBase()}/offers.json`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data && typeof data === 'object' && !data.error) {
-        cachedOffers = Object.values(data).filter(x => x && x.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        cachedOffers=Object.entries(data).filter(([id,x])=>x?.id===id&&/^off_\d+_[a-z0-9]+$/i.test(id)&&
+          ['accepted','pending','declined','cancelled'].includes(x.status)&&Number.isSafeInteger(x.targetSerial)&&
+          Number.isSafeInteger(x.fromShortId)&&Number.isSafeInteger(x.toShortId)&&Number.isSafeInteger(x.offerEggs)&&x.offerEggs>=0)
+          .map(([,x])=>x).sort((a,b)=>b.createdAt-a.createdAt);
       } else {
         cachedOffers = [];
       }
@@ -5718,7 +5456,7 @@
       if (o.offerEggs > 0) offerParts.push(`${CasinoApp.formatNum(o.offerEggs)} 🥚`);
       offerNftsList.forEach(n => {
         const d = getNftDef(n.id);
-        offerParts.push(`${d ? d.name : (n.name || n.id)} #${n.serial || '—'}`);
+        offerParts.push(escapeNickHtml((d?.name||n.id)+' #'+(Number(n.serial)||'—')));
       });
 
       const statusMap = { pending: 'Ожидает', accepted: '✅ Принят', declined: '✕ Отклонён', cancelled: 'Отменён' };
@@ -5816,71 +5554,7 @@
         return;
       }
     }
-    const checkRes = await fetch(`${getDbBase()}/offers/${encodeURIComponent(o.id)}.json`, { cache: 'no-store' });
-    const fresh = await checkRes.json();
-    if (!fresh || fresh.status !== 'pending') {
-      CasinoApp.toast('Оффер уже неактивен', 'info');
-      await fetchOffers();
-      return;
-    }
-
-    if (activeMarketId) {
-      const mPatch = await fetch(`${getDbBase()}/market/${encodeURIComponent(activeMarketId)}.json`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'sold', buyerShortId: o.fromShortId, soldAt: Date.now() })
-      });
-      if (!mPatch.ok) {
-        CasinoApp.toast('Не удалось закрыть лот на маркете — попробуйте ещё раз', 'error');
-        renderOffers();
-        return;
-      }
-    }
-
-    const myResolveToken = `${mySid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const patchRes = await fetch(`${getDbBase()}/offers/${encodeURIComponent(o.id)}.json`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'accepted', resolvedAt: Date.now(), resolveToken: myResolveToken })
-    });
-    if (!patchRes.ok) {
-      CasinoApp.toast('Не удалось принять оффер — попробуйте ещё раз', 'error');
-      renderOffers();
-      return;
-    }
-    await new Promise(r => setTimeout(r, 120));
-    const verRes = await fetch(`${getDbBase()}/offers/${encodeURIComponent(o.id)}.json`, { cache: 'no-store' });
-    const verOffer = await verRes.json().catch(() => null);
-    if (!verOffer || verOffer.resolveToken !== myResolveToken) {
-      CasinoApp.toast('Оффер уже был обработан или отменён!', 'info');
-      await fetchOffers();
-      return;
-    }
-
-    // Remove my target NFT (if it was in inventory) & grant offered eggs/NFT
-    const targetBackdropId = (myItem && myItem.backdropId) || listedBackdropId || o.targetBackdropId || null;
-    if (myItem) {
-      st.nfts = st.nfts.filter(x => x.uid !== myItem.uid);
-      st.profile.pinnedNfts = st.profile.pinnedNfts.filter(u => u !== myItem.uid);
-    }
-    if (o.offerEggs > 0) CasinoApp.credit(o.offerEggs, false);
-    getOfferNftsList(o).forEach(n => {
-      st.nfts.push(createNftInstance(n.id, n.serial, n.backdropId || null));
-    });
-    CasinoApp.logOperation('Оффер принят', `Отдано ${targetDef.name} #${o.targetSerial} игроку #${o.fromShortId}`, o.offerEggs || 0);
-    CasinoApp.saveState();
-    if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow({ force: true });
-
-    // Deliver target NFT to sender via mail (preserving exact backdropId!)
-    const mailNftObj = { id: targetDef.id, name: targetDef.name, serial: Number(o.targetSerial) || 0 };
-    if (targetBackdropId) mailNftObj.backdropId = targetBackdropId;
-    await deliverViaMail(o.fromShortId, {
-      kind:'offer_accepted',
-      amount: 0,
-      nfts: [mailNftObj],
-      note: `Ваш оффер принят! Получено ${targetDef.name} #${o.targetSerial}`
-    });
-
+    if(!await requestTrade(offerRequest('accepted',o))){await fetchOffers();return}
     CasinoAudio.winTier(25);
     CasinoApp.toast(`Оффер принят! Обмен завершён.`, 'win');
     renderProfileHeader();
@@ -5897,51 +5571,7 @@
     if (busyTxIds.has(o.id)) return;
     busyTxIds.add(o.id);
     try {
-    const checkRes = await fetch(`${getDbBase()}/offers/${encodeURIComponent(o.id)}.json`, { cache: 'no-store' });
-    const fresh = await checkRes.json();
-    if (!fresh || fresh.status !== 'pending') {
-      await fetchOffers();
-      return;
-    }
-    const myResolveToken = `${getMyShortId()}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const patchRes = await fetch(`${getDbBase()}/offers/${encodeURIComponent(o.id)}.json`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: nextStatus, resolvedAt: Date.now(), resolveToken: myResolveToken })
-    });
-    if (!patchRes.ok) {
-      CasinoApp.toast('Не удалось обновить оффер — попробуйте ещё раз', 'error');
-      renderOffers();
-      return;
-    }
-    await new Promise(r => setTimeout(r, 120));
-    const verRes = await fetch(`${getDbBase()}/offers/${encodeURIComponent(o.id)}.json`, { cache: 'no-store' });
-    const verOffer = await verRes.json().catch(() => null);
-    if (!verOffer || verOffer.resolveToken !== myResolveToken) {
-      CasinoApp.toast('Оффер уже был обработан!', 'info');
-      await fetchOffers();
-      return;
-    }
-
-    // Refund sender (either directly if I'm the sender cancelling, or via mail if declining)
-    const offeredNfts = getOfferNftsList(o);
-    if (nextStatus === 'cancelled' && Number(o.fromShortId) === getMyShortId()) {
-      const st = CasinoApp.getState();
-      if (o.offerEggs > 0) CasinoApp.credit(o.offerEggs, false);
-      offeredNfts.forEach(n => st.nfts.push(createNftInstance(n.id, n.serial, n.backdropId || null)));
-      CasinoApp.logOperation('Оффер отменён', `Возврат за ${o.targetNftId} #${o.targetSerial}`, o.offerEggs || 0);
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-      renderInventory();
-    } else {
-      await deliverViaMail(o.fromShortId, {
-        kind:'offer_declined',
-        amount: o.offerEggs || 0,
-        nfts: offeredNfts,
-        note: `Оффер отклонён — возврат ваших средств`
-      });
-    }
-
+    if(!await requestTrade(offerRequest(nextStatus,o))){await fetchOffers();return}
     CasinoAudio.chip();
     CasinoApp.toast(nextStatus === 'cancelled' ? 'Оффер отменён, средства возвращены' : 'Оффер отклонён', 'info');
     await fetchOffers();
@@ -6027,8 +5657,17 @@
   const studioCreateBtn = document.getElementById('studioCreateBtn');
 
   function registerCustomNftDef(def) {
-    if (!def?.custom || !/^custom_[a-z0-9_]+$/i.test(def.id)) return;
-    nftById.set(def.id, def);
+    if(!def?.custom||!/^custom_[a-z0-9_]{1,84}$/i.test(def.id))return;
+    const label=(value,max)=>String(value||'').replace(/[<>"'&\u0000-\u001f]/g,'').slice(0,max);
+    // Old studio eggs may still have an unclaimed balance frozen at the migration cutoff.
+    const dailyYield=!def.avatarOnly&&Number.isSafeInteger(+def.dailyYield)&&+def.dailyYield>0?Math.min(10000000,+def.dailyYield):0;
+    const safe={id:def.id,custom:true,avatarOnly:!dailyYield,name:label(def.name,48)||'Аватарка',rarityLabel:label(def.rarityLabel,32),
+      price:0,pat:'none',dailyYield};
+    for(const k of ['c1','c2','patCol','cardBg','cardBg2','borderColor','rarityColor','nameColor','subColor','outlineColor'])
+      safe[k]=/^#[a-f0-9]{6}$/i.test(def[k])?def[k]:'#e2e8f0';
+    if(typeof def.artDataUrl==='string'&&def.artDataUrl.length<1800000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(def.artDataUrl))safe.artDataUrl=def.artDataUrl;
+    nftById.set(safe.id,safe);
+    return safe;
   }
 
   function loadCustomNftsLocal() {
@@ -6055,8 +5694,8 @@
       if (res.ok && data && typeof data === 'object' && !data.error) {
         Object.values(data).forEach(def => {
           if (def && def.id) {
-            registerCustomNftDef(def);
-            saveCustomNftLocal(def);
+            const safe=registerCustomNftDef(def);
+            if(safe)saveCustomNftLocal(safe);
           }
         });
         renderInventory();

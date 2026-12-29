@@ -1,4 +1,6 @@
 (() => {
+  const fonts=document.getElementById('uiFonts');
+  if(fonts)fonts.media='all';
   const root = document.documentElement;
   const key = 'jelta.appearance';
   let theme = 'dark';

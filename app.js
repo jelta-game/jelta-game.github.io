@@ -167,26 +167,25 @@ const CasinoApp = (() => {
   migrateStudioAvatars();
   normalizeProfilePin();
 
-  // Hashed account check (no plaintext transfer code exposed in client JS!)
-  const SPECIAL_HASH = '25fb05ed3f6759193f186729712d803c8648de21c543832076f76483208698b0';
+  // UI visibility follows the verified session. The Worker checks each privileged action.
   let isSpecialAccount = false;
-  (async () => {
-    try {
-      const pid = localStorage.getItem('jelta_player_id_v1') || '';
-      if (!pid || !window.crypto || !crypto.subtle) return;
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`jelta_id_v1:${pid}`));
-      const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      isSpecialAccount = (hex === SPECIAL_HASH);
-      updateRefillBtnState();
-      if (isSpecialAccount) {
-        if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
-        if (window.CasinoCloud && window.CasinoCloud.revealAdminBtn) window.CasinoCloud.revealAdminBtn();
-      }
-    } catch (_) {}
-  })();
+  window.addEventListener('jelta:session',event=>{
+    isSpecialAccount=event.detail?.founder===true;
+    updateRefillBtnState();
+    if(isSpecialAccount){
+      window.CasinoNFTs?.refreshAll();
+      window.CasinoCloud?.revealAdminBtn();
+    }
+  });
 
   // Cross-tab localStorage sync (prevents double-spending without infinite ping-pong loop!)
   window.addEventListener('storage', e => {
+    if(e.key==='jelta_last_tg_id_v1'&&window.CasinoTelegram?.tgId&&e.newValue!==window.CasinoTelegram.tgId){
+      document.body.inert=true;
+      window.location.reload();
+      return;
+    }
+    if(window.CasinoTelegram?.tgId&&localStorage.getItem('jelta_last_tg_id_v1')!==window.CasinoTelegram.tgId)return;
     if (e.key === STORAGE_KEY && e.newValue) {
       try {
         const parsed = JSON.parse(e.newValue);
@@ -294,6 +293,8 @@ const CasinoApp = (() => {
   let localSaveTimer = null;
   let localSavePending = false;
   function flushLocalSave() {
+    if(window.CasinoTelegram?.isBrowserLocked)return;
+    if(window.CasinoTelegram?.tgId&&localStorage.getItem('jelta_last_tg_id_v1')!==window.CasinoTelegram.tgId)return;
     if (localSaveTimer) { clearTimeout(localSaveTimer); localSaveTimer = null; }
     if (!localSavePending) return;
     localSavePending = false;
@@ -305,6 +306,7 @@ const CasinoApp = (() => {
   });
 
   function save(skipCloud = false) {
+    if(window.CasinoTelegram?.tgId&&localStorage.getItem('jelta_last_tg_id_v1')!==window.CasinoTelegram.tgId)return;
     if (!skipCloud) {
       state.updatedAt = Math.max(Date.now(), (Number(state.updatedAt) || 0) + 1);
       state.saveRev = (Number(state.saveRev) || 0) + 1;
@@ -385,6 +387,7 @@ const CasinoApp = (() => {
     state.studioAvatars = Array.isArray(remoteSave.studioAvatars) ? remoteSave.studioAvatars : [];
     state.duelNet = Number(remoteSave.duelNet) || 0;
     migrateStudioAvatars();
+    state.transferSeq=Number(remoteSave.transferSeq)||0;
     normalizeProfilePin();
     state.achievements = (remoteSave.achievements && typeof remoteSave.achievements === 'object') ? remoteSave.achievements : {};
     state.seenAchievements = Array.isArray(remoteSave.seenAchievements) ? remoteSave.seenAchievements : [];
@@ -482,7 +485,7 @@ const CasinoApp = (() => {
 
   function spend(amount) {
     amount = Math.round(amount);
-    if (amount <= 0 || amount > state.balance) return false;
+    if (!Number.isSafeInteger(amount)||!Number.isSafeInteger(state.balance)||amount<=0||amount>state.balance) return false;
     state.balance -= amount;
     pushHistoryPoint();
     save();
@@ -525,7 +528,7 @@ const CasinoApp = (() => {
 
   function credit(amount, countAsWin = true, skipHistory = false) {
     amount = Math.round(amount);
-    if (amount <= 0) return;
+    if (!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(state.balance+amount)) return;
     if (skipHistory && !countAsWin && getFarmBanUntil() > getServerNowMs()) return;
     state.balance += amount;
     if (countAsWin) state.totalWon += amount;
@@ -703,12 +706,13 @@ const CasinoApp = (() => {
     const start = (historyPage - 1) * HISTORY_PER_PAGE;
     const slice = list.slice(start, start + HISTORY_PER_PAGE);
 
+    const safeText=v=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
     activityListEl.innerHTML = slice.map(entry => {
       const isWin = entry.payout > 0;
-      const dt = operationDate.format(Number(entry.t)||Date.now());
+      const dt = operationDate.format(Math.abs(Number(entry.t))<=8640000000000000?Number(entry.t):Date.now());
       return `
         <div class="activity-item ${isWin ? 'win' : 'lose'}">
-          <span><strong>${entry.game}</strong> — ${entry.detail} <small style="color:var(--text-muted)">(${dt})</small></span>
+          <span><strong>${safeText(entry.game)}</strong> — ${safeText(entry.detail)} <small style="color:var(--text-muted)">(${dt})</small></span>
           <span class="currency-inline" style="color:${isWin ? '#4ade80' : '#f87171'}">
             ${isWin ? '+' + formatNum(entry.payout) : '-' + formatNum(entry.bet)}
             <svg width="14" height="14"><use href="#icon-crystal"/></svg>
@@ -1227,14 +1231,39 @@ const CasinoApp = (() => {
     document.body.classList.toggle('modal-open', anyOpen);
   }
 
+  const modalOrigins=new WeakMap();
+  const focusable='button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]';
+  for(const dialog of document.querySelectorAll('.modal-backdrop')){
+    const title=dialog.querySelector('h2,h3,.modal-title');
+    if(title&&!dialog.hasAttribute('aria-label')&&!dialog.hasAttribute('aria-labelledby')){
+      title.id ||= dialog.id+'Title';
+      dialog.setAttribute('aria-labelledby',title.id);
+    }
+    for(const button of dialog.querySelectorAll('.modal-close')){
+      if(!button.hasAttribute('aria-label')&&/^[×✕x]$/i.test(button.textContent.trim()))button.setAttribute('aria-label','Закрыть');
+    }
+    dialog.addEventListener('keydown',e=>{
+      if(e.key!=='Tab'||dialog.classList.contains('game-page'))return;
+      const controls=[...dialog.querySelectorAll(focusable)].filter(x=>x.getClientRects().length);
+      const first=controls[0],last=controls.at(-1);
+      if(!first)return;
+      if(e.shiftKey&&(e.target===first||e.target===dialog)){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&e.target===last){e.preventDefault();first.focus()}
+    });
+  }
   function openModal(id) {
     const el = document.getElementById(id);
     if (!el) return;
+    if(el.classList.contains('hidden'))modalOrigins.set(el,document.activeElement);
     el.classList.remove('hidden');
     syncModalBodyLock();
     // Defer heavy modal rendering to next frame so the modal opens INSTANTLY with zero tap lag!
     requestAnimationFrame(() => {
       if (el.classList.contains('hidden')) return;
+      if(!el.contains(document.activeElement)&&!document.querySelector('dialog[open]')){
+        el.tabIndex=-1;
+        el.focus({preventScroll:true});
+      }
       if (id === 'progressModal' && window.CasinoProgress) window.CasinoProgress.render();
       if (id === 'historyModal') renderGameHistory(1);
       if (id === 'achievementsModal') {
@@ -1266,7 +1295,12 @@ const CasinoApp = (() => {
 
   function closeModal(id) {
     const el = document.getElementById(id);
-    if (el) el.classList.add('hidden');
+    if(el){
+      el.classList.add('hidden');
+      const origin=modalOrigins.get(el);
+      if(origin?.isConnected&&origin.getClientRects().length)origin.focus({preventScroll:true});
+      modalOrigins.delete(el);
+    }
     syncModalBodyLock();
   }
 
@@ -1276,8 +1310,7 @@ const CasinoApp = (() => {
   document.querySelectorAll('.modal-backdrop').forEach(bg => {
     bg.addEventListener('click', e => {
       if (e.target === bg) {
-        bg.classList.add('hidden');
-        syncModalBodyLock();
+        closeModal(bg.id);
       }
     });
   });
