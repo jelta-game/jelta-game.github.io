@@ -1,6 +1,6 @@
 // Cloud JSON Database (Firebase Realtime Database) — Leaderboard, 3-Digit IDs, Mail/Transfers (Eggs & NFTs)
 (() => {
-  const CLOUD_JSON_DB_URL = 'https://jelta-v2-default-rtdb.firebaseio.com';
+  const CLOUD_JSON_DB_URL = 'https://jelta.invalid';
   const cleanBaseUrl = () => CLOUD_JSON_DB_URL.replace(/\/+$/, '');
   const isCloudConfigured = () => Boolean(CLOUD_JSON_DB_URL && CLOUD_JSON_DB_URL.startsWith('http'));
 
@@ -397,7 +397,7 @@
   async function versionForSave(url) {
     const state = CasinoApp.getState();
     if (playerVersion?.url === url && playerVersion.net === (state.duelNet || 0)) return playerVersion.tag;
-    const res = await fetch(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store',signal:AbortSignal.timeout(14000)});
+    const res = await window.jeltaData(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store',signal:AbortSignal.timeout(14000)});
     const tag = res.headers.get('etag');
     if (!res.ok || !tag) throw Error('Cannot verify cloud save');
     const player = await res.json();
@@ -444,7 +444,7 @@
       // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
       const useKeepalivePlayer=!!opts.keepalive&&new Blob([playerBody]).size<60000;
       const useKeepaliveLb=!!opts.keepalive&&!useKeepalivePlayer&&new Blob([lbBody]).size<60000;
-      const pRes = await fetch(url, {
+      const pRes = await window.jeltaData(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'If-Match':tag, 'X-Firebase-ETag':'true' },
           keepalive: useKeepalivePlayer,signal:AbortSignal.timeout(18000),
@@ -454,7 +454,7 @@
       playerVersion = pRes.ok && newTag ? {url,tag:newTag,net} : null;
       if (pRes.ok) {
         rememberBase(payload);
-        await fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           keepalive: useKeepaliveLb,signal:AbortSignal.timeout(8000),
@@ -511,7 +511,7 @@
       const localTsCheck = Number(stCheck.updatedAt) || 0;
       // Lightweight 13-byte timestamp check on background polls so we don't redownload fullSave (~50-100KB) when unchanged
       if (!isStartup) {
-        const tsRes = await fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}/updatedAt.json`, { cache: 'no-store' });
+        const tsRes = await window.jeltaData(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}/updatedAt.json`, { cache: 'no-store' });
         if (!tsRes.ok) return false;
         const remoteTs = Number(await tsRes.json()) || 0;
         if (!remoteTs || remoteTs <= localTsCheck) {
@@ -519,7 +519,7 @@
         }
       }
 
-      const res = await fetch(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(14000)});
+      const res = await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(14000)});
       if(!res.ok)return false;
       const data = await res.json();
       // Re-check after network fetch: never overwrite a local sale/bet that happened while fetch was in flight!
@@ -594,7 +594,7 @@
         hasPendingLocalSync = false;
         {
           // Ensure public leaderboard card is populated for existing players without exposing playerId
-          fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
+          window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()))
@@ -605,7 +605,7 @@
         if(localTs>cloudTs||hasPendingLocalSync){
           scheduleCloudSync();
         } else if (isStartup) {
-          fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
+          window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()))
@@ -874,10 +874,10 @@
     try {
       const modal = document.getElementById('leaderboardModal');
       const [res, banRes] = await Promise.all([
-        fetch(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' }),
-        fetch(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null),
+        window.jeltaData(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' }),
+        window.jeltaData(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null),
         modal && !modal.classList.contains('hidden')
-          ? fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).then(updatePromoSnapshot).catch(() => null)
+          ? window.jeltaData(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).then(updatePromoSnapshot).catch(() => null)
           : null
       ]);
       const data = await res.json();
@@ -1140,10 +1140,10 @@
       const inboxUrl = readFullInbox
         ? `${cleanBaseUrl()}/mail/${shortId}/inbox.json`
         : `${cleanBaseUrl()}/mail/${shortId}/inbox.json?orderBy=%22$key%22&limitToLast=20`;
-      const reqs = [fetch(inboxUrl, { cache: 'no-store' })];
+      const reqs = [window.jeltaData(inboxUrl, { cache: 'no-store' })];
       if (fetchFull) {
-        reqs.push(fetch(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' }));
-        reqs.push(fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).catch(() => null));
+        reqs.push(window.jeltaData(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' }));
+        reqs.push(window.jeltaData(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).catch(() => null));
       }
       const [inRes, outRes, prRes] = await Promise.all(reqs);
       if(!inRes.ok)return;
@@ -1321,7 +1321,7 @@
       if(nftItems.length!==selectedTransferNftUids.size||nftItems.length>100||nftItems.some(x=>window.CasinoNFTs?.isHolidayLimited(x.id)||x.soulbound)){
         CasinoApp.toast('Проверь выбранные NFT. Можно отправить до 100 доступных яиц.','error');return;
       }
-      const recipient=await fetch(cleanBaseUrl()+'/leaderboard/'+targetShort+'.json',{cache:'no-store'});
+      const recipient=await window.jeltaData(cleanBaseUrl()+'/leaderboard/'+targetShort+'.json',{cache:'no-store'});
       const profile=recipient.ok?await recipient.json():null;
       if(Number(profile?.shortId)!==targetShort||profile.deletedAt||profile.hidden&&targetShort!==716){
         CasinoApp.toast('Не удалось подтвердить получателя. Проверь ID.','error');return;
@@ -1342,7 +1342,7 @@
       }catch(e){uncertain=!e.status||e.status>=500}
       try{
         playerVersion=null;
-        const latest=await fetch(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+        const latest=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(12000)});
         const saved=latest.ok?await latest.json():null;
         if(!saved?.fullSave||saved.id!==playerId||saved.duelLock?.until>Date.now())throw Error('Not ready');
         sent=sent||saved.fullSave.gameHistory?.some(op=>op.duelId===txId);
@@ -1504,7 +1504,7 @@
       if (!el.dataset.loaded) el.innerHTML = '<div class="activity-empty jl-loading">Загрузка промокодов…</div>';
     });
     try {
-      const res = await fetch(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' });
       const data = await res.json();
       const mine = [];
       if (res.ok && data && typeof data === 'object' && !data.error) {
@@ -1635,7 +1635,7 @@
 
       promoCreateBtn.disabled = true;
       try {
-        const checkRes = await fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}.json`, { cache: 'no-store' });
+        const checkRes = await window.jeltaData(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}.json`, { cache: 'no-store' });
         const existing = await checkRes.json();
         if (existing) {
           CasinoApp.toast('Такой промокод уже существует — выберите другое название', 'error');
@@ -1674,7 +1674,7 @@
       }
       promoRedeemBtn.disabled = true;
       try {
-        const res = await fetch(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}.json`, { cache: 'no-store' });
+        const res = await window.jeltaData(`${cleanBaseUrl()}/promos/${encodeURIComponent(code)}.json`, { cache: 'no-store' });
         const promo = await res.json();
         if (!promo) {
           CasinoApp.toast('Промокод не найден', 'error');
@@ -1726,7 +1726,7 @@
     if (!norm) return false;
     if (!isCloudConfigured()) return false;
     try {
-      const res = await fetch(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' });
       const data = await res.json();
       if (!data) return false;
       return Object.values(data).some(p => {
@@ -1763,7 +1763,7 @@
       const isChatOpenNow = Boolean(chatModalCheck && !chatModalCheck.classList.contains('hidden'));
       const chatLimit = (markRead || isChatOpenNow) ? 40 : 8;
       const request = ++chatRequest;
-      const res = await fetch(`${cleanBaseUrl()}/chat.json?orderBy=%22$key%22&limitToLast=${chatLimit}`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${cleanBaseUrl()}/chat.json?orderBy=%22$key%22&limitToLast=${chatLimit}`, { cache: 'no-store' });
       const data = await res.json();
       if (request < appliedChatRequest || !res.ok || (data && typeof data.error === 'string')) return;
       appliedChatRequest = request;
@@ -1872,7 +1872,7 @@
               if (!key) return;
               btn.disabled = true;
               try {
-                const result = await fetch(`${cleanBaseUrl()}/chat/${encodeURIComponent(key)}.json`, {
+                const result = await window.jeltaData(`${cleanBaseUrl()}/chat/${encodeURIComponent(key)}.json`, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ deleted: true, text: '—' })
@@ -1934,7 +1934,7 @@
     const msgId = `m_${now}_${Math.random().toString(36).slice(2, 6)}`;
     chatInput.value = '';
     try {
-      const response=await fetch(cleanBaseUrl()+'/chat/'+msgId+'.json', {
+      const response=await window.jeltaData(cleanBaseUrl()+'/chat/'+msgId+'.json', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1973,7 +1973,7 @@
     if (!isCloudConfigured() || !toShortId) return;
     try {
       const url = `${cleanBaseUrl()}/leaderboard/${encodeURIComponent(toShortId)}.json`;
-      const res = await fetch(url, { cache: 'no-store' });
+      const res = await window.jeltaData(url, { cache: 'no-store' });
       const cur = res.ok ? await res.json() : null;
       if (!cur || typeof cur !== 'object') return;
       const nextBal = Math.max(0, (Number(cur.balance) || 0) + Math.max(0, Math.round(Number(addEggs) || 0)));
@@ -1997,7 +1997,7 @@
       const nextNftWorth = window.CasinoNFTs?.getNftDef
         ? calcPlayerNftWorth({ ownedNfts: owned })
         : Math.max(0, Number(cur.nftWorth) || 0);
-      await fetch(url, {
+      await window.jeltaData(url, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2390,7 +2390,7 @@
       if (pubProfRecordsGridEl) pubProfRecordsGridEl.innerHTML = '';
       CasinoApp.openModal('publicProfileModal');
       try {
-        const res = await fetch(`${cleanBaseUrl()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
+        const res = await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
         const fresh = res.ok ? await res.json().catch(() => null) : null;
         renderProfileData(fresh && typeof fresh === 'object' && !fresh.error ? fresh : null);
       } catch (_) {
@@ -2438,7 +2438,7 @@
     try{
       const data=await serverCall('trade',{...request,rev},38000);
       playerVersion=null;
-      const res=await fetch(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(14000)});
+      const res=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(14000)});
       const player=res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
       CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
@@ -2511,12 +2511,12 @@
   async function executeSelfDelete(reason) {
     try {
       await Promise.all([
-        fetch(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, {
+        window.jeltaData(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: playerId, nick: 'DELETED', balance: 0, revoked: true, banned: true, deletedAt: Date.now() })
         }),
-        fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
+        window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hidden: true, balance: 0, peakBalance: 0, nftWorth: 0, nftsCount: 0, ownedNfts: [] })
@@ -2665,7 +2665,7 @@
         return;
       }
       try {
-        const res = await fetch(`${cleanBaseUrl()}/leaderboard/${num}.json`, { cache: 'no-store' });
+        const res = await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${num}.json`, { cache: 'no-store' });
         const p = await res.json();
         if (!p || typeof p !== 'object') {
           CasinoApp.toast(`Игрок #${num} не найден`, 'error');
@@ -2724,18 +2724,18 @@
                   return idx !== firstIdx;
                 });
                 const nextWorth = calcPlayerNftWorth({ ownedNfts: remNfts });
-                await fetch(`${cleanBaseUrl()}/leaderboard/${num}.json`, {
+                await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${num}.json`, {
                   method: 'PATCH',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ ownedNfts: remNfts, nftsCount: remNfts.length, nftWorth: nextWorth })
                 });
                 if (def && def.maxSupply) {
                   try {
-                    const stRes = await fetch(`${cleanBaseUrl()}/limited_stock/${encodeURIComponent(n.id)}.json`, { cache: 'no-store' });
+                    const stRes = await window.jeltaData(`${cleanBaseUrl()}/limited_stock/${encodeURIComponent(n.id)}.json`, { cache: 'no-store' });
                     const stRec = await stRes.json();
                     if (stRec && Array.isArray(stRec.usedSerials)) {
                       const nextUsed = stRec.usedSerials.filter(s => Number(s) !== Number(n.serial));
-                      await fetch(`${cleanBaseUrl()}/limited_stock/${encodeURIComponent(n.id)}.json`, {
+                      await window.jeltaData(`${cleanBaseUrl()}/limited_stock/${encodeURIComponent(n.id)}.json`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ maxSupply: def.maxSupply, sold: nextUsed.length, usedSerials: nextUsed, updatedAt: Date.now() })
@@ -2782,7 +2782,7 @@
       try {
         await queueAdminAction(currentTarget.shortId, { type: 'take_eggs', amount: amt });
         const nextBal = Math.max(0, (Number(currentTarget.balance) || 0) - amt);
-        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ balance: nextBal })
@@ -2804,7 +2804,7 @@
       zeroBalBtn.disabled = true;
       try {
         await queueAdminAction(currentTarget.shortId, { type: 'zero_balance' });
-        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ balance: 0, depositedWorth: 0 })
@@ -2855,7 +2855,7 @@
       try {
         await queueAdminAction(currentTarget.shortId, { type: 'take_wood_clicks', amount: amt });
         const nextClicks = Math.max(0, (Number(currentTarget.woodEggClicksV2) || 0) - amt);
-        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ woodEggClicksV2: nextClicks })
@@ -2877,7 +2877,7 @@
       zeroWoodClicksBtn.disabled = true;
       try {
         await queueAdminAction(currentTarget.shortId, { type: 'zero_wood_clicks' });
-        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ woodEggClicksV2: 0 })
@@ -2899,7 +2899,7 @@
       woodBanBtn.disabled = true;
       try {
         await queueAdminAction(currentTarget.shortId, { type: 'wood_egg_ban', until });
-        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ woodEggBanUntil: until })
@@ -2918,7 +2918,7 @@
       woodUnbanBtn.disabled = true;
       try {
         await queueAdminAction(currentTarget.shortId, { type: 'wood_egg_ban', until: 0 });
-        await fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ woodEggBanUntil: 0 })
@@ -2939,12 +2939,12 @@
       try {
         await queueAdminAction(currentTarget.shortId,{type:'delete_account'});
         await Promise.all([
-          fetch(`${cleanBaseUrl()}/banned_sids/${currentTarget.shortId}.json`, {
+          window.jeltaData(`${cleanBaseUrl()}/banned_sids/${currentTarget.shortId}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: 'true'
           }),
-          fetch(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
+          window.jeltaData(`${cleanBaseUrl()}/leaderboard/${currentTarget.shortId}.json`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

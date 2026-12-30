@@ -2611,12 +2611,12 @@
   function getDbBase() {
     return (window.CasinoCloud && window.CasinoCloud.getBaseUrl)
       ? window.CasinoCloud.getBaseUrl()
-      : 'https://jelta-v2-default-rtdb.firebaseio.com';
+      : 'https://jelta.invalid';
   }
 
   async function fetchLimitedStock() {
     try {
-      const res = await fetch(`${getDbBase()}/limited_stock.json`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${getDbBase()}/limited_stock.json`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data && typeof data === 'object' && !data.error) {
         limitedStockCache = data;
@@ -2684,7 +2684,7 @@
         + (st.deposits || []).filter(d => d && d.isNft && getLimitedGroupId(d.nftId) === gid).length;
     } else {
       try {
-        const lbRes = await fetch(`${getDbBase()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
+        const lbRes = await window.jeltaData(`${getDbBase()}/leaderboard/${encodeURIComponent(sid)}.json`, { cache: 'no-store' });
         const lbData = await lbRes.json();
         if (lbData && lbData.ownedNfts) {
           const ownedList = Array.isArray(lbData.ownedNfts)
@@ -2697,10 +2697,10 @@
 
     try {
       const [mRes, oRes, pRes, mailRes] = await Promise.all([
-        fetch(`${getDbBase()}/market.json`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${getDbBase()}/offers.json`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${getDbBase()}/promos.json`, { cache: 'no-store' }).catch(() => null),
-        fetch(`${getDbBase()}/mail/${encodeURIComponent(sid)}/inbox.json`, { cache: 'no-store' }).catch(() => null)
+        window.jeltaData(`${getDbBase()}/market.json`, { cache: 'no-store' }).catch(() => null),
+        window.jeltaData(`${getDbBase()}/offers.json`, { cache: 'no-store' }).catch(() => null),
+        window.jeltaData(`${getDbBase()}/promos.json`, { cache: 'no-store' }).catch(() => null),
+        window.jeltaData(`${getDbBase()}/mail/${encodeURIComponent(sid)}/inbox.json`, { cache: 'no-store' }).catch(() => null)
       ]);
       if (mRes && mRes.ok) {
         const mData = await mRes.json().catch(() => null);
@@ -2962,7 +2962,7 @@
               usedArr.push(ser);
             }
             const nextSold = Math.max(curSold + qty, usedArr.length);
-            const putRes = await fetch(`${getDbBase()}/limited_stock/${encodeURIComponent(nft.id)}.json`, {
+            const putRes = await window.jeltaData(`${getDbBase()}/limited_stock/${encodeURIComponent(nft.id)}.json`, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ sold: nextSold, maxSupply: nft.maxSupply, usedSerials: usedArr, updatedAt: Date.now() })
@@ -4926,7 +4926,7 @@
 
   async function fetchMarket() {
     try {
-      const res = await fetch(`${getDbBase()}/market.json`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${getDbBase()}/market.json`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data && typeof data === 'object' && !data.error) {
         cachedMarket=Object.entries(data).filter(([id,x])=>x?.id===id&&/^mkt_\d+_[a-z0-9]+$/i.test(id)&&x.status==='active'&&
@@ -5413,7 +5413,7 @@
 
   async function fetchOffers() {
     try {
-      const res = await fetch(`${getDbBase()}/offers.json`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${getDbBase()}/offers.json`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data && typeof data === 'object' && !data.error) {
         cachedOffers=Object.entries(data).filter(([id,x])=>x?.id===id&&/^off_\d+_[a-z0-9]+$/i.test(id)&&
@@ -5516,7 +5516,7 @@
     let listedBackdropId = null;
 
     if (!myItem && o.marketListingId) {
-      const mRes = await fetch(`${getDbBase()}/market/${encodeURIComponent(o.marketListingId)}.json`, { cache: 'no-store' });
+      const mRes = await window.jeltaData(`${getDbBase()}/market/${encodeURIComponent(o.marketListingId)}.json`, { cache: 'no-store' });
       const mFresh = await mRes.json();
       if (mFresh && mFresh.status === 'active' && Number(mFresh.sellerShortId) === mySid) {
         activeMarketId = o.marketListingId;
@@ -5689,7 +5689,7 @@
 
   async function fetchCustomNftsCloud() {
     try {
-      const res = await fetch(`${getDbBase()}/custom_nfts.json`, { cache: 'no-store' });
+      const res = await window.jeltaData(`${getDbBase()}/custom_nfts.json`, { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data && typeof data === 'object' && !data.error) {
         Object.values(data).forEach(def => {
@@ -5908,7 +5908,7 @@
 
       studioCreateBtn.disabled = true;
       try {
-        const res = await fetch(`${getDbBase()}/custom_nfts/${encodeURIComponent(id)}.json`, {
+        const res = await window.jeltaData(`${getDbBase()}/custom_nfts/${encodeURIComponent(id)}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(def)
@@ -6364,8 +6364,10 @@
   syncStudioVisibility();
   renderProfileHeader();
   window.NovaBox?.check();
-  fetchCustomNftsCloud();
-  Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]).then(renderShop);
+  window.addEventListener('jelta:session',()=>{
+    fetchCustomNftsCloud();
+    Promise.all([fetchLimitedStock(),fetchMarket(),fetchOffers()]).then(renderShop);
+  },{once:true});
   renderInventory();
   renderCases();
 })();

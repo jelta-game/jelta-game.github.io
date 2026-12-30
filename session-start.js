@@ -1,3 +1,17 @@
+// Only logical paths are sent. The Worker authenticates every request and derives ownership.
+window.jeltaData=async (target,options={})=>{
+  const u=new URL(target),initData=window.Telegram?.WebApp?.initData;
+  if(!initData||u.origin!=='https://jelta.invalid'||!u.pathname.endsWith('.json'))throw Error('Invalid data request');
+  const path=decodeURIComponent(u.pathname.slice(1,-5));
+  const body=JSON.stringify({initData,path,method:options.method||'GET',
+    tag:new Headers(options.headers).get('if-match'),limit:Number(u.searchParams.get('limitToLast'))||undefined,
+    value:options.body?JSON.parse(options.body):undefined});
+  return fetch('https://jelta.makarminkov2010.workers.dev/api/data',{
+    method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+    headers:{'Content-Type':'text/plain;charset=UTF-8'},body,
+    signal:options.signal||AbortSignal.timeout(18000),keepalive:!!options.keepalive&&new Blob([body]).size<60000
+  });
+};
 // Start the signed, non-creating login while the game scripts load.
 (() => {
   const app=window.Telegram?.WebApp;

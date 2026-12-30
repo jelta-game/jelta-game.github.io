@@ -562,3 +562,16 @@ html:has(#drivePanel[open]){overflow:hidden}
   .snowflake,.floating-egg,.balance-delta{display:none!important}
 }
 
+
+#sessionGate{position:fixed;inset:0;margin:auto;padding:0 22px 18px;overflow:auto;max-height:92dvh;background:linear-gradient(180deg,#161449,#15102a);color:#fff;border:1px solid #c2aeff45;border-radius:28px;box-shadow:0 20px 80px #08051f88}
+#sessionGate::backdrop{background:radial-gradient(ellipse at 50% 40%,#28205c,#0b0a1e 74%)}
+.gate-scene{margin:0 -22px -13px;mask-image:linear-gradient(black 68%,transparent)}
+.gate-scene img{display:block;width:100%;height:auto}
+#sessionGate h2{position:relative;font-size:30px;font-weight:900;letter-spacing:.16em;padding-left:.16em;color:#ffdd91}
+#gateMessage{font-size:14px;color:#e3ddff;margin:12px 0 2px}
+.gate-track{margin:14px auto 0;height:4px;width:55%;background:#a999ef30;border-radius:6px;overflow:hidden}
+.gate-track:before{content:'';display:block;width:45%;height:100%;border-radius:6px;background:linear-gradient(90deg,#ffad58,#fff1ad);animation:jelta-progress 1.25s ease-in-out infinite alternate}
+@keyframes jelta-progress{to{transform:translateX(122%)}}
+#sessionGate:has(#gateContinue:not([hidden])) .gate-track{display:none}
+@media(prefers-reduced-motion:reduce){.gate-track:before{animation:none;width:100%}}
+@media(max-height:500px){.gate-scene{display:none}#sessionGate{padding-top:16px}}

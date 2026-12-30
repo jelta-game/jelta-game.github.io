@@ -4,22 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://telegram.org/js/telegram-web-app.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://jelta-v2-default-rtdb.firebaseio.com https://jelta.makarminkov2010.workers.dev; frame-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' https://telegram.org/js/telegram-web-app.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://jelta.makarminkov2010.workers.dev; frame-src 'self'" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#14100d" />
   <title>JELTA</title>
   <link rel="preconnect" href="https://jelta.makarminkov2010.workers.dev" crossorigin>
-  <link rel="preconnect" href="https://jelta-v2-default-rtdb.firebaseio.com" crossorigin>
-  <link rel="preload" href="session-start.js?v=1" as="script">
+  <link rel="preload" href="jelta-winter.webp" as="image">
+  <link rel="preload" href="session-start.js?v=proxy1" as="script">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="session-start.js?v=1"></script>
+  <script src="session-start.js?v=proxy1"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="uiFonts" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print">
   <link rel="stylesheet" href="styles.css?v=egg-limit1" />
   <link rel="stylesheet" href="case-batch.css?v=1" />
   <link rel="stylesheet" href="star-box.css?v=2" />
-  <link rel="stylesheet" href="yolk.css?v=guard1" />
+  <link rel="stylesheet" href="yolk.css?v=aurora1" />
   <script src="yolk.js?v=guard1"></script>
   <style>
     #nftShopGrid .nft-card { content-visibility:auto; contain-intrinsic-block-size:auto 236px; }
@@ -1841,7 +1841,9 @@
 
   <!-- First-Launch Telegram Mini App Onboarding Modal (shown ONCE for unlinked Telegram users) -->
   <dialog id="sessionGate" aria-labelledby="gateTitle" aria-describedby="gateMessage">
-    <h2 id="gateTitle">Вход в JELTA</h2>
+    <div class="gate-scene" aria-hidden="true"><img src="jelta-winter.webp" width="720" height="480" alt=""></div>
+    <h2 id="gateTitle">JELTA</h2>
+    <div class="gate-track" aria-hidden="true"></div>
     <p id="gateMessage" role="status">Проверяем профиль Telegram…</p>
     <button type="button" class="btn-primary" id="gateContinue" hidden>Повторить</button>
     <a id="gateHelp" href="https://t.me/jeltagame" target="_blank" rel="noopener noreferrer" hidden>Открыть бота · /support</a>
@@ -2849,7 +2851,7 @@
   <script src="amethyst-upgrades.js?v=facets1"></script>
   <script src="obsidian-upgrades.js?v=facets1"></script>
   <script src="star-box.js?v=closet2"></script>
-  <script src="nfts.js?v=guard1"></script>
+  <script src="nfts.js?v=proxy1"></script>
   <script src="aquarium.js?v=20261217v3"></script>
   <script src="roulette.js?v=collect27"></script>
   <script src="slots.js?v=collect27"></script>
@@ -2873,8 +2875,8 @@
   <script src="deposits.js?v=album28"></script>
   <script src="progress.js?v=20261212v1"></script>
   <script src="daily.js?v=snow3"></script>
-  <script src="kaneki-wheel.js?v=final1"></script>
-  <script src="cloud-db.js?v=sync3"></script>
+
+  <script src="cloud-db.js?v=proxy1"></script>
   <dialog id="drivePanel" aria-label="JTA 7"></dialog>
   <script src="drive-launch.js?v=guard1"></script>
 </body>
