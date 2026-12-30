@@ -440,7 +440,8 @@
   const upgradeSystems = new Map([
     ['bronze_stripe', window.CasinoBronzeUpgrades],
     ['amethyst_glass', window.CasinoAmethystUpgrades],
-    ['obsidian_gold', window.CasinoObsidianUpgrades]
+    ['obsidian_gold', window.CasinoObsidianUpgrades],
+    ['faberge_royal', window.CasinoFabergeUpgrades]
   ].filter(([, system]) => system?.CATALOG_ENTRIES));
   for (const [upgradeBase, system] of upgradeSystems) {
     for (const model of system.CATALOG_ENTRIES) {
@@ -455,7 +456,7 @@
   }
   function upgradeTitle(baseId) {
     return ({ bronze_stripe: 'Улучшение Бронзы', amethyst_glass: 'Улучшение Аметиста',
-      obsidian_gold: 'Улучшение Обсидиана' })[baseId] || 'Улучшение NFT';
+      faberge_royal: 'Улучшение Фаберже', obsidian_gold: 'Улучшение Обсидиана' })[baseId] || 'Улучшение NFT';
   }
 
   const nftById = new Map(NFT_CATALOG.map(def => [def.id, def]));
@@ -3874,7 +3875,7 @@
     const st = CasinoApp.getState();
     const upgradables = (st.nfts || []).filter(x => selectedInvUids.has(x.uid) && Boolean(getUpgradeSystem(x.id)));
     if (upgradables.length === 0) {
-      CasinoApp.toast('Выберите хотя бы одно улучшаемое NFT (Бронзовая полоска, Аметистовый витраж или Обсидиан и золото)', 'error');
+      CasinoApp.toast('Выберите хотя бы одно улучшаемое NFT (Бронзовая полоска, Аметистовый витраж Обсидиан и золото или Императорский Фаберже)', 'error');
       return;
     }
     const baseByUid = new Map(upgradables.map(x => [x.uid, x.id]));
@@ -4080,7 +4081,7 @@
     const odds = list.map(m => m.chanceNum);
     if (hint) hint.textContent = `Нажмите на модель для 3D-осмотра • Шансы от ${+Math.min(...odds).toFixed(5)}% до ${+Math.max(...odds).toFixed(5)}%`;
     bronzeUpgCatalogGrid.innerHTML = list.map(m => {
-      const tierNum = m.obsidianTier || m.amethystTier || m.bronzeTier || 1;
+      const tierNum = m.fabergeTier || m.obsidianTier || m.amethystTier || m.bronzeTier || 1;
       return `
       <div class="bronze-cat-item tier-${tierNum}" data-bz-id="${m.id}" title="${m.name} (${m.chancePct}) • ${CasinoApp.formatNum(m.price)} 🥚">
         <span class="bronze-cat-pct">${m.chancePct}</span>
@@ -4734,7 +4735,7 @@
   const collectionFilterEl = document.getElementById('nftCollectionFilter');
   const explorerRefreshBtn = document.getElementById('nftExplorerRefreshBtn');
   let explorerModel='',explorerScroll=0,explorerLimit=30,collectionScroll=0;
-  const collectionNames={bronze_stripe:'Бронза',amethyst_glass:'Аметист',obsidian_gold:'Обсидиан'};
+  const collectionNames={bronze_stripe:'Бронза',amethyst_glass:'Аметист',faberge_royal:'Фаберже',obsidian_gold:'Обсидиан'};
   const collectionName=id=>collectionNames[id]||getNftCollectionGroupLabel(id);
 
   const marketListEl = document.getElementById('nftMarketList');

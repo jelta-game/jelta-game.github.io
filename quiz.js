@@ -40,7 +40,7 @@
     if (catalog.length < CHOICES_COUNT) return;
 
     locked = false;
-    const isBronze = n => Boolean(n.upgradeBase || ['bronze_stripe','amethyst_glass','obsidian_gold'].includes(n.id));
+    const isBronze = n => Boolean(n.upgradeBase || ['bronze_stripe','amethyst_glass','obsidian_gold','faberge_royal'].includes(n.id));
     const nonBronze = catalog.filter(n => !isBronze(n));
     const bronzePool = catalog.filter(isBronze);
     const balancedPool = nonBronze.slice();

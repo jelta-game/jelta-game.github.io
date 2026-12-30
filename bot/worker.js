@@ -524,7 +524,8 @@ async function marketPhoto(url) {
   if(extra!==undefined || version!==MARKET_ART || !upgradeArtId.test(id) || image!==bg+'.png'
       || (bg!=='dark' && !Object.hasOwn(BACKDROPS,bg))) return new Response('Not found',{status:404});
   const pack=id.slice(0,3)+Math.floor((Number(id.slice(3))-1)/5);
-  const res=await fetch(STICKER_IMG_BASE+'market-art/'+version+'/'+pack+'.json',{cf:{cacheEverything:true,cacheTtl:86400}});
+  const source=STICKER_IMG_BASE+'market-art/'+version+'/'+pack+'.json'+(id.startsWith('fb_')?'?v=royal1':'');
+  const res=await fetch(source,{cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':86400,'400-599':-1}}});
   if(!res.ok) return new Response('Artwork unavailable',{status:503});
   const data=await res.json();
   const png=flattenPalette(Uint8Array.from(atob(data[id]),c=>c.charCodeAt(0)),BACKDROPS[bg]?.hex || '191722');
