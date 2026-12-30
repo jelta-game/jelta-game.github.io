@@ -987,6 +987,12 @@ async function groupAnswer(cmd,update,verified,env) {
     if (!verified) return 'Личные команды пока отключены. Администратору нужно настроить секрет Telegram webhook.';
     if (msg.sender_chat || !Number.isSafeInteger(msg.from?.id) || msg.from.id<=0) return 'Отправь команду от своего имени.';
     const id = String(msg.from.id);
+    if(cmd==='balance'){
+      try{
+        const u=await duelPlayer(msg.from.id,env);
+        return '🥚 Баланс #'+u.sid+' — '+fmtNum(u.funds);
+      }catch(e){if(e.publicText)return e.publicText;throw e}
+    }
     const link = await accountLink(id,env);
     const hint = 'Сначала открой JELTA через личный чат бота и привяжи свой профиль.';
     if (String(link?.tgId)!==id || !/^[a-z0-9_-]{1,128}$/i.test(link?.playerId||'')) return hint;
@@ -996,12 +1002,12 @@ async function groupAnswer(cmd,update,verified,env) {
     if (cmd==='hold'||cmd==='claim') return groupHold(link,cmd==='claim',update);
   }
   if (me===716 && cmd==='rank') return 'Профиль основателя показывается отдельно, вне топа.';
-  const personal = cmd==='balance' || cmd==='capital';
+  const personal = cmd==='capital';
   const [board,bans,promos,custom] = await Promise.all([
     personal ? groupRead('leaderboard/'+me).then(row=>[row]) : groupRead('leaderboard'),
     groupRead('banned_sids'),
-    cmd==='balance' ? null : groupRead('promos'),
-    cmd==='balance' ? null : groupRead('custom_nfts')
+    groupRead('promos'),
+    groupRead('custom_nfts')
   ]);
   const rows = groupRanking(board,bans,promos,groupCatalog(custom),me);
   if (!me) {
@@ -1013,7 +1019,6 @@ async function groupAnswer(cmd,update,verified,env) {
   if (i<0) return 'Профиль не участвует в публичном рейтинге.';
   const p = rows[i];
   if (cmd==='rank') return `🏆 #${me} • место ${i+1} из ${rows.length} по капиталу`;
-  if (cmd==='balance') return `🥚 Баланс #${me} — ${fmtNum(p.balance)}`;
   return `💰 Капитал #${me} — ${fmtNum(p.capital)} 🥚\nБаланс ${fmtNum(p.balance)} • NFT ${fmtNum(p.nft)}\nВклады ${fmtNum(p.deposits)} • Промо ${fmtNum(p.promo)}`;
 }
 
@@ -1269,7 +1274,7 @@ async function duelPair(a,b,stake,transfer=false,env) {
   await Promise.all(pending.map(u=>pendingEggs(u,4/pending.length)));
   if(transfer){
     if(pair[0].sid!==716 && money(pair[0].p.fullSave.gamesPlayed)<100)throw duelError('Переводы доступны после 100 сыгранных игр.');
-    if(pair[0].funds<stake)throw duelError('Не хватает яиц для перевода. Списаний нет.');
+    if(pair[0].funds<stake)throw duelError('Не хватает яиц для перевода. Списаний нет.\nДоступно #' + pair[0].sid + ' — '+fmtNum(pair[0].funds)+' 🥚 из '+fmtNum(stake)+'. Не хватает '+fmtNum(stake-pair[0].funds)+' 🥚.');
     if(!Number.isSafeInteger(pair[1].funds+stake))throw duelError('Слишком большая сумма.');
     return pair;
   }
@@ -1740,7 +1745,11 @@ async function tradeAssets(env,actor,body){
     return record.data;
   }
   const pick=()=>current.filter(x=>remove.has(x.uid));
-  if(action==='receive'){
+  if(action==='refill'){
+    if(actor!==ADMIN_USER_ID||sid!==716)return apiResult(403);
+    if(!Number.isSafeInteger(body.amount)||body.amount<=0||!Number.isSafeInteger(rev))return apiResult(400);
+    delta=body.amount;game='Додеп';detail='Пополнение баланса';
+  }else if(action==='receive'){
     if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,140}$/.test(id))return apiResult(400);
     const inbox='mail/'+sid+'/inbox/'+id;
     const receipt=await load(inbox);

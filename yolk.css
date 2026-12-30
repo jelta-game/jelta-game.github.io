@@ -590,11 +590,11 @@ html[data-boot] #gateMessage{order:1;color:#fff4d6;font:700 16px/1.35 system-ui,
 html[data-boot] .gate-track{order:2;flex:none;position:relative;overflow:hidden;box-sizing:border-box;
   width:min(100%,354px);height:15px;margin:0 auto;padding:2px;border-radius:30px;border:1px solid #ffdc8c;
   background:#4d1808;box-shadow:0 2px 7px #290700aa,0 0 15px #fd930052,inset 0 2px 3px #250400}
-html[data-boot] .gate-track:before{width:var(--step,22%);animation:none;transition:width .38s ease;
+html[data-boot] .gate-track:before{width:var(--step,22%);animation:none;transition:width .34s cubic-bezier(.3,.1,.25,1);
   background:linear-gradient(#fff4af,#ffc32b 46%,#ee8007 95%);box-shadow:0 0 9px #ffbf30;border-radius:20px}
 html[data-boot] .gate-track:after{content:'';position:absolute;inset:2px 0;width:22%;background:linear-gradient(110deg,transparent,#fff7c87a,transparent);animation:glow-pass 1.65s ease-in-out infinite}
 @keyframes glow-pass{from{transform:translateX(-110%)}to{transform:translateX(470%)}}
-@media(prefers-reduced-motion:reduce){html[data-boot] .gate-track:after{animation:none}}
+@media(prefers-reduced-motion:reduce){html[data-boot] .gate-track:before{transition:none}html[data-boot] .gate-track:after{animation:none}}
 html[data-boot] #gateContinue,html[data-boot] #gateHelp{order:3;max-width:330px;margin:6px auto 0;flex:none}
 html[data-boot] #sessionGate:has(#gateContinue:not([hidden])){background-image:linear-gradient(transparent 28%,#290701ed 80%),url('jelta-santa.webp');padding-bottom:calc(3vh + env(safe-area-inset-bottom,0px))}
 @media(min-aspect-ratio:3/4){html[data-boot] #sessionGate{background-size:cover,auto 100%;background-color:#2b0c05}}

@@ -81,6 +81,22 @@
   }
   let playerId=localStorage.getItem(ID_KEY)||('JLT-TG'+tgId);
   let profileChanged=false;
+  async function completeSplash(){
+    const track=gate.querySelector('.gate-track');
+    gateText.textContent='Готово!';
+    gate.style.setProperty('--step','100%');
+    if(!track||document.hidden)return;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduced)await new Promise(resolve=>{
+      const done=()=>{clearTimeout(timer);track.removeEventListener('transitionend',end);resolve()};
+      const end=e=>{if(e.propertyName==='width'&&e.pseudoElement==='::before')done()};
+      const timer=setTimeout(done,470);
+      track.addEventListener('transitionend',end);
+    });
+    // Leave the completed bar on screen long enough for a full painted frame.
+    await new Promise(resolve=>setTimeout(resolve,95));
+  }
+
   async function startSession(create=false){
     if(connecting||linked)return;
     connecting=true;
@@ -118,6 +134,7 @@
       if(!initialPullDone)throw Error('Profile unavailable');
       localStorage.setItem('jelta_tg_onboarded_v1','1');
       localStorage.removeItem('jelta_pending_creation');
+      await completeSplash();
       window.dispatchEvent(new CustomEvent('jelta:session',{detail:{founder:session.founder===true}}));
       document.documentElement.removeAttribute('data-boot');
       gate.close();
@@ -2439,7 +2456,7 @@
     }
     const rev=st.saveRev||0;
     transferring=true;
-    gateState(incoming?'Зачисляем перевод…':'Проверяем сделку…');
+    gateState(incoming?'Зачисляем перевод…':request.action==='refill'?'Пополняем баланс…':'Проверяем сделку…');
     try{
       const data=await serverCall('trade',{...request,rev},38000);
       playerVersion=null;

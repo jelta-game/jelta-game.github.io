@@ -1335,7 +1335,7 @@ const CasinoApp = (() => {
   document.getElementById('dailyOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('dailyModal'); });
   document.getElementById('chatOpenBtn')?.addEventListener('click', () => { CasinoAudio.chip(); openModal('chatModal'); });
 
-  refillBtnEl.addEventListener('click', () => {
+  refillBtnEl.addEventListener('click', async () => {
     if (!isSpecialAccount) return;
     const raw = prompt('Додеп: введите сумму золотых яиц для начисления:', '10000');
     if (raw === null) return;
@@ -1344,8 +1344,12 @@ const CasinoApp = (() => {
       toast('Введите корректную положительную сумму', 'error');
       return;
     }
-    credit(amt, false);
-    logOperation('Додеп', 'Пополнение баланса', amt);
+    if(!window.CasinoCloud?.trade)return toast('Дождись подключения к серверу','error');
+    refillBtnEl.disabled=true;
+    try{
+      const result=await window.CasinoCloud.trade({action:'refill',amount:amt});
+      if(!result?.seq)return;
+    }finally{updateRefillBtnState()}
     CasinoAudio.refill();
     toast(`Начислено +${formatNum(amt)} золотых яиц!`, 'win');
   });
