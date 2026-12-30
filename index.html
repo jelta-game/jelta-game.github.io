@@ -42,19 +42,46 @@
   </style>
 </head>
 <body>
-  <dialog id="donateDialog" aria-labelledby="donateTitle" style="width:min(90vw,360px);padding:20px;border-radius:20px;background:#302016;color:#ffe9bb;border:1px solid #825f39">
+  <style>
+    #donateDialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(376px,calc(100vw - 28px));height:fit-content;max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;padding:0;border:2px solid var(--ink,#21130c);border-radius:24px;color:var(--text);background:var(--surface);box-shadow:0 5px var(--ink),0 18px 54px #13090066;text-align:left}
+    #donateDialog::backdrop{background:rgba(15,8,4,.72)}
+    #donateDialog form{display:grid;gap:14px;padding:20px;background:radial-gradient(ellipse at 10% 0%,#ffb32a20,transparent 58%)}
+    #donateDialog header,#donateDialog .stars-field,#donateDialog .quote{display:flex;align-items:center;gap:10px}
+    #donateDialog h2{margin:0;font:inherit;font-weight:850;font-size:23px;letter-spacing:-.6px}
+    #donateDialog button{font:inherit;font-weight:750;cursor:pointer;border-radius:13px;border:1px solid var(--surface-3);color:var(--text);background:var(--surface-2);min-height:40px}
+    #donateDialog .close-pay{margin-left:auto;width:40px;font-size:24px;font-weight:400}
+    #donateDialog .star{color:#ffbf26;text-shadow:0 2px #a45408;font-size:28px;line-height:1}
+    #donateDialog label,#donateDialog small,#donateDialog p{display:block;color:var(--text-muted);font-size:13px;font-weight:600;line-height:1.4;margin:0}
+    #donateDialog .stars-field{background:var(--bg);border:2px solid var(--ink);border-radius:15px;margin-top:7px;padding:0 14px}
+    #donateDialog .stars-field:focus-within{border-color:var(--accent)}
+    #donateDialog #donateStars{min-width:0;width:100%;height:52px;font-family:inherit;font-size:24px;font-weight:800;padding:0;color:inherit;background:none;border:0;outline:none;box-shadow:none;appearance:textfield}
+    #donateStars::-webkit-inner-spin-button{appearance:none}
+    #donateDialog .amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+    #donateDialog .amounts button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+    #donateDialog .quote{padding:14px;background:var(--surface-2);border-radius:15px;justify-content:space-between}
+    #donateDialog output{display:block;font-size:clamp(20px,6vw,26px);font-weight:850;font-variant-numeric:tabular-nums}
+    #donateDialog .gold{flex:none;width:32px;height:42px;border-radius:50% 50% 48% 48% / 62% 62% 38% 38%;background:radial-gradient(ellipse at 32% 24%,#fffed4 3%,#ffe47e 16%,#ffbd16 42%,#c06a03 75%,#ffe893);box-shadow:inset 0 0 0 2px #ffe57988,0 3px 6px #23120055;transform:rotate(12deg)}
+    #donateDialog #donatePay{background:linear-gradient(#ffdf80,#ffb731);color:#3f200c;border:2px solid #351b0c;box-shadow:0 3px #8d470c;font-size:17px;min-height:52px}
+    #donateDialog button:disabled{opacity:.55}
+    #donateDialog #donateStatus:empty{display:none}
+    #donateDialog #donateStatus{color:var(--accent)}
+    #donateDialog .refund-info{font-size:12px;font-weight:500}
+  </style>
+  <dialog id="donateDialog" aria-labelledby="donateTitle">
     <form method="dialog">
-      <h2 id="donateTitle">Додеп</h2>
-      <label for="donateStars">Количество звёзд Telegram</label>
-      <input id="donateStars" type="number" inputmode="numeric" min="1" max="2500" step="1" value="1" style="width:100%;margin:8px 0">
-      <p>Получишь <output id="donateEggs" for="donateStars" aria-live="polite">10 000</output> золотых яиц</p>
-      <p>1 ⭐ = 10 000 золотых яиц. Яйца зачисляются в общий игровой баланс.</p>
-      <p>Если после возврата яиц на балансе не хватит, остаток удержится из следующего додепа за Stars.</p>
+      <header><span class="star" aria-hidden="true">★</span><h2 id="donateTitle">Додеп</h2>
+      <button class="close-pay" type="submit" formnovalidate aria-label="Закрыть" autofocus>×</button></header>
+      <div><label for="donateStars">Telegram Stars · от 1 до 2 500</label>
+      <div class="stars-field"><input id="donateStars" type="number" inputmode="numeric" min="1" max="2500" step="1" value="1" required><span class="star" aria-hidden="true">★</span></div></div>
+      <div class="amounts"><button type="button" data-stars="1">1 ★</button><button type="button" data-stars="5">5 ★</button><button type="button" data-stars="10">10 ★</button><button type="button" data-stars="50">50 ★</button></div>
+      <div class="quote"><div><small>На общий баланс</small>
+      <output id="donateEggs" for="donateStars" aria-live="polite">10 000</output><small>золотых яиц · 1 ★ = 10 000</small></div><i class="gold" aria-hidden="true"></i></div>
       <p id="donateStatus" role="status"></p>
-      <button type="button" class="btn-primary" id="donatePay">Оплатить Stars</button>
-      <button class="btn-secondary">Закрыть</button>
+      <button type="button" id="donatePay">Оплатить Stars</button>
+      <p class="refund-info">Если при возврате не хватило яиц, остаток вычтем из следующего пополнения за Stars.</p>
     </form>
   </dialog>
+  <script src="donate-ui.js?v=1" defer></script>
   <dialog id="sessionGate" aria-labelledby="gateTitle" aria-describedby="gateMessage">
     <h2 id="gateTitle">JELTA</h2>
     <div class="gate-track" aria-hidden="true"></div>
@@ -194,7 +221,7 @@
             <span class="balance-delta" id="balanceDelta"></span>
           </div>
           <button type="button" class="btn-topup" id="donateBtn" hidden>Додеп</button>
-          <button type="button" class="btn-topup" id="refillBtn" hidden disabled title="Начислить золотые яйца">Додеп</button>
+          <button type="button" class="btn-topup" id="refillBtn" hidden disabled title="Начислить золотые яйца">Админ</button>
         </div>
 
         <!-- Prominent Colorful New Year Daily Wheel Button -->
