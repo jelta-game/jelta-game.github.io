@@ -44,6 +44,7 @@
     ? String(window.CasinoTelegram.tgId)
     : null;
 
+  if(!tgId||!window.Telegram?.WebApp?.initData||window.CasinoTelegram?.isBrowserLocked)document.documentElement.removeAttribute('data-boot');
   // When opened in a regular browser outside Telegram Mini App, don't sync or mint empty accounts
   if (window.CasinoTelegram && window.CasinoTelegram.isBrowserLocked) {
     return;
@@ -83,6 +84,7 @@
   async function startSession(create=false){
     if(connecting||linked)return;
     connecting=true;
+    gate.style.setProperty('--step','48%');
     gateState('Проверяем профиль Telegram…');
     try{
       const session=await ((!create&&window.takeJeltaSession?.(tgId))||serverCall('session',{create}));
@@ -110,11 +112,14 @@
       if(!localStorage.getItem('jelta_tg_onboarded_v1')&&/^Игрок\s*\d*$/i.test(CasinoApp.getState().profile.nick))CasinoApp.getState().profile.nick='Игрок';
       updateShortIdDisplays();
       linked=true;
+      gate.style.setProperty('--step','80%');
+      gateText.textContent='Загружаем профиль…';
       await pullFromCloud({isStartup:true});
       if(!initialPullDone)throw Error('Profile unavailable');
       localStorage.setItem('jelta_tg_onboarded_v1','1');
       localStorage.removeItem('jelta_pending_creation');
       window.dispatchEvent(new CustomEvent('jelta:session',{detail:{founder:session.founder===true}}));
+      document.documentElement.removeAttribute('data-boot');
       gate.close();
       notifyGameEvent('register',shortId);
       checkAdminActions();

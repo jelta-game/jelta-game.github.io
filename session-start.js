@@ -30,3 +30,11 @@ window.jeltaData=async (target,options={})=>{
     if(id===actor)return pending.then(({value,error})=>{if(error)throw error;return value});
   };
 })();
+
+setTimeout(()=>{
+  const gate=document.getElementById('sessionGate');
+  if(!document.documentElement.hasAttribute('data-boot')||!gate||gate.open)return;
+  document.getElementById('gateMessage').textContent='Не удалось загрузить игру.';
+  const retry=document.getElementById('gateContinue');
+  retry.hidden=false;retry.onclick=()=>location.reload();
+},25000);
