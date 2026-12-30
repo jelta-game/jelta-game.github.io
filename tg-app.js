@@ -70,6 +70,7 @@
             'jelta_player_id_v1',
             'jelta_short_id_v1',
             'jelta_casino_v3',
+            'jelta_recovery_v1','jelta_sync_base','jelta_pending_creation',
             'jelta_created_at_v1',
             'jelta_tg_onboarded_v1',
             'jelta_dirty_save_v1',

@@ -85,18 +85,19 @@
     connecting=true;
     gateState('Проверяем профиль Telegram…');
     try{
-      const session=await serverCall('session',{create});
+      const session=await ((!create&&window.takeJeltaSession?.(tgId))||serverCall('session',{create}));
       if(String(session.actor)!==tgId||localStorage.getItem('jelta_last_tg_id_v1')!==tgId)throw Error('Different session');
       if(session.needsConfirmation){
         gateState('Создать профиль с ником «Игрок» и номером? Ник будет виден в чате и топе. Если у тебя уже был профиль, обратись в поддержку.','Создать профиль',()=>startSession(true));
         return;
       }
       if(!/^JLT-[a-zA-Z0-9_-]{4,80}$/.test(session.pid)||!Number.isInteger(session.sid)||session.sid<100||session.sid>9999)throw Error('Invalid profile');
+      if(create)localStorage.setItem('jelta_pending_creation',session.pid);
       profileChanged=playerId!==session.pid;
       if(profileChanged&&localStorage.getItem(ID_KEY)){
         // Do not mix the previous profile's cached save and mailbox with the current one.
         window.CasinoTelegram={isBrowserLocked:true};
-        for(const k of ['jelta_casino_v3','jelta_tg_onboarded_v1',CLAIMED_MAIL_KEY,SEEN_MAIL_KEY,LOCAL_BANK_KEY,DIRTY_SAVE_KEY,CREATED_AT_KEY])localStorage.removeItem(k);
+        for(const k of ['jelta_recovery_v1','jelta_sync_base','jelta_casino_v3','jelta_tg_onboarded_v1',CLAIMED_MAIL_KEY,SEEN_MAIL_KEY,LOCAL_BANK_KEY,DIRTY_SAVE_KEY,CREATED_AT_KEY])localStorage.removeItem(k);
         localStorage.setItem(ID_KEY,session.pid);
         localStorage.setItem(SHORT_ID_KEY,String(session.sid));
         window.location.reload();
@@ -112,6 +113,7 @@
       await pullFromCloud({isStartup:true});
       if(!initialPullDone)throw Error('Profile unavailable');
       localStorage.setItem('jelta_tg_onboarded_v1','1');
+      localStorage.removeItem('jelta_pending_creation');
       window.dispatchEvent(new CustomEvent('jelta:session',{detail:{founder:session.founder===true}}));
       gate.close();
       notifyGameEvent('register',shortId);
@@ -382,38 +384,36 @@
   let syncWaiters = [];
 
   // Conditional writes prevent an open Mini App from undoing a Telegram duel.
-  let playerVersion = null;
+  let playerVersion = null, cloudBase=null;
+  const stamp=p=>JSON.stringify([p.id,p.saveRev||0,p.updatedAt||0,p.balance,p.fullSave?.transferSeq||0]);
+  function rememberBase(p){
+    cloudBase=stamp(p);
+    try{localStorage.setItem('jelta_sync_base',cloudBase)}catch{}
+  }
+  function checkpoint(reason){
+    const state=CasinoApp.getState();
+    localStorage.setItem('jelta_recovery_v1',JSON.stringify({playerId,shortId,reason,time:Date.now(),state}));
+  }
   async function versionForSave(url) {
     const state = CasinoApp.getState();
     if (playerVersion?.url === url && playerVersion.net === (state.duelNet || 0)) return playerVersion.tag;
-    const res = await fetch(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store'});
+    const res = await fetch(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store',signal:AbortSignal.timeout(14000)});
     const tag = res.headers.get('etag');
     if (!res.ok || !tag) throw Error('Cannot verify cloud save');
     const player = await res.json();
-    if (player?.revoked || player?.duelLock?.until > Date.now() ||
-        player?.id && player.id !== playerId) throw Error('Profile unavailable');
-    if(player?.shortId&&Number(player.shortId)!==shortId)throw Error('Mismatched profile');
-    if(player?.fullSave&&(player.fullSave.transferSeq||0)!==(state.transferSeq||0)){
+    if(!player && cloudBase!==null)throw Error('Missing cloud profile');
+    if(player && (!player.fullSave||player.id!==playerId||Number(player.shortId)!==shortId||
+        player.banned||player.revoked||player.duelLock?.until>Date.now()||
+        !Number.isSafeInteger(player.balance)||player.balance<0))throw Error('Profile unavailable');
+    // Never use a fresh ETag to overwrite a save that changed on another device.
+    if(player && (cloudBase!==stamp(player)||(player.fullSave.transferSeq||0)!==(state.transferSeq||0)||
+        (player.fullSave.duelNet||0)!==(state.duelNet||0))){
+      checkpoint('conflict');
       CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
-      CasinoApp.toast('Обновили баланс и NFT после перевода.');
-    }
-    const cloud = player?.fullSave;
-    if (cloud && (cloud.duelNet || 0) !== (state.duelNet || 0)) {
-      const balance = state.balance + (cloud.duelNet || 0) - (state.duelNet || 0);
-      if (!Number.isSafeInteger(balance) || balance < 0) {
-        CasinoApp.applyRemoteState(cloud,player.updatedAt);
-        CasinoApp.toast('Баланс изменился в Telegram. Загружено серверное сохранение.');
-      } else {
-        const history = state.gameHistory || [];
-        const missing = (cloud.gameHistory || []).filter(op => (op.duelId || op.game === 'Дуэль') &&
-          !history.some(local => op.duelId ? local.duelId===op.duelId : local.game===op.game && local.t===op.t));
-        CasinoApp.applyRemoteState({...state, balance, duelNet:cloud.duelNet || 0,
-          saveRev:Math.max(state.saveRev || 0,cloud.saveRev || 0)+1,
-          peakBalance:Math.max(balance,state.peakBalance || 0,cloud.peakBalance || 0),
-          totalOperations:(state.totalOperations || 0)+missing.length,
-          gameHistory:[...missing,...history].sort((a,b)=>b.t-a.t).slice(0,1000)
-        }, Math.max(Date.now(),player.updatedAt || 0));
-      }
+      rememberBase(player);
+      hasPendingLocalSync=false;
+      CasinoApp.toast('Загружена новая версия сервера. Предыдущая сохранена на устройстве.');
+      return null;
     }
     return tag;
   }
@@ -435,9 +435,11 @@
     try {
       const url = `${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`;
       const tag = await versionForSave(url);
+      if(!tag||localStorage.getItem('jelta_last_tg_id_v1')!==tgId)return false;
       const revAtStart = Number(CasinoApp.getState().saveRev) || 0;
       const net = CasinoApp.getState().duelNet || 0;
-      const playerBody = JSON.stringify(sanitizeFirebaseKeys(buildPlayerPayload()));
+      const payload=buildPlayerPayload();
+      const playerBody = JSON.stringify(sanitizeFirebaseKeys(payload));
       const lbBody = JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()));
       // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
       const useKeepalivePlayer=!!opts.keepalive&&new Blob([playerBody]).size<60000;
@@ -445,16 +447,17 @@
       const pRes = await fetch(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'If-Match':tag, 'X-Firebase-ETag':'true' },
-          keepalive: useKeepalivePlayer,
+          keepalive: useKeepalivePlayer,signal:AbortSignal.timeout(18000),
           body: playerBody
         });
       const newTag = pRes.headers.get('etag');
       playerVersion = pRes.ok && newTag ? {url,tag:newTag,net} : null;
       if (pRes.ok) {
+        rememberBase(payload);
         await fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          keepalive: useKeepaliveLb,
+          keepalive: useKeepaliveLb,signal:AbortSignal.timeout(8000),
           body: lbBody
         }).catch(() => null);
         ok = true;
@@ -520,12 +523,14 @@
       if(!res.ok)return false;
       const data = await res.json();
       // Re-check after network fetch: never overwrite a local sale/bet that happened while fetch was in flight!
-      if (!isStartup && hasPendingLocalSync) return false;
+      if (!isStartup && (hasPendingLocalSync||isSyncingNow||transferring)) return false;
+      if(localStorage.getItem('jelta_last_tg_id_v1')!==tgId)return false;
       const st = CasinoApp.getState();
       const localTs = isStartup ? bootLocalTs : (Number(st.updatedAt) || 0);
 
       if (!data) {
-        if(!isStartup||localStorage.getItem('jelta_tg_onboarded_v1'))return false;
+        if(!isStartup||localStorage.getItem('jelta_tg_onboarded_v1')||
+           localStorage.getItem('jelta_pending_creation')!==playerId)return false;
         initialPullDone=true;
         if(!await syncNow()){initialPullDone=false;return false}
         return false;
@@ -562,12 +567,18 @@
         (cloudOps > bootLocalOps)
       );
       const paymentChanged=(data.fullSave.transferSeq||0)!==(st.transferSeq||0);
-      const shouldAdoptCloud=paymentChanged||Boolean(data.fullSave)&&!localHasUnsyncedAdvance&&(
+      const previousBase=isStartup&&bootHadDirtyLocal&&localStorage.getItem('jelta_sync_base');
+      const conflict=previousBase&&previousBase!==stamp(data);
+      const shouldAdoptCloud=conflict||paymentChanged||Boolean(data.fullSave)&&!localHasUnsyncedAdvance&&(
         (data.fullSave.duelNet || 0) !== (st.duelNet || 0) ||
         (isStartup&&(profileChanged||localIsEmpty||!bootHadDirtyLocal||localTs===0||cloudHasMoreProgress||cloudTs>localTs+1500))||
         (!isStartup && ((cloudRev > 0 && localRevNow > 0) ? (cloudRev > localRevNow) : (cloudTs > localTs + 2500)))
       );
 
+      if (!isStartup&&!shouldAdoptCloud)return false;
+      if(shouldAdoptCloud&&isStartup&&bootHadDirtyLocal&&!profileChanged&&!localIsEmpty)checkpoint('startup');
+      playerVersion=null;
+      rememberBase(data);
       if (shouldAdoptCloud) {
         const merged = { ...data.fullSave };
         // Respect manual top-level balance/peakBalance edits in Firebase Console if present
@@ -592,7 +603,7 @@
       } else {
         initialPullDone = true;
         if(localTs>cloudTs||hasPendingLocalSync){
-          await syncNow();
+          scheduleCloudSync();
         } else if (isStartup) {
           fetch(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
             method: 'PUT',
@@ -1338,6 +1349,7 @@
         if(uncertain&&!sent)throw Error('Check receipt');
         if(sent||saved.fullSave.transferSeq!==(st.transferSeq||undefined)){
           CasinoApp.applyRemoteState(saved.fullSave,saved.updatedAt);
+          rememberBase(saved);
           window.CasinoNFTs?.refreshAll();
         }
       }catch{
@@ -2430,6 +2442,7 @@
       const player=res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
       CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
+      rememberBase(player);
       if(data.offer)notifyGameEvent('offer',data.offer.to,data.offer.id);
       if(data.mail)notifyGameEvent('mail',data.mail.to,data.mail.txId);
       window.CasinoNFTs?.refreshAll();
@@ -2514,6 +2527,7 @@
     localStorage.removeItem(SHORT_ID_KEY);
     localStorage.removeItem(CREATED_AT_KEY);
     localStorage.removeItem('jelta_casino_v3');
+    for(const key of ['jelta_sync_base','jelta_recovery_v1','jelta_pending_creation'])localStorage.removeItem(key);
     localStorage.removeItem(CLAIMED_MAIL_KEY);
     localStorage.removeItem(SEEN_MAIL_KEY);
     CasinoApp.toast(reason || 'Аккаунт удалён администратором', 'error');
