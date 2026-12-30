@@ -201,6 +201,50 @@ const CasinoApp = (() => {
   // Active game/bet lock
   const activeGames = new Set();
   const refillBtnEl = document.getElementById('refillBtn');
+  const donateButton=document.getElementById('donateBtn');
+  const donateDialog=document.getElementById('donateDialog');
+  const donateStars=document.getElementById('donateStars');
+  const donateEggs=document.getElementById('donateEggs');
+  if(donateButton&&donateDialog&&donateStars&&donateEggs){
+    donateButton.hidden=false;
+    const payButton=document.getElementById('donatePay');
+    const donationStatus=document.getElementById('donateStatus');
+    const validStars=()=>donateStars.validity.valid&&Number.isInteger(donateStars.valueAsNumber);
+    const updateDonationQuote=()=>{
+      const stars=donateStars.valueAsNumber;
+      const eggs=stars*10000;
+      payButton.disabled=!validStars();
+      donateEggs.textContent=Number.isSafeInteger(stars)&&stars>0&&Number.isSafeInteger(eggs)
+        ? new Intl.NumberFormat('ru-RU').format(eggs) : '—';
+    };
+    donateStars.addEventListener('input',updateDonationQuote);
+    payButton.addEventListener('click',async ()=>{
+      const tg=window.Telegram?.WebApp;
+      if(payButton.disabled||!validStars())return;
+      if(!tg?.initData||typeof tg.openInvoice!=='function'){
+        donationStatus.textContent='Открой игру из Telegram, чтобы оплатить.';
+        return;
+      }
+      payButton.disabled=donateStars.disabled=true;
+      donationStatus.textContent='Готовим счёт…';
+      try{
+        const response=await fetch('https://jelta.makarminkov2010.workers.dev/api/egg-donation',{
+          method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+          body:JSON.stringify({initData:tg.initData,stars:donateStars.valueAsNumber})
+        });
+        if(!response.ok)throw Error('Invoice unavailable');
+        const {url}=await response.json();
+        if(new URL(url).origin!=='https://t.me')throw Error('Invalid invoice link');
+        await new Promise(resolve=>tg.openInvoice(url,resolve)).then(status=>{
+          donationStatus.textContent=status==='paid'?'Telegram подтвердил оплату. Баланс обновится после обработки платежа.'
+            :status==='pending'?'Telegram обрабатывает платёж. Помощь — /paysupport.':'Оплата не завершена.';
+          if(status==='paid')window.CasinoCloud?.pull?.().catch(()=>{});
+        });
+      }catch{donationStatus.textContent='Счёт сейчас недоступен. Помощь — /paysupport.'}
+      finally{donateStars.disabled=false;updateDonationQuote()}
+    });
+    donateButton.addEventListener('click',()=>{updateDonationQuote();donateDialog.showModal()});
+  }
 
   function updateRefillBtnState() {
     if (!refillBtnEl) return;
@@ -1515,6 +1559,11 @@ const CasinoApp = (() => {
         },
         {
           num: '6.3',
+          title: 'Донат и игровая валюта',
+          text: 'Донат предназначен для развлечения. Золотые яйца нельзя конвертировать в реальные деньги, Telegram Stars или криптовалюту. P2P-торговля яйцами за внешнюю оплату запрещена. Обычные игровые переводы без внешней оплаты разрешены. По вопросам оплаты и возврата — /paysupport.'
+        },
+        {
+          num: '6.4',
           title: 'Равенство всех игроков',
           text: 'Правила действуют одинаково для всех — независимо от места в топе, суммы баланса или коллекции NFT. Играйте честно и получайте удовольствие от JELTA!'
         }

@@ -42,6 +42,19 @@
   </style>
 </head>
 <body>
+  <dialog id="donateDialog" aria-labelledby="donateTitle" style="width:min(90vw,360px);padding:20px;border-radius:20px;background:#302016;color:#ffe9bb;border:1px solid #825f39">
+    <form method="dialog">
+      <h2 id="donateTitle">Додеп</h2>
+      <label for="donateStars">Количество звёзд Telegram</label>
+      <input id="donateStars" type="number" inputmode="numeric" min="1" max="2500" step="1" value="1" style="width:100%;margin:8px 0">
+      <p>Получишь <output id="donateEggs" for="donateStars" aria-live="polite">10 000</output> золотых яиц</p>
+      <p>1 ⭐ = 10 000 золотых яиц. Яйца зачисляются в общий игровой баланс.</p>
+      <p>Если после возврата яиц на балансе не хватит, остаток удержится из следующего додепа за Stars.</p>
+      <p id="donateStatus" role="status"></p>
+      <button type="button" class="btn-primary" id="donatePay">Оплатить Stars</button>
+      <button class="btn-secondary">Закрыть</button>
+    </form>
+  </dialog>
   <dialog id="sessionGate" aria-labelledby="gateTitle" aria-describedby="gateMessage">
     <h2 id="gateTitle">JELTA</h2>
     <div class="gate-track" aria-hidden="true"></div>
@@ -180,6 +193,7 @@
             <span class="balance-value" id="balanceDisplay">1 000</span>
             <span class="balance-delta" id="balanceDelta"></span>
           </div>
+          <button type="button" class="btn-topup" id="donateBtn" hidden>Додеп</button>
           <button type="button" class="btn-topup" id="refillBtn" hidden disabled title="Начислить золотые яйца">Додеп</button>
         </div>
 
@@ -2844,7 +2858,7 @@
   <canvas id="particleCanvas" class="particle-canvas"></canvas>
 
   <script src="audio.js?v=20261210v5"></script>
-  <script src="app.js?v=finish1"></script>
+  <script src="app.js?v=donate2"></script>
   <script src="tg-app.js?v=sync3"></script>
   <script src="bronze-upgrades.js?v=facets1"></script>
   <script src="amethyst-upgrades.js?v=facets1"></script>

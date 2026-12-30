@@ -191,7 +191,7 @@ const guideText = {
     'Открой магазин в нижнем меню. Каждый платный цвет фона профиля стоит 10 000 🥚. Это оформление профиля, оно не меняет цены NFT.',
     '<b>Бокс «Нова»</b>\nЗа 10 ⭐ ты выбираешь одну аватарку из шести. Покупка разовая. Перед оплатой проверь выбор в окне Telegram.',
     'Готовые аватарки собраны в «Профиль» → «Изменить» → «Мои вещи». Их можно менять. Аватарки не приносят дохода.',
-    '/terms — условия покупки\n/paysupport — помощь с оплатой и возвратом'
+    '/terms — условия покупки и правила игровой валюты\n/paysupport — помощь с оплатой и возвратом'
   ],
   rating: [
     '🏆 <b>Почему капитал больше баланса?</b>',
@@ -1680,9 +1680,93 @@ async function starShop(request,env){
     return reply({url:link.result});
   }catch{return reply({},503)}
 }
+
+const donationPayload=/^eggs1:[a-f0-9-]{36}$/;
+const donationRate=10000;
+const donationSchema='CREATE TABLE IF NOT EXISTS egg_orders (id TEXT PRIMARY KEY, actor TEXT NOT NULL, pid TEXT NOT NULL, stars INTEGER NOT NULL, created INTEGER NOT NULL, checkout TEXT UNIQUE, charge TEXT UNIQUE, refunded INTEGER NOT NULL DEFAULT 0)';
+const donationStars=n=>Number.isSafeInteger(n)&&n>=1&&n<=2500;
+async function donationApi(request,env){
+  const {actor,body,error}=await readMiniBody(request,env,12000);
+  if(error)return apiResult(error);
+  if(env.EGG_DONATIONS!=='enabled')return apiResult(503,{reason:'disabled'});
+  if(!donationStars(body.stars))return apiResult(400);
+  const db=env.JELTA_NOTIFY,account=await accountByActor(db,actor);
+  if(!account)return apiResult(403);
+  const p=await groupRead('players/'+account.pid);
+  if(!p?.fullSave||p.id!==account.pid||p.shortId!==account.sid||p.banned||p.revoked)return apiResult(403);
+  const now=Date.now(),id='eggs1:'+crypto.randomUUID();
+  await db.prepare(donationSchema).run();
+  const recent=await db.prepare('SELECT count(*) AS n FROM egg_orders WHERE actor=? AND created>?').bind(String(actor),now-60000).first();
+  if(recent.n>=8)return apiResult(429);
+  await db.prepare('INSERT INTO egg_orders(id,actor,pid,stars,created) VALUES(?,?,?,?,?)').bind(id,String(actor),account.pid,body.stars,now).run();
+  const invoice=await tgApi(env.BOT_TOKEN,'createInvoiceLink',{
+    title:'Золотые яйца JELTA',
+    description:fmtNum(body.stars*donationRate)+' игровых яиц. Без вывода и обмена на деньги. При возврате яйца отзываются.',
+    payload:id,provider_token:'',currency:'XTR',prices:[{label:'Золотые яйца',amount:body.stars}]
+  });
+  return invoice.ok&&invoice.result?.startsWith('https://t.me/')?apiResult(200,{url:invoice.result}):apiResult(502);
+}
+async function applyDonation(order,refund){
+  const path='players/'+order.pid,receipt=order.id.slice(6),amount=order.stars*donationRate;
+  for(let attempt=0;attempt<3;attempt++){
+    const {data:p,tag}=await groupRead(path,true),st=p?.fullSave;
+    if(!st||p.id!==order.pid||p.banned||p.revoked||p.duelLock?.until>Date.now()||
+       !Number.isSafeInteger(p.balance)||p.balance<0||p.balance!==st.balance)throw Error('Profile unavailable');
+    const before=p.eggPayments?.[receipt];
+    if(before==='refunded'||(!refund&&before==='paid'))return;
+    const debt=money(p.eggRefundDebt);
+    const delta=refund?(before==='paid'?-Math.min(amount,p.balance):0):Math.max(0,amount-debt);
+    const eggRefundDebt=refund?debt+(before==='paid'?amount+delta:0):Math.max(0,debt-amount);
+    const balance=p.balance+delta,rev=Math.max(money(p.saveRev),money(st.saveRev))+1;
+    if(![balance,rev,eggRefundDebt].every(Number.isSafeInteger))throw Error('Balance limit');
+    const updatedAt=Math.max(Date.now(),money(p.updatedAt)+1);
+    const peakBalance=Math.max(balance,money(p.peakBalance),money(st.peakBalance));
+    const op={game:refund?'Возврат Stars':'Додеп за Stars',detail:order.stars+' ⭐',t:updatedAt,
+      bet:Math.max(0,-delta),payout:Math.max(0,delta),duelId:'stars:'+receipt+(refund?':refund':'')};
+    const next={...st,balance,peakBalance,updatedAt,saveRev:rev,transferSeq:money(st.transferSeq)+1,
+      duelNet:(Number(st.duelNet)||0)+delta,totalOperations:money(st.totalOperations)+1,
+      gameHistory:[op,...asList(st.gameHistory)].slice(0,100),history:[...asList(st.history),{t:updatedAt,bal:balance}].slice(-120)};
+    if(await groupWrite(path,{...p,balance,peakBalance,updatedAt,saveRev:rev,fullSave:next,eggRefundDebt,
+      eggPayments:{...p.eggPayments,[receipt]:refund?'refunded':'paid'}},tag))return;
+  }
+  throw Error('Profile changed');
+}
+async function donationPayment(env,update){
+  const db=env.JELTA_NOTIFY,q=update.pre_checkout_query,m=update.message,refund=Boolean(m?.refunded_payment);
+  const pay=q||m?.refunded_payment||m?.successful_payment;
+  const actor=String(q?.from?.id||m?.from?.id),id=pay.invoice_payload;
+  let order;
+  try{
+    order=await db.prepare('SELECT * FROM egg_orders WHERE id=? AND actor=?').bind(id,actor).first();
+  }catch(error){if(!q)throw error}
+  const valid=order&&pay.currency==='XTR'&&pay.total_amount===order.stars&&donationStars(order.stars);
+  if(q){
+    let ok=false;
+    if(valid&&env.EGG_DONATIONS==='enabled'&&!order.charge&&!order.refunded&&order.created>Date.now()-900000){
+      const changed=await db.prepare('UPDATE OR IGNORE egg_orders SET checkout=? WHERE id=? AND (checkout IS NULL OR checkout=?) AND charge IS NULL')
+        .bind(q.id,id,q.id).run();
+      ok=changed.meta.changes===1;
+    }
+    const result=await tgApi(env.BOT_TOKEN,'answerPreCheckoutQuery',{pre_checkout_query_id:q.id,ok,
+      ...(ok?{}:{error_message:'Счёт недоступен. Открой новый счёт или напиши /paysupport.'})});
+    return new Response('OK',{status:result.ok?200:502});
+  }
+  const charge=pay.telegram_payment_charge_id;
+  if(!valid||!charge||!order.checkout||m.chat?.type!=='private'||String(m.chat.id)!==actor||m.forward_origin||m.is_automatic_forward)return apiResult(400);
+  try{
+    await db.prepare('UPDATE egg_orders SET charge=?, refunded=MAX(refunded,?) WHERE id=? AND (charge IS NULL OR charge=?)')
+      .bind(charge,Number(refund),id,charge).run();
+    order=await db.prepare('SELECT * FROM egg_orders WHERE id=?').bind(id).first();
+    if(order.charge!==charge)return apiResult(409);
+    await applyDonation(order,Boolean(order.refunded));
+    return apiResult(200);
+  }catch{return apiResult(503)}
+}
+
 async function starPayment(env,update){
   const db=env.JELTA_NOTIFY,q=update.pre_checkout_query,m=update.message;
   const refund=m?.refunded_payment,p=q||refund||m?.successful_payment;
+  if(donationPayload.test(p.invoice_payload))return donationPayment(env,update);
   const order=p.invoice_payload,actor=String(q?.from?.id||m?.from?.id);
   const valid=p.currency==='XTR'&&((starPayload.test(order)&&p.total_amount===10)||(!q&&/^nova1:[a-f0-9-]{36}$/.test(order)&&p.total_amount===50));
   if(q){
@@ -2127,7 +2211,7 @@ async function dataApi(env,actor,body){
     if(path===own){
       const rec=await groupRead(path,true);
       if(rec.data&&(rec.data.id!==me.pid||+rec.data.shortId!==me.sid||rec.data.banned||rec.data.revoked))return apiResult(403);
-      return reply(rec.data,rec.tag);
+      return reply(body.withVersion===true?{profile:rec.data,version:rec.tag}:rec.data,rec.tag);
     }
     if(path===own+'/updatedAt'||path==='mail/'+me.sid+'/inbox'||path==='mail/'+me.sid+'/outbox'||
        /^(market|limited_stock)(\/[a-zA-Z0-9_-]+)?$/.test(path)||['custom_nfts','banned_sids'].includes(path))return reply(await groupRead(path));
@@ -2173,7 +2257,7 @@ async function dataApi(env,actor,body){
        (old?.transferSeq||0)!==(s.transferSeq||0)||(old?.duelNet||0)!==(s.duelNet||0)||s.saveRev<(old?.saveRev||0))return apiResult(412);
     const clean=select(value,'id shortId nick avatarId pinnedIds balance peakBalance gamesPlayed saveRev achievementsCount createdAt fullSave updatedAt');
     if(prior){
-      for(const field of ['lastHoldUpdate','lastDuelUpdate','createdAt'])if(Object.hasOwn(prior,field))clean[field]=prior[field];
+      for(const field of ['lastHoldUpdate','lastDuelUpdate','createdAt','eggPayments','eggRefundDebt'])if(Object.hasOwn(prior,field))clean[field]=prior[field];
     }
     const saved=await dbFetch(url,{method:'PUT',headers:{'Content-Type':'application/json','if-match':rec.tag,'X-Firebase-ETag':'true'},body:JSON.stringify(clean)});
     if(!saved.ok)return apiResult(saved.status===412?412:502);
@@ -2300,6 +2384,7 @@ export default {
     try{await authorizeDatabase(env)}catch{return apiResult(503)}
     if(['/api/data','/api/trade','/api/send','/api/session','/api/moderation'].includes(url.pathname))return privateApi(request,env,url.pathname);
     if(url.pathname==='/api/jta7')return jtaPrize(request,env);
+    if(url.pathname==='/api/egg-donation')return donationApi(request,env).catch(()=>apiResult(503));
     if(url.pathname==='/api/star-box')return starShop(request,env);
     if(url.pathname==='/api/game-event'){
       const reply=status=>new Response(null,{status,headers:corsHeaders()});
@@ -2718,7 +2803,29 @@ export default {
 
     // E. /support (и /поддержка)
     if(cmd==='/terms'){
-      await tgApi(token,'sendMessage',{chat_id:chatId,text:starTerms});
+      await tgApi(token,'sendMessage',{chat_id:chatId,text:starTerms+'\n\n'+ "Донат предназначен для развлечения. Золотые яйца являются игровой валютой JELTA и не конвертируются в реальные деньги, Telegram Stars или криптовалюту. P2P-торговля золотыми яйцами за деньги, Stars, криптовалюту или другие внешние ценности запрещена. Обычные игровые переводы без внешней оплаты разрешены. Помощь с оплатой и возвратами — /paysupport."});
+      return new Response('OK');
+    }
+    if(cmd==='/eggrefund'&&verified&&msg?.chat?.type==='private'&&msg.from?.id===ADMIN_USER_ID){
+      const id=rawText.trim().split(/\s+/)[1]||'';
+      let text='Укажи ID заказа eggs1:…';
+      if(donationPayload.test(id)){
+        try{
+          const db=env.JELTA_NOTIFY;
+          const order=await db.prepare('SELECT * FROM egg_orders WHERE id=?').bind(id).first();
+          if(!order?.charge)text='Оплаченный заказ не найден.';
+          else{
+            if(!order.refunded){
+              const reply=await tgApi(token,'refundStarPayment',{user_id:Number(order.actor),telegram_payment_charge_id:order.charge});
+              if(!reply.ok)throw Error('Refund not confirmed');
+              await db.prepare('UPDATE egg_orders SET refunded=1 WHERE id=?').bind(id).run();
+            }
+            await applyDonation(order,true);
+            text='Возврат Stars и корректировка игрового баланса подтверждены.';
+          }
+        }catch{text='Возврат или корректировка пока не подтверждены. Проверь историю Stars и повтори команду, если нужно.'}
+      }
+      await tgApi(token,'sendMessage',{chat_id:chatId,text});
       return new Response('OK');
     }
     if (cmd === '/support' || cmd === '/поддержка'||cmd==='/paysupport') {
