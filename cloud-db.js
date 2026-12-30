@@ -541,7 +541,17 @@
         }
       }
 
-      const res = await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(14000)});
+      const profileUrl=cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json';
+      let res;
+      for(let attempt=0;;attempt++){
+        try{
+          res=await window.jeltaData(profileUrl,{cache:'no-store',signal:AbortSignal.timeout(9000)});
+          if(res.ok||res.status<500||!isStartup||attempt>=1)break;
+        }catch(error){
+          if(!isStartup||attempt>=1)throw error;
+        }
+        await new Promise(resolve=>setTimeout(resolve,300));
+      }
       if(!res.ok)return false;
       const data = await res.json();
       // Re-check after network fetch: never overwrite a local sale/bet that happened while fetch was in flight!
