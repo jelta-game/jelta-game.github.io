@@ -1351,7 +1351,7 @@
       const nick=resolveDisplayNick(profile.nick,targetShort);
       const what=[amt?CasinoApp.formatNum(amt)+' 🥚':'',nftList.length?'NFT ×'+nftList.length:''].filter(Boolean).join(' и ');
       if(!confirm('Отправить '+what+' игроку '+nick+' (#'+targetShort+')?'+(rawNote?'\n'+rawNote:'')))return;
-      if(!await syncNow()||hasPendingLocalSync||isSyncingNow||isPulling||transferring){
+      if(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow||isPulling||transferring){
         CasinoApp.toast('Сохранение ещё не завершено. Перевод не отправлен.','error');return;
       }
       const rev=CasinoApp.getState().saveRev||0;
@@ -2441,6 +2441,11 @@
       body:JSON.stringify({kind,sid:Number(sid),id,initData})
     }).catch(()=>{});
   }
+  async function readyForTransaction(){
+    if(hasPendingLocalSync||isSyncingNow||localStorage.getItem(DIRTY_SAVE_KEY))return syncNow();
+    // The trade endpoint checks the loaded revision and locks the profile atomically.
+    return linked&&initialPullDone;
+  }
   async function trade(request){
     const incoming=request.action==='receive';
     if(transferring||!linked||!initialPullDone||isPulling||connecting){
@@ -2449,7 +2454,7 @@
       return;
     }
     const st=CasinoApp.getState();
-    if(!await syncNow()||hasPendingLocalSync||isSyncingNow||transferring||isPulling){
+    if(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow||transferring||isPulling){
       if(incoming)return;
       CasinoApp.toast('Не удалось подтвердить сохранение. Сделка не началась.','error');
       return;
