@@ -406,7 +406,7 @@
   let syncWaiters = [];
 
   // Conditional writes prevent an open Mini App from undoing a Telegram duel.
-  let playerVersion = null, cloudBase=null, saveStatus=0;
+  let playerVersion = null, cloudBase=null, saveStatus=0, saveStage="";
   const stamp=p=>JSON.stringify([p.id,p.saveRev||0,p.updatedAt||0,p.balance,p.fullSave?.transferSeq||0]);
   function rememberBase(p){
     cloudBase=stamp(p);
@@ -458,16 +458,17 @@
     let ok = false;
     try {
       const url = `${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}.json`;
+      saveStage='чтение версии';
       const tag = await versionForSave(url);
       if(!tag||localStorage.getItem('jelta_last_tg_id_v1')!==tgId)return false;
       const revAtStart = Number(CasinoApp.getState().saveRev) || 0;
       const net = CasinoApp.getState().duelNet || 0;
+      saveStage='подготовка профиля';
       const payload=buildPlayerPayload();
       const playerBody = JSON.stringify(sanitizeFirebaseKeys(payload));
-      const lbBody = JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()));
       // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
       const useKeepalivePlayer=!!opts.keepalive&&new Blob([playerBody]).size<60000;
-      const useKeepaliveLb=!!opts.keepalive&&!useKeepalivePlayer&&new Blob([lbBody]).size<60000;
+      saveStage='запись профиля';
       const pRes = await window.jeltaData(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'If-Match':tag, 'X-Firebase-ETag':'true' },
@@ -479,12 +480,15 @@
       playerVersion = pRes.ok && newTag ? {url,tag:newTag,net} : null;
       if (pRes.ok) {
         rememberBase(payload);
-        await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
+        try{
+        const lbBody=JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()));
+        window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          keepalive: useKeepaliveLb,signal:window.jeltaTimeout(8000),
+          keepalive: false,signal:window.jeltaTimeout(8000),
           body: lbBody
         }).catch(() => null);
+        }catch{}
         ok = true;
         const curRev = Number(CasinoApp.getState().saveRev) || 0;
         if (curRev <= revAtStart) {
@@ -499,7 +503,7 @@
       }
     } catch (error) {
       playerVersion=null;
-      if(!saveStatus)saveStatus=error?.name==='TimeoutError'?504:503;
+      if(!saveStatus)saveStage+=' · '+(error?.name||'Error');
       hasPendingLocalSync = true;
     } finally {
       isSyncingNow = false;
@@ -2483,7 +2487,7 @@
     const st=CasinoApp.getState();
     if(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow||transferring||isPulling){
       if(incoming)return;
-      const hint=saveStatus ? ' Код сохранения: '+saveStatus+'.' : ' Профиль обновляется или сервер не ответил.';
+      const hint=saveStatus ? ' Код сохранения: '+saveStatus+'.' : ' Этап: '+(saveStage||'синхронизация профиля')+'.';
       CasinoApp.toast('Не удалось подтвердить сохранение. Сделка не началась.'+hint,'error');
       return;
     }
