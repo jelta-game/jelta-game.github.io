@@ -10,7 +10,7 @@ window.jeltaData=async (target,options={})=>{
   if(!initData||u.origin!=='https://jelta.invalid'||!u.pathname.endsWith('.json'))throw Error('Invalid data request');
   const path=decodeURIComponent(u.pathname.slice(1,-5));
   const body=JSON.stringify({initData,path,method:options.method||'GET',
-    tag:new Headers(options.headers).get('if-match'),limit:Number(u.searchParams.get('limitToLast'))||undefined,
+    withVersion:options.withVersion===true,tag:new Headers(options.headers).get('if-match'),limit:Number(u.searchParams.get('limitToLast'))||undefined,
     value:options.body?JSON.parse(options.body):undefined});
   return fetch('https://jelta.makarminkov2010.workers.dev/api/data',{
     method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',

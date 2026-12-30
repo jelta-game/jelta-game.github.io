@@ -419,11 +419,13 @@
   async function versionForSave(url) {
     const state = CasinoApp.getState();
     if (playerVersion?.url === url && playerVersion.net === (state.duelNet || 0)) return playerVersion.tag;
-    const res = await window.jeltaData(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store',signal:window.jeltaTimeout(14000)});
-    const tag = res.headers.get('etag');
+    const res = await window.jeltaData(url,{withVersion:true,cache:'no-store',signal:window.jeltaTimeout(14000)});
     if(!res.ok){saveStatus=res.status;throw Error('Profile read failed')}
+    const result=await res.json();
+    const wrapped=typeof result?.version==='string'&&Object.hasOwn(result,'profile');
+    const player=wrapped?result.profile:result;
+    const tag=wrapped?result.version:res.headers.get('etag');
     if(!tag)throw Error('Missing profile version');
-    const player = await res.json();
     if(!player && cloudBase!==null)throw Error('Missing cloud profile');
     if(player && (!player.fullSave||player.id!==playerId||Number(player.shortId)!==shortId||
         player.banned||player.revoked||player.duelLock?.until>Date.now()||
@@ -2491,7 +2493,7 @@
       CasinoApp.toast('Не удалось подтвердить сохранение. Сделка не началась.'+hint,'error');
       return;
     }
-    const rev=st.saveRev||0;
+    const rev=JSON.parse(cloudBase||'null')?.[1]??(st.saveRev||0);
     transferring=true;
     gateState(incoming?'Зачисляем перевод…':request.action==='refill'?'Пополняем баланс…':'Проверяем сделку…');
     try{
