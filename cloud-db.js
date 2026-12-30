@@ -406,7 +406,7 @@
   let syncWaiters = [];
 
   // Conditional writes prevent an open Mini App from undoing a Telegram duel.
-  let playerVersion = null, cloudBase=null;
+  let playerVersion = null, cloudBase=null, saveStatus=0;
   const stamp=p=>JSON.stringify([p.id,p.saveRev||0,p.updatedAt||0,p.balance,p.fullSave?.transferSeq||0]);
   function rememberBase(p){
     cloudBase=stamp(p);
@@ -472,6 +472,7 @@
           keepalive: useKeepalivePlayer,signal:AbortSignal.timeout(18000),
           body: playerBody
         });
+      saveStatus=pRes.status;
       const newTag = pRes.headers.get('etag');
       playerVersion = pRes.ok && newTag ? {url,tag:newTag,net} : null;
       if (pRes.ok) {
@@ -2452,7 +2453,16 @@
     }).catch(()=>{});
   }
   async function readyForTransaction(){
-    if(hasPendingLocalSync||isSyncingNow||localStorage.getItem(DIRTY_SAVE_KEY))return syncNow();
+    if(hasPendingLocalSync||isSyncingNow||localStorage.getItem(DIRTY_SAVE_KEY)){
+      saveStatus=0;
+      if(await syncNow())return true;
+      if(saveStatus===412||saveStatus>=500){
+        playerVersion=null;
+        await new Promise(resolve=>setTimeout(resolve,300));
+        return syncNow();
+      }
+      return false;
+    }
     // The trade endpoint checks the loaded revision and locks the profile atomically.
     return linked&&initialPullDone;
   }
@@ -2466,7 +2476,8 @@
     const st=CasinoApp.getState();
     if(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow||transferring||isPulling){
       if(incoming)return;
-      CasinoApp.toast('Не удалось подтвердить сохранение. Сделка не началась.','error');
+      const hint=saveStatus ? ' Код сохранения: '+saveStatus+'.' : ' Профиль обновляется или сервер не ответил.';
+      CasinoApp.toast('Не удалось подтвердить сохранение. Сделка не началась.'+hint,'error');
       return;
     }
     const rev=st.saveRev||0;
