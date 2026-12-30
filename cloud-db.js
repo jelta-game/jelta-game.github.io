@@ -606,15 +606,18 @@
       const paymentChanged=(data.fullSave.transferSeq||0)!==(st.transferSeq||0);
       const previousBase=isStartup&&bootHadDirtyLocal&&localStorage.getItem('jelta_sync_base');
       const conflict=previousBase&&previousBase!==stamp(data);
-      const shouldAdoptCloud=conflict||paymentChanged||Boolean(data.fullSave)&&!localHasUnsyncedAdvance&&(
+      const canResumeLocal=Boolean(previousBase&&previousBase===stamp(data)&&!profileChanged&&
+        !localIsEmpty&&localRevNow>cloudRev&&!paymentChanged&&(data.fullSave.duelNet||0)===(st.duelNet||0));
+      const shouldAdoptCloud=!canResumeLocal&&(conflict||paymentChanged||Boolean(data.fullSave)&&!localHasUnsyncedAdvance&&(
         (data.fullSave.duelNet || 0) !== (st.duelNet || 0) ||
         (isStartup&&(profileChanged||localIsEmpty||!bootHadDirtyLocal||localTs===0||cloudHasMoreProgress||cloudTs>localTs+1500))||
         (!isStartup && ((cloudRev > 0 && localRevNow > 0) ? (cloudRev > localRevNow) : (cloudTs > localTs + 2500)))
-      );
+      ));
 
       if (!isStartup&&!shouldAdoptCloud)return false;
       if(shouldAdoptCloud&&isStartup&&bootHadDirtyLocal&&!profileChanged&&!localIsEmpty)checkpoint('startup');
-      playerVersion=null;
+      const tag=res.headers.get('etag');
+      playerVersion=tag?{url:profileUrl,tag,net:data.fullSave.duelNet||0}:null;
       rememberBase(data);
       if (shouldAdoptCloud) {
         const merged = { ...data.fullSave };
