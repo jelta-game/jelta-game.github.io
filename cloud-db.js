@@ -1102,6 +1102,7 @@
   }
 
   let isFetchingMail = false;
+  let lastFullInboxAt = 0;
   let lastMailCreditAt = 0;
   let livePromosByCode = {};
   let promoSnapshotReady = false;
@@ -1123,7 +1124,9 @@
       const mailModal = document.getElementById('mailModal');
       const isMailOpen = Boolean(mailModal && !mailModal.classList.contains('hidden'));
       const fetchFull = Boolean(markSeen || opts.full || isMailOpen);
-      const inboxUrl = fetchFull
+      // Older pending transfers can sit behind the latest 20 receipts.
+      const readFullInbox=fetchFull||Date.now()-lastFullInboxAt>=300000;
+      const inboxUrl = readFullInbox
         ? `${cleanBaseUrl()}/mail/${shortId}/inbox.json`
         : `${cleanBaseUrl()}/mail/${shortId}/inbox.json?orderBy=%22$key%22&limitToLast=20`;
       const reqs = [fetch(inboxUrl, { cache: 'no-store' })];
@@ -1134,6 +1137,7 @@
       const [inRes, outRes, prRes] = await Promise.all(reqs);
       if(!inRes.ok)return;
       const inData = await inRes.json();
+      if(readFullInbox)lastFullInboxAt=Date.now();
       if (fetchFull) {
         const outData = outRes ? await outRes.json() : null;
         await updatePromoSnapshot(prRes);
@@ -1143,7 +1147,7 @@
 
       // Only display a receipt after the Worker has committed both the mail and the save.
       for (const msg of cachedInbox) {
-        if (msg.credited || msg.duelLock?.until > Date.now() || claimedMail.has(msg.txId)) continue;
+        if (msg.credited || msg.duelLock?.until > Date.now()) continue;
         if (!(msg.amount>0 || msg.nfts?.length || msg.nftId)) continue;
         const data=await trade({action:'receive',id:msg.txId});
         if (data?.received!==msg.txId) continue;
