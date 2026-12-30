@@ -1,3 +1,9 @@
+window.jeltaTimeout=ms=>{
+  if(typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),ms);
+  return controller.signal;
+};
 // Only logical paths are sent. The Worker authenticates every request and derives ownership.
 window.jeltaData=async (target,options={})=>{
   const u=new URL(target),initData=window.Telegram?.WebApp?.initData;
@@ -9,7 +15,7 @@ window.jeltaData=async (target,options={})=>{
   return fetch('https://jelta.makarminkov2010.workers.dev/api/data',{
     method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
     headers:{'Content-Type':'text/plain;charset=UTF-8'},body,
-    signal:options.signal||AbortSignal.timeout(18000),keepalive:!!options.keepalive&&new Blob([body]).size<60000
+    signal:options.signal||window.jeltaTimeout(18000),keepalive:!!options.keepalive&&new Blob([body]).size<60000
   });
 };
 // Start the signed, non-creating login while the game scripts load.
@@ -19,7 +25,7 @@ window.jeltaData=async (target,options={})=>{
   const actor=String(app.initDataUnsafe.user.id);
   const pending=fetch('https://jelta.makarminkov2010.workers.dev/api/session',{
     method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
-    signal:AbortSignal.timeout(18000),headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    signal:window.jeltaTimeout(18000),headers:{'Content-Type':'text/plain;charset=UTF-8'},
     body:JSON.stringify({create:false,initData:app.initData})
   }).then(async r=>{
     if(!r.ok)throw Object.assign(Error('Session failed'),{status:r.status});

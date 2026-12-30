@@ -419,9 +419,10 @@
   async function versionForSave(url) {
     const state = CasinoApp.getState();
     if (playerVersion?.url === url && playerVersion.net === (state.duelNet || 0)) return playerVersion.tag;
-    const res = await window.jeltaData(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store',signal:AbortSignal.timeout(14000)});
+    const res = await window.jeltaData(url,{headers:{'X-Firebase-ETag':'true'},cache:'no-store',signal:window.jeltaTimeout(14000)});
     const tag = res.headers.get('etag');
-    if (!res.ok || !tag) throw Error('Cannot verify cloud save');
+    if(!res.ok){saveStatus=res.status;throw Error('Profile read failed')}
+    if(!tag)throw Error('Missing profile version');
     const player = await res.json();
     if(!player && cloudBase!==null)throw Error('Missing cloud profile');
     if(player && (!player.fullSave||player.id!==playerId||Number(player.shortId)!==shortId||
@@ -433,6 +434,7 @@
       checkpoint('conflict');
       CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
       rememberBase(player);
+      // The local checkpoint was written before adopting the newer server state.
       hasPendingLocalSync=false;
       CasinoApp.toast('Загружена новая версия сервера. Предыдущая сохранена на устройстве.');
       return null;
@@ -469,7 +471,7 @@
       const pRes = await window.jeltaData(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'If-Match':tag, 'X-Firebase-ETag':'true' },
-          keepalive: useKeepalivePlayer,signal:AbortSignal.timeout(18000),
+          keepalive: useKeepalivePlayer,signal:window.jeltaTimeout(18000),
           body: playerBody
         });
       saveStatus=pRes.status;
@@ -480,7 +482,7 @@
         await window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          keepalive: useKeepaliveLb,signal:AbortSignal.timeout(8000),
+          keepalive: useKeepaliveLb,signal:window.jeltaTimeout(8000),
           body: lbBody
         }).catch(() => null);
         ok = true;
@@ -495,7 +497,9 @@
       } else {
         hasPendingLocalSync = true;
       }
-    } catch (_) {
+    } catch (error) {
+      playerVersion=null;
+      if(!saveStatus)saveStatus=error?.name==='TimeoutError'?504:503;
       hasPendingLocalSync = true;
     } finally {
       isSyncingNow = false;
@@ -546,7 +550,7 @@
       let res;
       for(let attempt=0;;attempt++){
         try{
-          res=await window.jeltaData(profileUrl,{cache:'no-store',signal:AbortSignal.timeout(9000)});
+          res=await window.jeltaData(profileUrl,{cache:'no-store',signal:window.jeltaTimeout(9000)});
           if(res.ok||res.status<500||!isStartup||attempt>=1)break;
         }catch(error){
           if(!isStartup||attempt>=1)throw error;
@@ -1375,7 +1379,7 @@
       }catch(e){uncertain=!e.status||e.status>=500}
       try{
         playerVersion=null;
-        const latest=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+        const latest=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(12000)});
         const saved=latest.ok?await latest.json():null;
         if(!saved?.fullSave||saved.id!==playerId||saved.duelLock?.until>Date.now())throw Error('Not ready');
         sent=sent||saved.fullSave.gameHistory?.some(op=>op.duelId===txId);
@@ -2486,7 +2490,7 @@
     try{
       const data=await serverCall('trade',{...request,rev},38000);
       playerVersion=null;
-      const res=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:AbortSignal.timeout(14000)});
+      const res=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(14000)});
       const player=res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
       CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
@@ -3044,6 +3048,7 @@
     if (document.visibilityState === 'hidden') {
       if (hasPendingLocalSync) syncNow({ keepalive: true });
     } else if (document.visibilityState === 'visible') {
+      if(hasPendingLocalSync){syncNow();return}
       pullFromCloud().then(updated => {
         if (updated) refreshLeaderboard();
         fetchMail(false);
