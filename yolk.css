@@ -598,3 +598,8 @@ html[data-boot] .gate-track:after{content:'';position:absolute;inset:2px 0;width
 html[data-boot] #gateContinue,html[data-boot] #gateHelp{order:3;max-width:330px;margin:6px auto 0;flex:none}
 html[data-boot] #sessionGate:has(#gateContinue:not([hidden])){background-image:linear-gradient(transparent 28%,#290701ed 80%),url('jelta-santa.webp');padding-bottom:calc(3vh + env(safe-area-inset-bottom,0px))}
 @media(min-aspect-ratio:3/4){html[data-boot] #sessionGate{background-size:cover,auto 100%;background-color:#2b0c05}}
+
+#nftInventoryGrid .inv-listed{cursor:default}
+#nftModal #nftInventoryGrid .inv-listed .jl-ribbon{background:#a6f1db;color:#073d33}
+#nftInventoryGrid .inv-lot-price{font-size:11px;font-weight:800;line-height:1.3;text-align:center;color:#fff4cf;text-shadow:0 1px 3px #241604}
+#nftModal #nftInventoryGrid .inv-unlist{background:#ffdf92;color:#462600;border:0;border-radius:10px;font-weight:750;min-height:36px}
