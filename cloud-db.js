@@ -933,20 +933,21 @@
 
     try {
       const modal = document.getElementById('leaderboardModal');
-      const [data, banRes] = await Promise.all([
+      const [snapshot, banRes] = await Promise.all([
         readLeaderboard(),
         window.jeltaData(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null),
         modal && !modal.classList.contains('hidden')
           ? window.jeltaData(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).then(updatePromoSnapshot).catch(() => null)
           : null
       ]);
+      const data = structuredClone(snapshot);
       if (banRes && banRes.ok) {
         const banObj = await banRes.json().catch(() => null);
         if (banObj && typeof banObj === 'object' && !banObj.error) {
           remoteBannedSids = new Set(Object.keys(banObj).filter(k => banObj[k] === true).map(Number));
         }
       }
-      if (!res.ok || (data && typeof data.error === 'string')) {
+      if (data && typeof data.error === 'string') {
         lbListEl.innerHTML = '<div class="activity-empty">Нет доступа к рейтингу (проверьте Rules для leaderboard).</div>';
         return;
       }
