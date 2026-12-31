@@ -910,6 +910,20 @@
     }
   }
 
+  let leaderboardRead = null;
+  let leaderboardReadAt = 0;
+  function readLeaderboard() {
+    if (leaderboardRead && Date.now() - leaderboardReadAt < 60000) return leaderboardRead;
+    leaderboardReadAt = Date.now();
+    const request = window.jeltaData(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' }).then(response => {
+      if (!response.ok) throw new Error('Leaderboard unavailable');
+      return response.json();
+    });
+    leaderboardRead = request;
+    request.catch(() => { if (leaderboardRead === request) leaderboardRead = null; });
+    return request;
+  }
+
   async function refreshLeaderboard() {
     if (!lbListEl) return;
     if (!isCloudConfigured()) return;
@@ -919,14 +933,13 @@
 
     try {
       const modal = document.getElementById('leaderboardModal');
-      const [res, banRes] = await Promise.all([
-        window.jeltaData(`${cleanBaseUrl()}/leaderboard.json`, { cache: 'no-store' }),
+      const [data, banRes] = await Promise.all([
+        readLeaderboard(),
         window.jeltaData(`${cleanBaseUrl()}/banned_sids.json`, { cache: 'no-store' }).catch(() => null),
         modal && !modal.classList.contains('hidden')
           ? window.jeltaData(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).then(updatePromoSnapshot).catch(() => null)
           : null
       ]);
-      const data = await res.json();
       if (banRes && banRes.ok) {
         const banObj = await banRes.json().catch(() => null);
         if (banObj && typeof banObj === 'object' && !banObj.error) {
