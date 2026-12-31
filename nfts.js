@@ -4966,9 +4966,17 @@
   let marketRead=0,marketAt=0;
   function showInventory(){
     renderInventory();
-    if(Date.now()-marketAt>5000)fetchMarket();
+    if(Date.now()-marketAt>30000)fetchMarket(false);
   }
-  async function fetchMarket() {
+  let marketRefresh = null;
+  function fetchMarket(force = true) {
+    if (!force && Date.now() - marketAt < 30000) return Promise.resolve();
+    if (!force && marketRefresh) return marketRefresh;
+    const request = readMarket().finally(() => { if (marketRefresh === request) marketRefresh = null; });
+    marketRefresh = request;
+    return request;
+  }
+  async function readMarket() {
     const read=++marketRead;
     try {
       const res = await window.jeltaData(`${getDbBase()}/market.json`, { cache: 'no-store' });
@@ -5657,8 +5665,8 @@
       document.querySelectorAll('.nft-subpanel').forEach(p => p.classList.toggle('active', p.id === `nft-sub-${sub}`));
       if (sub === 'inventory') showInventory();
       if (sub === 'shop') renderShop();
-      if (sub === 'shop') { await Promise.all([fetchLimitedStock(), fetchMarket(), fetchOffers()]); renderShop(); }
-      if (sub === 'market') { await fetchMarket(); }
+      if (sub === 'shop') { await Promise.all([fetchLimitedStock(), fetchMarket(false), fetchOffers()]); renderShop(); }
+      if (sub === 'market') { await fetchMarket(false); }
       if (sub === 'offers') { await fetchOffers(); }
       if (sub === 'craft') { renderMandarinCraftUI(); }
       if (sub === 'explorer') {
@@ -6414,7 +6422,7 @@
   window.NovaBox?.check();
   window.addEventListener('jelta:session',()=>{
     fetchCustomNftsCloud();
-    Promise.all([fetchLimitedStock(),fetchMarket(),fetchOffers()]).then(renderShop);
+    Promise.all([fetchLimitedStock(),fetchMarket(false),fetchOffers()]).then(renderShop);
   },{once:true});
   renderInventory();
   renderCases();
