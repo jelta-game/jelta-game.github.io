@@ -1806,6 +1806,16 @@ const assetRef=x=>({id:x.id,serial:x.serial,backdropId:x.backdropId||null});
 const sameAsset=(a,b)=>a.id===b.id&&a.serial===b.serial;
 const txSuffix=()=>crypto.randomUUID().replaceAll('-','').slice(0,8);
 const tradeFail=()=>apiResult(409);
+const archivedSids=new Set([157,172,178,249,258,261,329,395,422,450,499,511,543,579,584,607,658,681,693,773,795,800,805,873,897,973]);
+async function sellerKey(pid){
+  return snapshotDigest(new TextEncoder().encode('jelta:market:v1:'+pid));
+}
+async function validSeller(db,lot,me){
+  if(!lot||!validSid(lot.sellerShortId))return false;
+  const owner=lot.sellerShortId===me.sid?me:await db.prepare('SELECT pid FROM app_accounts WHERE sid=?').bind(lot.sellerShortId).first();
+  if(!owner?.pid)return false;
+  return lot.sellerKey===await sellerKey(owner.pid);
+}
 async function tradeAssets(env,actor,body){
   const me=await accountByActor(env.JELTA_NOTIFY,actor);
   if(!me)return apiResult(403);
@@ -1904,7 +1914,7 @@ async function tradeAssets(env,actor,body){
       for(const item of chosen){
         const listingId='mkt_'+now+'_'+txSuffix();
         patch['market/'+listingId]={id:listingId,nftId:item.id,serial:item.serial,backdropId:item.backdropId||null,
-          price,sellerShortId:sid,sellerNick:nick,listedAt:now,status:'active'};
+          price,sellerShortId:sid,sellerKey:await sellerKey(me.pid),sellerNick:nick,listedAt:now,status:'active'};
         result.listings.push({listingId});
       }
       detail='Выставлено NFT ×'+chosen.length+' по '+price+' 🥚';
@@ -1916,7 +1926,7 @@ async function tradeAssets(env,actor,body){
       if(body.listing){
         if(!/^mkt_\d+_[a-z0-9]{1,20}$/i.test(body.listing))return apiResult(400);
         const lot=await groupRead('market/'+body.listing);
-        if(!lot||lot.status!=='active'||lot.sellerShortId!==to||lot.nftId!==target.id||lot.serial!==target.serial)return tradeFail();
+        if(!lot||lot.status!=='active'||lot.sellerShortId!==to||!await validSeller(env.JELTA_NOTIFY,lot,me)||lot.nftId!==target.id||lot.serial!==target.serial)return tradeFail();
       }else if(!asList(card.ownedNfts).some(x=>sameAsset(x,target)))return tradeFail();
       const offerId='off_'+now+'_'+txSuffix();
       patch['offers/'+offerId]={id:offerId,fromShortId:sid,fromNick:nick,toShortId:to,toNick:String(card.nick||'Игрок').slice(0,32),
@@ -1930,7 +1940,7 @@ async function tradeAssets(env,actor,body){
     const lot=await load('market/'+id),buy=action==='buy';
     if(lot?.status!=='active'||lot.id!==id||!validSid(lot.sellerShortId)||(lot.sellerShortId===sid)===buy||
       !Number.isSafeInteger(price)||lot.price!==price||price<10||price>1e9||lot.nftId!==body.nftId||
-      lot.serial!==body.serial||lot.sellerShortId!==body.seller||(lot.backdropId||null)!==(body.bg||null))return tradeFail();
+      !await validSeller(env.JELTA_NOTIFY,lot,me)||lot.serial!==body.serial||lot.sellerShortId!==body.seller||(lot.backdropId||null)!==(body.bg||null))return tradeFail();
     const item={id:lot.nftId,serial:lot.serial,backdropId:lot.backdropId||null};
     if(!(buy?exchangeable:validAsset)(item))return tradeFail();
     add.push(item);
@@ -1957,7 +1967,7 @@ async function tradeAssets(env,actor,body){
       if(target)remove.add(target.uid);
       else if(typeof o.marketListingId==='string'&&/^mkt_\d+_[a-z0-9]{1,20}$/i.test(o.marketListingId)){
         const path='market/'+o.marketListingId,lot=await load(path);
-        if(lot?.status!=='active'||lot.nftId!==o.targetNftId||lot.serial!==o.targetSerial||lot.sellerShortId!==sid)return tradeFail();
+        if(lot?.status!=='active'||lot.nftId!==o.targetNftId||lot.serial!==o.targetSerial||lot.sellerShortId!==sid||!await validSeller(env.JELTA_NOTIFY,lot,me))return tradeFail();
         target={id:lot.nftId,serial:lot.serial,backdropId:lot.backdropId};
         patch[path]={...lot,status:'sold',soldAt:now,buyerShortId:o.fromShortId,duelLock:false};
         result.market=o.marketListingId;
@@ -2096,6 +2106,10 @@ async function accountLink(id,env){
     env?.JELTA_NOTIFY?accountByActor(env.JELTA_NOTIFY,id):null
   ]);
   if(pinned&&(pinned.pid!==link?.playerId||pinned.sid!==Number(link?.shortId)))return null;
+  if(!pinned&&link&&env?.JELTA_NOTIFY){
+    const other=await env.JELTA_NOTIFY.prepare('SELECT actor,pid FROM app_accounts WHERE sid=?').bind(Number(link.shortId)).first();
+    if(other&&(String(other.actor)!==String(id)||other.pid!==link.playerId))return null;
+  }
   return link;
 }
 function apiResult(status,body={}){
@@ -2138,10 +2152,12 @@ async function sessionApi(env,actor,create){
       const r=await dbFetch(FIREBASE_DB_URL+'/leaderboard.json?shallow=true',{signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw Error('Directory unavailable');
       const used=await r.json();
+      const taken=new Set(archivedSids);
+      for(const row of (await db.prepare('SELECT sid FROM app_accounts').all()).results)taken.add(row.sid);
       const free=[];
       for(let i=100;i<=9999;i++){
         if(i===1000&&free.length)break;
-        if(![716,546,195,312].includes(i)&&!used?.[i])free.push(i);
+        if(![716,546,195,312].includes(i)&&!taken.has(i)&&!used?.[i])free.push(i);
       }
       if(!free.length)return apiResult(409);
       sid=free[crypto.getRandomValues(new Uint32Array(1))[0]%free.length];
@@ -2152,6 +2168,7 @@ async function sessionApi(env,actor,create){
   if(old&&(!matchesAccount(old,actor,pid,sid)||old.playerId!==pid))return apiResult(409);
   if(reverse.data&&!matchesAccount(reverse.data,actor,pid,sid))return apiResult(409);
   if(await groupRead('banned_sids/'+sid)===true)return apiResult(403);
+  if(!pinned&&[112,256,315,321,335,344,353,356,381,404,457,532,555,572,574,584,657,664,679,680,716,718,760,771,831,913,923,970].includes(sid)&&(!old||!reverse.data))return apiResult(409);
   if(!pinned){
     const result=await db.prepare('INSERT OR IGNORE INTO app_accounts(actor,pid,sid) VALUES(?,?,?)').bind(String(actor),pid,sid).run();
     if(!result.meta.changes){
