@@ -574,6 +574,40 @@ html:has(#drivePanel[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){.gate-track:before{animation:none;width:100%}}
 @media(max-height:500px){#sessionGate{padding-top:16px}}
 
+#sessionGate.gate-operation {
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 32px));
+  padding: 18px 22px;
+  border: 1px solid #ffc76f40;
+  border-radius: 20px;
+  background: #302118;
+  box-shadow: 0 10px 32px #0005;
+}
+#sessionGate.gate-operation::backdrop { background: #0003; }
+#sessionGate.gate-operation h2,
+#sessionGate.gate-operation #gateHelp { display: none; }
+#sessionGate.gate-operation #gateMessage { color: #fff3dc; margin: 8px 0 0; }
+#sessionGate.gate-operation .gate-track {
+  width: auto;
+  height: auto;
+  margin: 0;
+  background: none;
+}
+#sessionGate.gate-operation .gate-track::before {
+  content: '⟳';
+  width: 32px;
+  height: 32px;
+  margin: auto;
+  background: none;
+  color: #ffc96e;
+  font: 28px/32px system-ui, sans-serif;
+  animation: jelta-operation-spin .85s linear infinite;
+}
+@keyframes jelta-operation-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #sessionGate.gate-operation .gate-track::before { animation: none; }
+}
+
 /* Paint the splash before Telegram and the games finish loading. */
 html[data-boot]{background:#321309;overflow:hidden}
 html[data-boot] body> :not(#sessionGate){visibility:hidden!important}
