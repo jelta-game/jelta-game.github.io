@@ -2349,76 +2349,8 @@
     return inst;
   }
 
-  function ensureAllSerials() {
-    const st = CasinoApp.getState();
-    if (!Array.isArray(st.nfts)) return false;
-    let changed = false;
-    const usedById = new Map();
-    st.nfts.forEach(item => {
-      if (!item || typeof item !== 'object') return;
-      const def = getNftDef(item.id);
-      const maxN = getSerialCap(def);
-      const poolKey = getSerialPoolKey(item.id);
-      if (!usedById.has(poolKey)) usedById.set(poolKey, new Set());
-      const used = usedById.get(poolKey);
-      const cur = Number(item.serial);
-      if (cur >= 1 && cur <= maxN && !used.has(cur)) {
-        used.add(cur);
-      } else {
-        const globalUsed = getGlobalUsedSerials(item.id);
-        let n = null;
-        // Restore Levsha's ny_frozen_gem #1697 -> #16 and хапексик's ny_blizzard #8353 -> #48
-        if (item.id === 'ny_frozen_gem' && cur === 1697 && !used.has(16)) {
-          n = 16;
-        } else if (item.id === 'ny_blizzard' && cur === 8353 && !used.has(48)) {
-          n = 48;
-        } else {
-          let tries = 0;
-          while (tries < 80) {
-            const cand = 1 + Math.floor(Math.random() * maxN);
-            if (!used.has(cand) && !globalUsed.has(cand)) { n = cand; break; }
-            tries++;
-          }
-          if (n === null) {
-            for (let s = 1; s <= maxN; s++) {
-              if (!used.has(s) && !globalUsed.has(s)) { n = s; break; }
-            }
-          }
-          if (n === null) {
-            for (let s = 1; s <= maxN; s++) {
-              if (!used.has(s)) { n = s; break; }
-            }
-          }
-          if (n === null) n = 1 + Math.floor(Math.random() * maxN);
-        }
-        item.serial = n;
-        used.add(n);
-        changed = true;
-      }
-      if (def && (def.crafted || isUpgradedModel(def)) && !item.backdropId && window.CasinoNftBackdrops && window.CasinoNftBackdrops.rollBackdrop) {
-        let adoptedBg = null;
-        let lbReady = true;
-        const mySid = getMyShortId();
-        if (mySid && window.CasinoCloud && window.CasinoCloud.getLeaderboardPlayers) {
-          const allLb = window.CasinoCloud.getLeaderboardPlayers();
-          if (!allLb || allLb.length === 0) {
-            lbReady = false;
-          } else {
-            const meLb = allLb.find(p => p && Number(p.shortId) === mySid);
-            const lbOwned = meLb && Array.isArray(meLb.ownedNfts) ? meLb.ownedNfts : [];
-            const match = lbOwned.find(x => x && x.id === item.id && Number(x.serial) === Number(item.serial) && x.backdropId);
-            if (match) adoptedBg = match.backdropId;
-          }
-        }
-        if (lbReady) {
-          item.backdropId = adoptedBg || window.CasinoNftBackdrops.rollBackdrop().id;
-          changed = true;
-        }
-      }
-    });
-    if (changed) CasinoApp.saveState();
-    return changed;
-  }
+  // Rendering a profile must never reassign serials or redraw a backdrop.
+  function ensureAllSerials() { return false; }
 
   function showMonoBackdrops(nft, activeId) {
     const panel = document.getElementById('holoMono');
@@ -2910,91 +2842,17 @@
             CasinoApp.toast(`Недостаточно золотых яиц (нужно ${CasinoApp.formatNum(totalCost)} 🥚)`, 'error');
             return;
           }
-          const assignedSerials = [];
+          let created=[];
           if (!nft.maxSupply) {
-            const maxN = getSerialCap(nft);
-            const usedSet = getGlobalUsedSerials(nft.id);
-            const avail = Math.max(0, maxN - Math.max(usedSet.size, usedSet.totalActive || 0));
-            if (avail < qty) {
-              CasinoApp.toast(`Свободно только ${CasinoApp.formatNum(avail)} шт. «${nft.name}»!`, 'error');
-              renderShop();
-              return;
-            }
-            for (let k = 0; k < qty; k++) {
-              let chosen = null;
-              for (let t = 0; t < 80; t++) {
-                const cand = 1 + Math.floor(Math.random() * maxN);
-                if (!usedSet.has(cand)) { chosen = cand; break; }
-              }
-              if (chosen === null) {
-                for (let s = 1; s <= maxN; s++) {
-                  if (!usedSet.has(s)) { chosen = s; break; }
-                }
-              }
-              if (chosen === null) break;
-              usedSet.add(chosen);
-              assignedSerials.push(chosen);
-            }
-            if (assignedSerials.length < qty) {
-              CasinoApp.toast(`Недостаточно свободных номеров «${nft.name}»!`, 'error');
-              renderShop();
-              return;
-            }
-          } else if (nft.maxSupply) {
-            const rec = limitedStockCache[nft.id] || {};
-            const curSold = Number(rec.sold) || 0;
-            const usedArr = Array.isArray(rec.usedSerials)
-              ? rec.usedSerials.map(Number).filter(n => n >= 1 && n <= nft.maxSupply)
-              : [];
-            const usedSet = new Set(usedArr);
-            const pool = [];
-            for (let s = 1; s <= nft.maxSupply; s++) {
-              if (!usedSet.has(s)) pool.push(s);
-            }
-            if (pool.length < qty) {
-              CasinoApp.toast(pool.length === 0 ? 'Лимитное NFT-яйцо уже распродано!' : `Осталось всего ${pool.length} шт.!`, 'error');
-              renderShop();
-              return;
-            }
-            for (let k = 0; k < qty; k++) {
-              const pIdx = Math.floor(Math.random() * pool.length);
-              const ser = pool.splice(pIdx, 1)[0];
-              assignedSerials.push(ser);
-              usedArr.push(ser);
-            }
-            const nextSold = Math.max(curSold + qty, usedArr.length);
-            const putRes = await window.jeltaData(`${getDbBase()}/limited_stock/${encodeURIComponent(nft.id)}.json`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ sold: nextSold, maxSupply: nft.maxSupply, usedSerials: usedArr, updatedAt: Date.now() })
-            });
-            if (!putRes.ok) {
-              CasinoApp.toast('Ошибка резерва лимитного NFT (проверьте Firebase Rules для limited_stock)', 'error');
-              return;
-            }
-            limitedStockCache[nft.id] = { sold: nextSold, maxSupply: nft.maxSupply, usedSerials: usedArr };
+            const receipt=await window.CasinoCloud?.trade({action:'round',game:'shopBuy',choice:{id:nft.id,count:qty},bet:totalCost});
+            if(!receipt)return;
+            created=receipt.player.fullSave.nfts.slice(-qty);
+          } else {
+            const receipt=await window.CasinoCloud?.trade({action:'limitedBuy',id:nft.id,count:qty,price:totalCost});
+            if(!receipt)return;
+            created=receipt.created;
+            await fetchLimitedStock();
           }
-          // Spend + push NFTs synchronously with ZERO awaits in between so cloud sync can NEVER upload -price without the NFTs!
-          if (!CasinoApp.spend(totalCost)) {
-            CasinoApp.toast('Недостаточно золотых яиц', 'error');
-            return;
-          }
-          const st = CasinoApp.getState();
-          const created = [];
-          assignedSerials.forEach(ser => {
-            const inst = createNftInstance(nft.id, ser);
-            st.nfts.push(inst);
-            created.push(inst);
-          });
-          if (nft.maxSupply) {
-            if (!st.limitedBought || typeof st.limitedBought !== 'object') st.limitedBought = {};
-            const ownedAfter = (st.nfts || []).filter(x => x && x.id === nft.id).length;
-            st.limitedBought[nft.id] = Math.max((Number(st.limitedBought[nft.id]) || 0) + qty, ownedAfter);
-          }
-          const opDetail = qty === 1 ? `${nft.name} #${created[0].serial}` : `${nft.name} ×${qty}`;
-          CasinoApp.logOperation('Покупка NFT', opDetail, -totalCost);
-          CasinoApp.saveState();
-          if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
           CasinoAudio.winTier(nft.maxSupply ? 10 : 30);
           if (nft.maxSupply && window.CasinoCloud && window.CasinoCloud.postFeed) {
             window.CasinoCloud.postFeed(
@@ -3773,30 +3631,11 @@
       <p class="subtle-hint" style="margin:10px 0 0">Все выбранные NFT исчезнут из инвентаря и вернутся в магазин, а яйца сразу зачислятся на баланс.</p>
     `;
     openBulkActionModal(`Продать ${sellable.length} NFT?`, bodyHtml, `Продать (+${CasinoApp.formatNum(totalNet)} 🥚)`, async () => {
-      const curSt = CasinoApp.getState();
-      const sellSet = new Set(sellable.map(x => x.uid));
-      let actualNet = 0, actualFee = 0, soldCnt = 0;
-      const kept = [];
-      (curSt.nfts || []).forEach(it => {
-        if (sellSet.has(it.uid)) {
-          const def = getNftDef(it.id);
-          if (def) {
-            const q = getInstantSellQuote(it, def);
-            actualNet += q.sellPrice;
-            actualFee += q.sellFee;
-            soldCnt++;
-            return;
-          }
-        }
-        kept.push(it);
-      });
-      if (soldCnt === 0) { CasinoApp.closeModal('nftBulkActionModal'); return; }
-      curSt.nfts = kept;
-      curSt.profile.pinnedNfts = (curSt.profile.pinnedNfts || []).filter(u => !sellSet.has(u));
-      sellSet.forEach(u => selectedInvUids.delete(u));
-      CasinoApp.credit(actualNet, false);
-      CasinoApp.logOperation('Продажа NFT', `Массовая продажа: ${soldCnt} шт.`, actualNet);
-      CasinoApp.saveState();
+      const items=sellable.map(n=>n.uid);
+      const receipt=await window.CasinoCloud?.trade({action:'round',game:'sellNow',choice:{items},bet:totalNet});
+      if(!receipt)return;
+      const actualNet=receipt.payout,soldCnt=items.length;
+      items.forEach(u=>selectedInvUids.delete(u));
       CasinoApp.closeModal('nftBulkActionModal');
       CasinoAudio.chip();
       CasinoApp.toast(`Продано ${soldCnt} NFT за +${CasinoApp.formatNum(actualNet)} 🥚`, 'win');
@@ -3898,37 +3737,15 @@
         CasinoApp.closeModal('nftBulkActionModal');
         return;
       }
-      if (!CasinoApp.spend(totalCost)) {
-        CasinoApp.toast('Недостаточно золотых яиц!', 'error');
-        return;
-      }
-      const curSt = CasinoApp.getState();
-      const targetSet = new Set(upgradables.map(x => x.uid));
-      const results = [];
-      let totalValue = 0;
-      (curSt.nfts || []).forEach(it => {
-        const upgSys = getUpgradeSystem(it.id);
-        if (!targetSet.has(it.uid) || !upgSys) return;
-        const cardEl = invGrid ? invGrid.querySelector(`.nft-card[data-uid="${CSS.escape(it.uid)}"]`) : null;
-        const winner = upgSys.rollModel();
-        const bg = window.CasinoNftBackdrops ? window.CasinoNftBackdrops.rollBackdrop() : null;
-        it.id = winner.id;
-        if (bg) it.backdropId = bg.id;
-        const q = getInstantSellQuote(it, winner);
-        totalValue += q.grossPrice;
-        results.push({ item: it, def: winner, bg, q, cardEl });
-      });
-      targetSet.forEach(u => selectedInvUids.delete(u));
-      if (results.length === 0) {
-        CasinoApp.credit(totalCost, false);
-        CasinoApp.closeModal('nftBulkActionModal');
-        return;
-      }
-
-      const bases = new Set(baseByUid.values());
-      const bulkOpTitle = bases.size === 1 ? upgradeTitle([...bases][0]) : 'Улучшение NFT';
-      CasinoApp.logOperation(bulkOpTitle, `Массовое улучшение: ${results.length} шт. (оценка ${CasinoApp.formatNum(totalValue)} 🥚)`, -totalCost);
-      CasinoApp.saveState();
+      const items=Array.from(baseByUid.keys());
+      const choice={items,bases:Object.fromEntries(baseByUid)};
+      const receipt=await window.CasinoCloud?.trade({action:'round',game:'improve',choice,bet:totalCost});
+      if(!receipt)return;
+      const totalValue=receipt.outcome.value;
+      const results=CasinoApp.getState().nfts.filter(it=>baseByUid.has(it.uid)).map(item=>({
+        item,def:getNftDef(item.id),bg:{id:item.backdropId},
+        cardEl:invGrid?.querySelector('.nft-card[data-uid="'+CSS.escape(item.uid)+'"]')
+      }));
 
       // Close modal & exit selection UI without re-rendering grid so cards stay in DOM for live rolling
       CasinoApp.closeModal('nftBulkActionModal');
@@ -4028,11 +3845,7 @@
         renderInventory();
         return;
       }
-      curSt.nfts.splice(itemIdx, 1);
-      curSt.profile.pinnedNfts = (curSt.profile.pinnedNfts || []).filter(u => u !== item.uid);
-      CasinoApp.credit(sellPrice, false);
-      CasinoApp.logOperation('Продажа NFT', `${nft.name} #${item.serial}`, sellPrice);
-      CasinoApp.saveState();
+      if(!await window.CasinoCloud?.trade({action:'round',game:'sellNow',choice:{items:[item.uid]},bet:sellPrice}))return;
       CasinoApp.closeModal('nftSellConfirmModal');
       CasinoAudio.chip();
       CasinoApp.toast(`Продано ${nft.name} #${item.serial} за +${CasinoApp.formatNum(sellPrice)} 🥚`);
@@ -4350,7 +4163,7 @@
       const baseLabel = base.name;
       const gameLabel = upgradeTitle(base.id);
       const quote = getInstantSellQuote(upgradedInst, winner);
-      CasinoApp.recordGame(gameLabel, `${baseLabel} #${burnedBronze.serial} → ${winner.name} (${winner.chancePct})`, cost + baseCost, quote.grossPrice);
+      CasinoApp.recordGame(gameLabel, `${baseLabel} #${burnedBronze.serial} → ${winner.name} (${winner.chancePct})`, cost + baseCost, quote.grossPrice, true);
       CasinoApp.toast(`⚒️ Улучшено! ${winner.name} #${burnedBronze.serial} (${winner.chancePct} • ${cardPriceText(winner, quote)})`, 'win');
       openHoloInspector(winner, burnedBronze.serial, upgradedInst.backdropId || null);
       pendingBronzeUpgItem = null;
@@ -4359,7 +4172,7 @@
     });
   }
 
-  bronzeUpgRollBtn?.addEventListener('click', () => {
+  bronzeUpgRollBtn?.addEventListener('click', async () => {
     const upgSys = pendingBronzeUpgItem ? getUpgradeSystem(pendingBronzeUpgItem.id) : null;
     if (!BRONZE_UPGRADE_ENABLED || bronzeUpgSpinning || !pendingBronzeUpgItem || !upgSys) return;
     const baseId = pendingBronzeUpgItem.id;
@@ -4371,24 +4184,12 @@
       CasinoApp.closeModal('bronzeUpgradeModal');
       return;
     }
-    if (!CasinoApp.spend(cost)) {
-      CasinoApp.toast(`Недостаточно золотых яиц (нужно ${CasinoApp.formatNum(cost)} 🥚)!`, 'error');
-      return;
-    }
-
-    const cardEl = invGrid ? invGrid.querySelector(`.nft-card[data-uid="${CSS.escape(pendingBronzeUpgItem.uid)}"]`) : null;
-
-    // Deduct base egg & replace in-place synchronously BEFORE animation so refresh never loses or dupes
-    const burnedBronze = st.nfts[itemIdx];
-    const wasPinned = (st.profile.pinnedNfts || []).includes(burnedBronze.uid);
-    st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => u !== burnedBronze.uid);
-    const winner = upgSys.rollModel();
-    const upgradedInst = createNftInstance(winner.id, burnedBronze.serial);
-    st.nfts.splice(itemIdx, 1, upgradedInst);
-    if (wasPinned && !st.profile.pinnedNfts.length) {
-      st.profile.pinnedNfts.push(upgradedInst.uid);
-    }
-    CasinoApp.saveState();
+    const burnedBronze=st.nfts[itemIdx],uid=burnedBronze.uid;
+    const cardEl=invGrid?.querySelector('.nft-card[data-uid="'+CSS.escape(uid)+'"]');
+    const receipt=await window.CasinoCloud?.trade({action:'round',game:'improve',choice:{items:[uid],bases:{[uid]:baseId}},bet:cost});
+    if(!receipt)return;
+    const upgradedInst=receipt.player.fullSave.nfts.find(n=>n.uid===uid);
+    const winner=getNftDef(upgradedInst.id);
 
     bronzeUpgSpinning = true;
     CasinoApp.setGameActive('bronzeupg', true);
@@ -4610,28 +4411,17 @@
     });
   }
 
-  function openCase(caseDef, cardEl, count) {
+  async function openCase(caseDef, cardEl, count) {
     if (caseOpening || ![1,2,3,5,10].includes(count)) return;
     const cost=caseDef.price*count, st=CasinoApp.getState();
     if (st.balance<cost) {
       CasinoApp.toast(`Не хватает ${CasinoApp.formatNum(cost-st.balance)} 🥚`, 'error');
       return;
     }
-    // Reserve serials in sequence. spend() saves the entire batch with the debit.
-    const start=st.nfts.length, drops=[];
-    try {
-      for(let i=0;i<count;i++){
-        const nft=rollCaseNft(caseDef), item=createNftInstance(nft.id);
-        st.nfts.push(item);
-        drops.push({nft,item});
-      }
-    } catch (_) {
-      st.nfts.length=start;
-      CasinoApp.toast('Не удалось подготовить кейсы. Списаний нет.', 'error');
-      return;
-    }
-    if(!CasinoApp.spend(cost)){st.nfts.length=start;return;}
-    caseOpening = true;
+    caseOpening=true;
+    const receipt=await window.CasinoCloud?.trade({action:'round',game:'box',choice:{id:caseDef.id,count},bet:cost});
+    if(!receipt){caseOpening=false;return}
+    const drops=receipt.player.fullSave.nfts.slice(-count).map(item=>({item,nft:getNftDef(item.id)}));
     CasinoApp.setGameActive('nftcase', true);
     const finish=()=>{
       caseOpening=false;
@@ -4644,7 +4434,7 @@
     casesGrid.querySelectorAll('.open-case-btn,.case-qty button').forEach(b=>b.disabled=true);
     results.replaceChildren();
     caseStage.classList.add('hidden');
-    for(const {nft} of drops) CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${nft.name}`, caseDef.price, nft.price);
+    for(const {nft} of drops) CasinoApp.recordGame('Кейс NFT', `${caseDef.name} → ${nft.name}`, caseDef.price, nft.price, true);
     if(count>1){
       const best=drops.reduce((a,b)=>a.nft.price>=b.nft.price?a:b);
       const total=drops.reduce((sum,d)=>sum+d.nft.price,0);
@@ -6281,18 +6071,11 @@
       return;
     }
 
-    const topSerial = slotItems[0] ? Number(slotItems[0].serial) : Number(chosen[0].serial);
-
-    isCraftingNow = true;
-    craftConfirmBtn.disabled = true;
-    const chance = chosen.length * 100 / 3;
-    const burnedUids = new Set(chosen.map(x => x.uid));
-    const burnedSerials = chosen.map(x => `#${x.serial}`).join(', ');
-
-    // Deduct synchronously before animation so items can never be duped mid-spin
-    st.nfts = (st.nfts || []).filter(x => !burnedUids.has(x.uid));
-    if (st.profile) st.profile.pinnedNfts = (st.profile.pinnedNfts || []).filter(u => !burnedUids.has(u));
-    CasinoApp.saveState();
+    isCraftingNow=true;
+    craftConfirmBtn.disabled=true;
+    const chance=chosen.length*100/3;
+    const receipt=await window.CasinoCloud?.trade({action:'round',game:'craft',choice:{id:baseId,items:chosen.map(n=>n.uid)}});
+    if(!receipt){isCraftingNow=false;renderMandarinCraftUI();return}
 
     // Start 2.45s 3D Spin & Convergence Animation + custom Craft Spin Sound
     craftAltarEgg.classList.remove('is-success', 'is-fail');
@@ -6305,20 +6088,14 @@
       craftAltarEgg.classList.remove('is-spinning');
       craftSlotUids = [null, null, null];
 
-      const success = Math.random() * 100 < chance;
-      if (success) {
-        const resultId = pickWeightedCraftResult(baseId);
-        const resultDef = getNftDef(resultId);
-        const inst = createNftInstance(resultId, topSerial);
-        st.nfts.push(inst);
+      const inst=receipt.outcome.item;
+      if(inst){
+        const resultId=inst.id,resultDef=getNftDef(resultId);
         if (craftCoreEgg && resultDef) craftCoreEgg.innerHTML = renderNftSVG(resultDef, 72);
         craftAltarEgg.classList.add('is-success');
         if (CasinoAudio.craftSuccess) CasinoAudio.craftSuccess();
         else CasinoAudio.winTier(10);
         CasinoApp.burstCrystals(65);
-        CasinoApp.logOperation(recipe.opLabel, `Успех (${+chance.toFixed(2)}%): ${burnedSerials} → ${resultDef ? resultDef.name : resultId} #${inst.serial}`, 0);
-        CasinoApp.saveState();
-        if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
         if (window.CasinoCloud && window.CasinoCloud.postFeed && resultDef) {
           window.CasinoCloud.postFeed(`${recipe.emoji} скрафтил «${resultDef.name}» #${inst.serial} (шанс ${+chance.toFixed(2)}%)!`, 'nft');
         }
@@ -6334,9 +6111,6 @@
         craftAltarEgg.classList.add('is-fail');
         if (CasinoAudio.craftFail) CasinoAudio.craftFail();
         else CasinoAudio.lose();
-        CasinoApp.logOperation(recipe.opLabel, `Неудача (${+chance.toFixed(2)}%): сгорело ${burnedSerials}`, 0);
-        CasinoApp.saveState();
-        if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
         CasinoApp.toast(`💨 Крафт (${+chance.toFixed(2)}%) не удался — яйца сгорели!`, 'error');
         renderShop();
         renderInventory();
