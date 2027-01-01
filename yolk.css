@@ -580,10 +580,15 @@ html:has(#drivePanel[open]){overflow:hidden}
   padding: 18px 22px;
   border: 1px solid #ffc76f40;
   border-radius: 20px;
-  background: #302118;
-  box-shadow: 0 10px 32px #0005;
+  background: linear-gradient(145deg,#453023,#281b16);
+  box-shadow: 0 12px 36px #0007, inset 0 1px #ffdb9a20;
 }
 #sessionGate.gate-operation::backdrop { background: #0003; }
+#sessionGate.gate-operation-wait,
+#sessionGate.gate-operation-wait::backdrop {
+  animation: jelta-operation-reveal 140ms ease-out 280ms both;
+}
+@keyframes jelta-operation-reveal { from { opacity: 0; } to { opacity: 1; } }
 #sessionGate.gate-operation h2,
 #sessionGate.gate-operation #gateHelp { display: none; }
 #sessionGate.gate-operation #gateMessage { color: #fff3dc; margin: 8px 0 0; }
@@ -595,17 +600,21 @@ html:has(#drivePanel[open]){overflow:hidden}
 }
 #sessionGate.gate-operation .gate-track::before {
   content: '⟳';
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   margin: auto;
   background: none;
   color: #ffc96e;
-  font: 28px/32px system-ui, sans-serif;
+  font: 30px/38px system-ui, sans-serif;
   animation: jelta-operation-spin .85s linear infinite;
 }
 @keyframes jelta-operation-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   #sessionGate.gate-operation .gate-track::before { animation: none; }
+  #sessionGate.gate-operation-wait,
+  #sessionGate.gate-operation-wait::backdrop {
+    animation-duration: 1ms;
+  }
 }
 
 /* Paint the splash before Telegram and the games finish loading. */
