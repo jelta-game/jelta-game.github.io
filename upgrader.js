@@ -336,7 +336,7 @@
     updateUI(false);
   });
 
-  spinBtn.addEventListener('click', () => {
+  spinBtn.addEventListener('click', async () => {
     if (spinning) return;
 
     const { coinBet, srcItems, srcDefs, totalStake } = getStakeInfo();
@@ -364,37 +364,25 @@
       targetNftDef = tgt.tgtDef;
     }
 
-    // Lock spinning & render dial BEFORE deducting last NFT so sector & % remain visible!
     spinning = true;
     CasinoApp.setGameActive('upgrader', true);
     renderDial(activeChance, activeMult);
-
-    if (coinBet > 0 && !CasinoApp.spend(coinBet)) {
-      spinning = false;
-      CasinoApp.setGameActive('upgrader', false);
-      CasinoApp.toast('Недостаточно золотых яиц', 'error');
-      return;
-    }
-
-    if (srcItems.length > 0) {
-      const st = CasinoApp.getState();
-      const removeSet = new Set(srcItems.map(x => x.uid));
-      st.nfts = st.nfts.filter(x => !removeSet.has(x.uid));
-      st.profile.pinnedNfts = st.profile.pinnedNfts.filter(u => !removeSet.has(u));
-      selectedSourceUids.clear();
-      CasinoApp.saveState();
-      try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
-    }
-
-
     spinBtn.disabled = true;
     chanceSlider.disabled = true;
     if (chanceInput) chanceInput.disabled = true;
     statusEl.className = 'upgrader-status';
     statusEl.textContent = 'КРУТИМ СТРЕЛКУ...';
 
-    let roll = Math.random() * 100;
-    let isWin = flipped ? roll >= (100 - activeChance) : roll < activeChance;
+    const stake={items:srcItems.map(n=>n.uid),coins:coinBet,quote:totalStake,target:targetNftDef?.id??null,bps:Math.round(chance*100),flip:flipped};
+    const round=await window.CasinoCloud?.trade({action:'round',game:'upgrade',stake});
+    if(!round){
+      spinning=false;spinBtn.disabled=false;chanceSlider.disabled=false;
+      if(chanceInput)chanceInput.disabled=false;
+      CasinoApp.setGameActive('upgrader',false);
+      statusEl.textContent='Проверьте историю ставок';return;
+    }
+    selectedSourceUids.clear();
+    const roll=round.outcome,isWin=round.win;
 
     const targetDegMod = (roll / 100) * 360;
     const currentMod = ((currentNeedleDeg % 360) + 360) % 360;
@@ -409,7 +397,7 @@
     let lastTick = -1;
     let lastTickSoundMs = 0;
     let resolved = false;
-    const payload = { totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin };
+    const payload = { totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin, round };
 
     function completeOnce() {
       if (resolved) return;
@@ -449,7 +437,7 @@
     requestAnimationFrame(animate);
   });
 
-  function finishUpgrade({ totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin }) {
+  function finishUpgrade({ totalStake, srcDefs, targetNftDef, activeChance, activeMult, isWin, round }) {
     try {
       const chLabel = formatChance(activeChance);
 
@@ -461,21 +449,13 @@
 
       if (targetNftDef) {
         if (isWin) {
-          const st = CasinoApp.getState();
-          const newUid = `${targetNftDef.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-            ? window.CasinoNFTs.createNftInstance(targetNftDef.id)
-            : { uid: newUid, id: targetNftDef.id, serial: 1 + Math.floor(Math.random() * 10000) };
-          st.nfts.push(inst);
-          selectedSourceUids.clear();
+          const inst=round.prize;
           selectedSourceUids.add(inst.uid);
-          CasinoApp.saveState();
-          try { window.CasinoNFTs?.refreshAll(); } catch (_) {}
           CasinoApp.celebrateWin(activeChance);
           statusEl.className = 'upgrader-status win';
           statusEl.textContent = `ПОЛУЧЕНО: ${targetNftDef.name.toUpperCase()}`;
           CasinoApp.toast(`Апгрейд удался! Получено NFT «${targetNftDef.name}»!`, 'win');
-          CasinoApp.recordGame('Апгрейдер', `→ NFT ${targetNftDef.name} (${chLabel})`, totalStake, targetNftDef.price);
+          CasinoApp.recordGame('Апгрейдер', `→ NFT ${targetNftDef.name} (${chLabel})`, totalStake, targetNftDef.price, true);
           setTimeout(() => { try { window.CasinoNFTs?.openHoloInspector(targetNftDef, inst.serial, inst.backdropId || null); } catch (_) {} }, 450);
         } else {
           CasinoAudio.lose();
@@ -484,12 +464,11 @@
             ? `СГОРЕЛО: ${srcDefs[0].name.toUpperCase()}`
             : srcDefs.length > 1 ? `СГОРЕЛО ${srcDefs.length} NFT` : 'НЕУДАЧА';
           CasinoApp.toast(`Апгрейд не удался (${chLabel})`, 'error');
-          CasinoApp.recordGame('Апгрейдер', `неудача → ${targetNftDef.name} (${chLabel})`, totalStake, 0);
+          CasinoApp.recordGame('Апгрейдер', `неудача → ${targetNftDef.name} (${chLabel})`, totalStake, 0, true);
         }
       } else {
-        const payout = isWin ? CasinoApp.fairRound(totalStake * activeMult) : 0;
+        const payout = round.payout;
         if (isWin) {
-          CasinoApp.credit(payout, true);
           CasinoApp.celebrateWin(activeChance);
           statusEl.className = 'upgrader-status win';
           statusEl.textContent = `УСПЕХ! +${CasinoApp.formatNum(payout)}`;
@@ -499,7 +478,7 @@
           statusEl.className = 'upgrader-status lose';
           statusEl.textContent = 'НЕУДАЧА';
         }
-        CasinoApp.recordGame('Апгрейдер', `шанс ${chLabel} (${formatMult(activeMult)})`, totalStake, payout);
+        CasinoApp.recordGame('Апгрейдер', `шанс ${chLabel} (${formatMult(activeMult)})`, totalStake, payout, true);
       }
     } finally {
       spinning = false;
