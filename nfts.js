@@ -4883,42 +4883,6 @@
     } catch (_) {}
   }
 
-  function dedupeOwnNfts() {
-    const st = CasinoApp.getState();
-    if (!st || !Array.isArray(st.nfts) || st.nfts.length < 2) return 0;
-    const seen = new Map();
-    const cleaned = [];
-    let removed = 0;
-    for (const item of st.nfts) {
-      if (!item || !item.id) continue;
-      const ser = Number(item.serial) || 0;
-      if (ser <= 0) {
-        cleaned.push(item);
-        continue;
-      }
-      const key = `${item.id}#${ser}`;
-      if (seen.has(key)) {
-        const prevIdx = seen.get(key);
-        // Prefer keeping the copy that has a backdropId if the earlier one didn't
-        if (!cleaned[prevIdx].backdropId && item.backdropId) {
-          cleaned[prevIdx] = item;
-        }
-        removed++;
-      } else {
-        seen.set(key, cleaned.length);
-        cleaned.push(item);
-      }
-    }
-    if (removed > 0) {
-      st.nfts = cleaned;
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) {
-        window.CasinoCloud.syncNow().catch?.(() => {});
-      }
-    }
-    return removed;
-  }
-
   function notifyMarketChannel(itemsMeta) {
     try {
       const list = Array.isArray(itemsMeta) ? itemsMeta : [itemsMeta];
@@ -5994,7 +5958,6 @@
   }
 
   function openNftModalFast() {
-    dedupeOwnNfts();
     syncStudioVisibility();
     const pid = activeNftView();
     ownedCountEl.textContent=String(CasinoApp.getState().nfts.length);
@@ -6016,7 +5979,6 @@
   function refreshAll() {
     window.NovaBox?.check();
     CasinoApp.migrateStudioAvatars?.();
-    try { dedupeOwnNfts(); } catch (_) {}
     try { syncStudioVisibility(); } catch (_) {}
     try { renderProfileHeader(); } catch (_) {}
     const profModalNode = document.getElementById('profileModal');
