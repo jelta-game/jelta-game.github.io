@@ -2521,7 +2521,7 @@
     return linked&&initialPullDone;
   }
   async function trade(request){
-    const incoming=request.action==='receive';
+    const incoming=request.action==='receive',round=request.action==='round';
     if(transferring||!linked||!initialPullDone||isPulling||connecting){
       if(incoming)return;
       CasinoApp.toast('Идёт обновление профиля. Повтори через несколько секунд.','info');
@@ -2536,15 +2536,16 @@
     }
     const rev=JSON.parse(cloudBase||'null')?.[1]??(st.saveRev||0);
     transferring=true;
-    gateState(incoming?'Зачисляем перевод…':request.action==='refill'?'Пополняем баланс…':'Проверяем сделку…');
+    gateState(round?'Подтверждаем ставку…':incoming?'Зачисляем перевод…':request.action==='refill'?'Пополняем баланс…':'Проверяем сделку…');
     try{
       const data=await serverCall('trade',{...request,rev},38000);
       playerVersion=null;
-      const res=await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(14000)});
-      const player=res.ok?await res.json():null;
+      const res=round?null:await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(14000)});
+      const player=round?data.player:res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
       CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
       rememberBase(player);
+      if(round)return data;
       if(data.offer)notifyGameEvent('offer',data.offer.to,data.offer.id);
       if(data.mail)notifyGameEvent('mail',data.mail.to,data.mail.txId);
       window.CasinoNFTs?.refreshAll();
