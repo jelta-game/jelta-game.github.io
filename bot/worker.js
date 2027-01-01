@@ -1903,14 +1903,65 @@ const serverPlinko=(()=>{
   }
   return TABLES;
 })();
-// Reserve a unique block above the legacy serial pools before committing a reward.
-// A failed profile write may leave a gap but must never recycle a reserved number.
-async function reservePrizeSerials(db,count){
-  if(!count)return 0;
-  const row=await privateTable(db,'CREATE TABLE IF NOT EXISTS prize_serial_v1 (id INTEGER PRIMARY KEY, last INTEGER NOT NULL)',
-    ()=>db.prepare('INSERT INTO prize_serial_v1(id,last) VALUES(1,10000+?) ON CONFLICT(id) DO UPDATE SET last=last+? RETURNING last').bind(count,count).first());
-  if(!Number.isSafeInteger(row?.last)||row.last<=10000)throw Error('Serial unavailable');
-  return row.last-count+1;
+const serialCaps={
+  bronze_stripe:10000,marble_cream:8000,emerald_speckle:6000,sapphire_ornate:4000,ruby_grid:3000,
+  amber_wave:2500,amethyst_glass:1500,obsidian_gold:1200,lunar_pearl:1000,faberge_royal:500,
+  solar_eclipse:350,jelta_crown:200,phoenix_heart:150,nebula_prism:100,dragon_sovereign:50,
+  void_singularity:25,chronos_relic:10,jelta_omniverse:3
+};
+function serialPool(id){
+  const bases={bz:'bronze_stripe',am:'amethyst_glass',ob:'obsidian_gold',fb:'faberge_royal'};
+  return bases[id?.split('_')[0]]||id;
+}
+async function loadOccupiedSerials(){
+  const [players,market,offers,mail,promos]=await Promise.all(
+    ['players','market','offers','mail','promos'].map(path=>groupRead(path)));
+  const pools=new Map();
+  function add(id,number){
+    const pool=serialPool(id),serial=Number(number);
+    if(!Object.hasOwn(serialCaps,pool)||!Number.isInteger(serial)||serial<1||serial>serialCaps[pool])return;
+    if(!pools.has(pool))pools.set(pool,new Set());
+    pools.get(pool).add(serial);
+  }
+  function addItems(items){for(const item of asList(items))add(item.id||item.nftId,item.serial??item.nftSerial)}
+  for(const player of asList(players)){
+    addItems(player.fullSave?.nfts);
+    for(const dep of asList(player.fullSave?.deposits))if(dep.isNft)add(dep.nftId,dep.nftSerial);
+    addItems(player.crashRun?.nfts);
+  }
+  for(const lot of asList(market))if(lot.status==='active')add(lot.nftId,lot.serial);
+  for(const offer of asList(offers))if(offer.status==='pending'){
+    addItems(offer.offerNfts||[offer.offerNft]);
+    add(offer.targetNftId,offer.targetSerial);
+  }
+  for(const account of asList(mail))for(const item of asList(account.inbox)){
+    if(!item.credited&&!item.claimedAt){addItems(item.nfts);add(item.nftId,item.nftSerial??item.serial)}
+  }
+  for(const promo of asList(promos))add(promo.nftId,promo.nftSerial);
+  return pools;
+}
+async function reservePrizeSerials(db,models){
+  if(!models.length)return [];
+  const occupied=await loadOccupiedSerials();
+  const schema='CREATE TABLE IF NOT EXISTS nft_serials_v2 (pool TEXT NOT NULL, serial INTEGER NOT NULL, PRIMARY KEY(pool,serial))';
+  const serials=[];
+  for(const model of models){
+    const pool=serialPool(model),cap=serialCaps[pool];
+    if(!cap)throw Error('Unknown NFT serial pool');
+    const used=occupied.get(pool)||new Set();
+    const available=Array.from({length:cap},(_,i)=>i+1).filter(n=>!used.has(n));
+    const reserved=await privateTable(db,schema,()=>db.prepare('SELECT serial FROM nft_serials_v2 WHERE pool=?').bind(pool).all());
+    const allocated=new Set(reserved.results.map(row=>row.serial));
+    const candidates=available.filter(n=>!allocated.has(n));
+    let found=false;
+    while(candidates.length){
+      const serial=candidates.splice(duelRandom(candidates.length),1)[0];
+      const result=await db.prepare('INSERT OR IGNORE INTO nft_serials_v2(pool,serial) VALUES(?,?)').bind(pool,serial).run();
+      if(result.meta.changes){serials.push(serial);found=true;break}
+    }
+    if(!found)throw Error('NFT serial pool is full');
+  }
+  return serials;
 }
 async function resolveStake(s,game,choice,stake,now,db){
   const {items,coins,target,bps,flip}=stake;
@@ -1958,11 +2009,9 @@ async function resolveStake(s,game,choice,stake,now,db){
   if(!Number.isSafeInteger(reward)||!Number.isSafeInteger(s.balance-coins+gold))return;
   const remove=upgrade||!win;
   const nfts=remove?inventory.filter(n=>!selected.has(n.uid)):inventory.slice();
-  let serial=await reservePrizeSerials(db,prizes.length);
-  const used=new Set(inventory.map(n=>n.serial));
-  for(const prize of prizes){
-    if(used.has(serial))throw Error('Serial conflict');
-    Object.assign(prize,{serial:serial++,uid:'win_'+crypto.randomUUID(),receivedAt:now,holdAt:now,unseen:true});
+  const serials=await reservePrizeSerials(db,prizes.map(prize=>prize.id));
+  for(const [index,prize] of prizes.entries()){
+    Object.assign(prize,{serial:serials[index],uid:'win_'+crypto.randomUUID(),receivedAt:now,holdAt:now,unseen:true});
     nfts.push(prize);
   }
   const profile={...s.profile,pinnedNfts:asList(s.profile?.pinnedNfts).filter(uid=>!remove||!selected.has(uid))};
@@ -1992,8 +2041,7 @@ async function finishCrash(env,p,s,id,now){
     const best=Object.entries(GROUP_PRICES).filter(([id,[price]])=>!(/^(ny|craft|am|bz|ob|fb)_/.test(id))&&price>0&&price<=reward)
       .sort((a,b)=>b[1][0]-a[1][0])[0];
     if(best){
-      const serial=await reservePrizeSerials(env.JELTA_NOTIFY,1);
-      if(nfts.some(n=>n.serial===serial))return;
+      const [serial]=await reservePrizeSerials(env.JELTA_NOTIFY,[best[0]]);
       prize={id:best[0],uid:'win_'+crypto.randomUUID(),serial,receivedAt:now,unseen:true,holdAt:now};
       gold-=best[1][0];nfts.push(prize);
     }
@@ -2046,17 +2094,21 @@ async function shopAction(s,game,choice,quote,now,db){
     }
     coins=(box?boxOdds[id][0]:defs.get(id).price)*count;
     if(coins!==quote||coins>s.balance||!Number.isSafeInteger(coins))return;
-    const first=await reservePrizeSerials(db,count);
-    const used=new Set(nfts.map(n=>n.serial));
+    const models=[];
     for(let i=0;i<count;i++){
       let model=id;
       if(box){
         const tiers=boxOdds[id][1],pool=tiers[weightedIndex(tiers.map(t=>t[0]))][1];
         model=pool[duelRandom(pool.length)];
       }
-      if(used.has(first+i)||!defs.has(model))return;
-      nfts.push({uid:'shop_'+crypto.randomUUID(),id:model,serial:first+i,holdAt:now,receivedAt:now,unseen:true});
+      if(!defs.has(model))return;
+      models.push(model);
     }
+    const serials=await reservePrizeSerials(db,models);
+    for(const [index,model] of models.entries()){
+      nfts.push({uid:'shop_'+crypto.randomUUID(),id:model,serial:serials[index],holdAt:now,receivedAt:now,unseen:true});
+    }
+    const first=serials[0];
     label=box?'Кейс NFT':'Покупка NFT';
     detail=count===1?NFT_NAMES[nfts.at(-1).id]+' #'+first:(box?'Кейсы':NFT_NAMES[id])+' ×'+count;
     outcome.first=first;
@@ -2117,8 +2169,7 @@ async function bankAction(s,game,choice,bet,now,db){
     gold=[500,0,1000,0,2500,0,5000][sector]||0;
     let prize;
     if(id){
-      const serial=await reservePrizeSerials(db,1);
-      if(nfts.some(n=>n.serial===serial))return;
+      const [serial]=await reservePrizeSerials(db,[id]);
       prize={uid:'wheel_'+crypto.randomUUID(),id,serial,holdAt:now,receivedAt:now,unseen:true};
       nfts.push(prize);
     }
