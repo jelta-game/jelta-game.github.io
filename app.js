@@ -394,6 +394,7 @@ const CasinoApp = (() => {
     if (remoteSave.daily && typeof remoteSave.daily === 'object') {
       state.daily = { ...remoteSave.daily };
     }
+    if (remoteSave.clickerClicksHourly) state.clickerClicksHourly = { ...remoteSave.clickerClicksHourly };
     if (remoteSave.clickerHourly && typeof remoteSave.clickerHourly === 'object') {
       state.clickerHourly = { ...remoteSave.clickerHourly };
     }
@@ -907,13 +908,15 @@ const CasinoApp = (() => {
     renderGameHistory(historyPage);
   }
 
-  function recordGame(gameName, detail, bet, payout) {
+  function recordGame(gameName, detail, bet, payout, settled = false) {
     window.dispatchEvent(new CustomEvent('jelta:played',{detail:activeTab?.dataset.tab}));
-    state.gamesPlayed += 1;
     addGameStat(gameName, bet, payout);
+    if (!settled) {
+    state.gamesPlayed += 1;
     if (!Array.isArray(state.gameHistory)) state.gameHistory = [];
     state.gameHistory.unshift({ t: Date.now(), game: gameName, detail, bet, payout });
     if (state.gameHistory.length > 1000) state.gameHistory.length = 1000;
+    }
     save();
     renderWallet();
 
