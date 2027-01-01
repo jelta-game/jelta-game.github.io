@@ -1903,13 +1903,385 @@ const serverPlinko=(()=>{
   }
   return TABLES;
 })();
+// Reserve a unique block above the legacy serial pools before committing a reward.
+// A failed profile write may leave a gap but must never recycle a reserved number.
+async function reservePrizeSerials(db,count){
+  if(!count)return 0;
+  const row=await privateTable(db,'CREATE TABLE IF NOT EXISTS prize_serial_v1 (id INTEGER PRIMARY KEY, last INTEGER NOT NULL)',
+    ()=>db.prepare('INSERT INTO prize_serial_v1(id,last) VALUES(1,10000+?) ON CONFLICT(id) DO UPDATE SET last=last+? RETURNING last').bind(count,count).first());
+  if(!Number.isSafeInteger(row?.last)||row.last<=10000)throw Error('Serial unavailable');
+  return row.last-count+1;
+}
+async function resolveStake(s,game,choice,stake,now,db){
+  const {items,coins,target,bps,flip}=stake;
+  if(!Array.isArray(items)||items.some(id=>typeof id!=='string'||!id||id.length>160)||
+     !Number.isSafeInteger(coins)||coins<0||coins>s.balance)return;
+  const upgrade=game==='upgrade',crash=game==='crashStart';
+  if(!upgrade&&!crash&&(!items.length||coins!==0||!(game==='coin'&&['white','yolk'].includes(choice)||game==='cups'&&[0,1,2].includes(choice))))return;
+  const inventory=asList(s.nfts),selected=new Set(items);
+  if(selected.size!==items.length||selected.size>inventory.length)return;
+  const picked=inventory.filter(n=>selected.has(n.uid));
+  if(picked.length!==items.length||new Set(picked.map(n=>n.uid)).size!==items.length||
+     picked.some(n=>!exchangeable(n)||/^(ny|craft)_/.test(n.id)))return;
+  const defs=groupCatalog(null);
+  const bet=picked.reduce((sum,n)=>sum+groupPrice(n,defs),coins);
+  if(!Number.isSafeInteger(bet)||bet<=0||stake.quote!==bet)return;
+  let outcome,win,mult,label,gold=0,reward=0,prizes=[];
+  if(crash){
+    if(!Number.isFinite(target)||target<1.05||target>250||!Number.isSafeInteger(bet*250))return;
+    outcome={id:crypto.randomUUID(),start:Date.now(),target,bet};
+    label='Яйцо-краш';win=false;
+  }else if(upgrade){
+    const price=target===null?0:defs.get(target)?.price;
+    if(typeof flip!=='boolean'||(target!==null&&(!price||price<=bet||/^(ny|craft|am|bz|ob|fb)_/.test(target)))||
+       (target===null&&(!Number.isInteger(bps)||bps<1||bps>9990)))return;
+    const chance=price?bet/price:bps/10000;
+    const draw=duelRandom(1000000000);
+    outcome=draw/10000000;
+    win=(flip?999999999-draw:draw)<chance*1000000000;
+    label='Апгрейдер';
+    if(win&&price){prizes.push({id:target});reward=price}
+    else if(win){
+      const value=bet/chance;
+      reward=gold=Math.floor(value)+Number(duelRandom(1000000000)<(value%1)*1000000000);
+    }
+  }else{
+    mult=game==='coin'?2:3;
+    outcome=game==='coin'?(duelRandom(2)?'white':'yolk'):duelRandom(3);
+    win=outcome===choice;
+    label=game==='coin'?'Желток и Белок (NFT)':'Напёрстки (NFT)';
+    if(win){
+      reward=bet*mult;
+      for(const n of picked)for(let i=1;i<mult;i++)prizes.push({id:n.id,backdropId:n.backdropId||null});
+    }
+  }
+  if(!Number.isSafeInteger(reward)||!Number.isSafeInteger(s.balance-coins+gold))return;
+  const remove=upgrade||!win;
+  const nfts=remove?inventory.filter(n=>!selected.has(n.uid)):inventory.slice();
+  let serial=await reservePrizeSerials(db,prizes.length);
+  const used=new Set(inventory.map(n=>n.serial));
+  for(const prize of prizes){
+    if(used.has(serial))throw Error('Serial conflict');
+    Object.assign(prize,{serial:serial++,uid:'win_'+crypto.randomUUID(),receivedAt:now,holdAt:now,unseen:true});
+    nfts.push(prize);
+  }
+  const profile={...s.profile,pinnedNfts:asList(s.profile?.pinnedNfts).filter(uid=>!remove||!selected.has(uid))};
+  const description=picked.slice(0,4).map(n=>(NFT_NAMES[n.id]||n.id)+' #'+n.serial).join(', ');
+  const detail=[description,picked.length>4?'ещё '+(picked.length-4):'',upgrade&&target?NFT_NAMES[target]:'',crash?'ставка принята':win?'выигрыш':'мимо'].filter(Boolean).join(' · ');
+  return {nfts,profile,label,detail,bet,reward,gold,coins,outcome,win,prize:upgrade?prizes[0]:undefined};
+}
+async function crashState(env,run,now){
+  const enc=new TextEncoder();
+  const key=await crypto.subtle.importKey('raw',enc.encode(env.BOT_TOKEN),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=await crypto.subtle.sign('HMAC',key,enc.encode('jelta:crash:v1:'+run.id));
+  const point=4294967296/(1+new DataView(sig).getUint32(0));
+  const elapsed=Math.max(0,now-run.start);
+  const until=Math.log(Math.min(point,run.target))*1000/0.11-elapsed;
+  const mult=until<=0?run.target:Math.min(run.target,Math.exp(elapsed*0.00011));
+  return {point,until,mult,win:until<=0?run.target<=point:mult<=point};
+}
+async function finishCrash(env,p,s,id,now){
+  const run=p.crashRun;
+  if(!run||run.id!==id)return;
+  const {point,mult,win}=await crashState(env,run,now);
+  const raw=win?run.bet*mult:0;
+  const reward=Math.floor(raw)+Number(duelRandom(1000000000)<(raw%1)*1000000000);
+  let gold=reward,prize;
+  const nfts=asList(s.nfts);
+  if(win){
+    const best=Object.entries(GROUP_PRICES).filter(([id,[price]])=>!(/^(ny|craft|am|bz|ob|fb)_/.test(id))&&price>0&&price<=reward)
+      .sort((a,b)=>b[1][0]-a[1][0])[0];
+    if(best){
+      const serial=await reservePrizeSerials(env.JELTA_NOTIFY,1);
+      if(nfts.some(n=>n.serial===serial))return;
+      prize={id:best[0],uid:'win_'+crypto.randomUUID(),serial,receivedAt:now,unseen:true,holdAt:now};
+      gold-=best[1][0];nfts.push(prize);
+    }
+  }
+  return {nfts,profile:s.profile||{},bet:0,reward,gold,coins:0,win,prize,label:'Яйцо-краш',
+    detail:win?'Забрано ×'+mult.toFixed(2):'Разбилось ×'+point.toFixed(2),outcome:{mult,point,gold}};
+}
+const modelOdds={"bronze_stripe":[10000,"bz",[2.120407850639,2.119838686134,2.118971036467,2.118264232784,2.11752352621,2.117199340435,2.116704193237,2.116028006045,2.115375889138,2.114936564727,2.114717409994,2.114112557751,2.113592233632,2.113216243628,2.112789434209,2.112240728853,2.112103695586,2.111313733554,2.110933245501,2.110625331669,1.506466779238,1.505782098104,1.505282410441,1.504773844847,1.50401733079,1.503571859197,1.502920967324,1.502573704006,1.502016198021,1.501807131023,1.501146759608,1.500878639777,1.500581248076,1.500155773857,1.499650933109,0.999222223403,0.998748850354,0.998299717664,0.998121146316,0.997710911578,0.997256536053,0.997034704807,0.996828438296,0.996384547583,0.996201828389,0.995905561624,0.995713347816,0.995374134116,0.995262209649,0.994939336093,0.696030809684,0.695522510504,0.695078181032,0.694777818751,0.694354229911,0.694021703519,0.693646656449,0.693420162412,0.693124524411,0.692822782468,0.692577575083,0.692387502778,0.692187196564,0.692018839725,0.493860900505,0.493440953886,0.493194917136,0.492853689989,0.492537212326,0.492363797052,0.492100234113,0.491837022891,0.491709725134,0.491486668646,0.491289732553,0.294501069873,0.294367802522,0.29420835047,0.294095219779,0.293953346316,0.293837183868,0.293727461189,0.293596158311,0.293497401171,0.195484775936,0.195292741857,0.195109789411,0.194953968902,0.194790441791,0.19468877912,0.194580028881,0.145742143785,0.145563105808,0.145450995594,0.14532337849,0.145217698437,0.096648696935,0.096555672151,0.096471982829,0.048173347698]],"amethyst_glass":[10000,"am",[2.12172179023,2.121251808659,2.12049039239,2.11998504698,2.119499525894,2.118875079832,2.118503784276,2.1179121691,2.117336085581,2.116931281175,2.116149717523,2.116083164104,2.115247726307,2.114814218094,2.114624644936,2.114134290474,2.113654182585,2.113183858188,2.113111030167,2.112501571473,1.507217928485,1.506444497781,1.505928608504,1.505110740522,1.504764545048,1.504222338219,1.50364786126,1.50315069639,1.502673359572,1.502103707044,1.50177227525,1.501290564588,1.501045917906,1.500592072452,1.50020696525,0.999125916734,0.998809466093,0.99840431723,0.997981643694,0.997614010011,0.997299461883,0.996852584144,0.996603059216,0.996329831347,0.995994252979,0.995633259905,0.995502868906,0.995160667229,0.994901129561,0.994576692621,0.695497893492,0.694928178842,0.694552670898,0.69410870637,0.693668834326,0.693356709169,0.693041617155,0.692694958256,0.692315338774,0.692053187506,0.691805386894,0.691570597114,0.691347659069,0.691109818957,0.493083128653,0.492612216213,0.492170201733,0.491838774888,0.491466475903,0.491211374215,0.490888237788,0.490657352779,0.490370975137,0.490154043186,0.489932364196,0.293707035444,0.29347053389,0.293324702633,0.293159028862,0.292993473298,0.2928268415,0.292722693427,0.292582832491,0.292460594688,0.194735165999,0.194515526828,0.19430340089,0.194149538786,0.193992043251,0.193849128878,0.193696883179,0.145114456115,0.144929625039,0.14477435723,0.144626887786,0.144520619676,0.096174651857,0.096074508351,0.095981697562,0.047904463041]],"faberge_royal":[10000,"fb",[2.325839167992,2.327644870729,2.329952764014,2.331913085868,2.334098439827,2.335374430953,2.337737896299,2.339481988871,2.34032058429,2.342832365927,1.865545123119,1.866993255671,1.86884383695,1.870416012876,1.872168342854,1.873170415118,1.875086923269,1.876485737168,1.877158025895,1.879172532747,1.538818554834,1.540013138497,1.541539767707,1.542836653026,1.544282228615,1.545126406136,1.546689834352,1.547843698444,1.548398368243,1.550060088901,1.252032456165,1.253004333892,1.254246620191,1.255301726534,1.256478066856,1.257158222969,1.258437048508,1.259375779047,1.259827218127,1.261179176685,1.011831368653,1.012616944796,1.013620955052,1.014473776848,1.015424478943,1.015979623545,1.017007794681,1.017766547689,1.01813142025,1.019224101118,0.766456587381,0.767051603127,0.767812115732,0.768458075213,0.769178212081,0.769596795348,0.770375642058,0.7709522172,0.771228591418,0.772056257777,0.568434157385,0.568875458186,0.569439489092,0.569918570332,0.570452655751,0.570763592783,0.571342114845,0.571768352765,0.571973326477,0.572587164776,0.365871787124,0.366155846461,0.366518890183,0.36682726512,0.367171032951,0.367371769708,0.367743549851,0.368017910113,0.36814984571,0.368544952162,0.213188389323,0.213353906738,0.213565447253,0.21374513303,0.213945441752,0.214062408261,0.214279039367,0.214438905266,0.2145157823,0.21474600532,0.054805806352,0.054848357053,0.054902739229,0.054948932288,0.05500042703,0.055030496415,0.055086187265,0.055127285091,0.055147048399,0.055206233416]],"obsidian_gold":[10000,"ob",[2.440059509711,2.438768025288,2.437263486432,2.435958483053,2.434569958803,2.433648329822,2.43221810798,2.431108742727,2.430456342278,2.429007550926,1.918073438876,1.917058156623,1.915875508578,1.914849657756,1.913758202098,1.913033622304,1.911909434035,1.911037373226,1.910524399477,1.909385649078,1.555415137643,1.554591819123,1.553632779373,1.552800890528,1.551915801032,1.551328220621,1.550416587408,1.549709410844,1.549293427224,1.548369985205,1.248118316966,1.247457669537,1.246688098038,1.246020564723,1.245310334034,1.244838855766,1.24410731875,1.243539858314,1.243206079412,1.242465061361,0.994023322241,0.993529097738,0.992916181932,0.992384527408,0.991818872709,0.99144335405,0.990860735441,0.99040878369,0.990142931377,0.98955276584,0.742047732273,0.741654948619,0.741197415929,0.740800543598,0.740378290634,0.740097971444,0.739663055168,0.739325679793,0.739127224928,0.738686674981,0.541511993302,0.541225358023,0.540830074294,0.540601852895,0.54029371228,0.540089148346,0.539771766635,0.539525565745,0.539380742595,0.538998340738,0.342506972633,0.342325675482,0.342114492118,0.341931307756,0.341697795245,0.341607021525,0.34140627722,0.341250554867,0.341158954055,0.340955609415,0.193995477228,0.193892790771,0.193773176805,0.193669421434,0.193559030739,0.193485746161,0.193372044863,0.193283843937,0.193231961363,0.193116787239,0.04787150289,0.047846163356,0.047816646687,0.047791043381,0.047763802702,0.047745718555,0.047717660931,0.047695895935,0.047683093076,0.047654672009]]};
+const craftOdds={"ny_blizzard":[["craft_champagne","craft_synthwave","craft_cat","craft_angel","craft_vampire"],[33.707854001012,26.38690978046,19.550705361942,13.43037386041,6.924156996176]],"ny_frozen_gem":[["craft_gem_rose","craft_gem_d20","craft_gem_banana","craft_gem_eye","craft_gem_blackhole"],[36.269390471536,27.276538274104,19.024614815312,11.939372731325,5.490083707723]],"ny_gudetama":[["craft_gude_cocoa","craft_gude_snowboard","craft_gude_cyber","craft_gude_angel","craft_gude_darklord"],[34.312366893293,26.874469787883,19.629977173004,12.80930154841,6.37388459741]]};
+const rollBackground=()=>('bg_'+String(1+duelRandom(50)).padStart(2,'0'));
+const shopCaps={"bronze_stripe":10000,"marble_cream":8000,"emerald_speckle":6000,"sapphire_ornate":4000,"ruby_grid":3000,"amber_wave":2500,"amethyst_glass":1500,"obsidian_gold":1200,"lunar_pearl":1000,"faberge_royal":500,"solar_eclipse":350,"jelta_crown":200,"phoenix_heart":150,"nebula_prism":100,"dragon_sovereign":50,"void_singularity":25,"chronos_relic":10,"jelta_omniverse":3};
+const boxOdds={"basic_case":[1200,[[90.5837658108892,["bronze_stripe","marble_cream","emerald_speckle"]],[8.598459006331646,["sapphire_ornate","ruby_grid","amber_wave"]],[0.7498656110172948,["amethyst_glass","obsidian_gold","lunar_pearl"]],[0.06790957176187123,["faberge_royal","solar_eclipse"]]]],"aristocrat_case":[8500,[[34.98983553194049,["bronze_stripe","marble_cream","emerald_speckle"]],[45.286844274197264,["sapphire_ornate","ruby_grid","amber_wave"]],[16.495208179343376,["amethyst_glass","obsidian_gold","lunar_pearl"]],[2.999128759880614,["faberge_royal","solar_eclipse"]],[0.22898325463824512,["jelta_crown"]]]],"imperial_case":[45000,[[22.656732042006556,["sapphire_ornate","ruby_grid","amber_wave"]],[49.90469612776775,["amethyst_glass","obsidian_gold","lunar_pearl"]],[23.45520718005084,["faberge_royal","solar_eclipse"]],[3.9833646501748476,["jelta_crown"]]]],"immortal_case":[320000,[[56.480799971960764,["faberge_royal","solar_eclipse"]],[38.18701874210444,["jelta_crown"]],[5.198232917773379,["phoenix_heart","nebula_prism","dragon_sovereign","void_singularity"]],[0.13394836816143293,["chronos_relic"]]]],"divine_case":[2500000,[[40.48735811400453,["jelta_crown"]],[51.98376844267247,["phoenix_heart","nebula_prism","dragon_sovereign","void_singularity"]],[7.247736946334143,["chronos_relic"]],[0.28113649698885174,["jelta_omniverse"]]]]};
+function weightedIndex(weights){
+  let r=duelRandom(1000000000)/1000000000*weights.reduce((a,b)=>a+b,0);
+  for(let i=0;i<weights.length;i++)if((r-=weights[i])<0)return i;
+  return weights.length-1;
+}
+async function shopAction(s,game,choice,quote,now,db){
+  if(!choice||typeof choice!=='object')return;
+  let nfts=asList(s.nfts),profile=s.profile||{},gold=0,coins=0,label,detail;
+  const defs=groupCatalog(null),outcome={};
+  if(game==='craft'){
+    const {id,items}=choice;
+    if(typeof id!=='string'||!Object.hasOwn(craftOdds,id)||!Array.isArray(items)||items.length<1||items.length>3||
+       items.some(uid=>typeof uid!=='string'||!uid)||new Set(items).size!==items.length)return;
+    const picked=nfts.filter(n=>items.includes(n.uid));
+    if(picked.length!==items.length||new Set(picked.map(n=>n.uid)).size!==items.length||
+        picked.some(n=>n.id!==id||!validAsset(n)))return;
+    const serial=picked.find(n=>n.uid===items[0]).serial;
+    nfts=nfts.filter(n=>!items.includes(n.uid));
+    profile={...profile,pinnedNfts:asList(profile.pinnedNfts).filter(uid=>!items.includes(uid))};
+    label='Крафт NFT';detail=picked.map(n=>'#'+n.serial).join(', ');
+    if(duelRandom(3)<items.length){
+      const [pool,weights]=craftOdds[id],model=pool[weightedIndex(weights)];
+      if(nfts.some(n=>n.id===model&&n.serial===serial))return;
+      outcome.item={id:model,uid:'crafted_'+crypto.randomUUID(),serial,backdropId:rollBackground(),holdAt:now,receivedAt:now,unseen:true};
+      nfts.push(outcome.item);detail+=' → '+NFT_NAMES[model]+' #'+serial;
+    }else detail+=' · неудача';
+  }else if(game==='shopBuy'||game==='box'){
+    const {id,count}=choice;
+    if(!Number.isInteger(count)||count<=0||count>10000||typeof id!=='string')return;
+    const box=game==='box';
+    if(box&&(!Object.hasOwn(boxOdds,id)||![1,2,3,5,10].includes(count)))return;
+    if(!box&&(!defs.has(id)||/^(ny|craft|bz|am|fb|ob)_/.test(id)))return;
+    if(!box){
+      const group=modelOdds[id]?.[1];
+      const belongs=x=>x===id||group&&x?.startsWith(group+'_');
+      const owned=nfts.filter(n=>belongs(n.id)).length+asList(s.deposits).filter(n=>belongs(n.nftId)).length;
+      if(!shopCaps[id]||owned+count>Math.max(1,Math.floor(shopCaps[id]/10)))return;
+    }
+    coins=(box?boxOdds[id][0]:defs.get(id).price)*count;
+    if(coins!==quote||coins>s.balance||!Number.isSafeInteger(coins))return;
+    const first=await reservePrizeSerials(db,count);
+    const used=new Set(nfts.map(n=>n.serial));
+    for(let i=0;i<count;i++){
+      let model=id;
+      if(box){
+        const tiers=boxOdds[id][1],pool=tiers[weightedIndex(tiers.map(t=>t[0]))][1];
+        model=pool[duelRandom(pool.length)];
+      }
+      if(used.has(first+i)||!defs.has(model))return;
+      nfts.push({uid:'shop_'+crypto.randomUUID(),id:model,serial:first+i,holdAt:now,receivedAt:now,unseen:true});
+    }
+    label=box?'Кейс NFT':'Покупка NFT';
+    detail=count===1?NFT_NAMES[nfts.at(-1).id]+' #'+first:(box?'Кейсы':NFT_NAMES[id])+' ×'+count;
+    outcome.first=first;
+  }else{
+    const {items}=choice;
+    if(!Array.isArray(items)||!items.length||items.some(x=>typeof x!=='string'||!x.length))return;
+    const ids=new Set(items),picked=nfts.filter(n=>ids.has(n.uid));
+    if(picked.length!==items.length||new Set(picked.map(n=>n.uid)).size!==items.length||
+      picked.some(n=>!exchangeable(n)||n.id.startsWith('craft_')))return;
+    if(game==='sellNow'){
+      gold=picked.reduce((a,n)=>a+groupPrice(n,defs),0);
+      if(!Number.isSafeInteger(gold)||gold!==quote||gold<=0)return;
+      label='Продажа NFT';
+      detail=picked.length===1?NFT_NAMES[picked[0].id]+' #'+picked[0].serial:'Массовая продажа: '+picked.length+' шт.';
+      nfts=nfts.filter(n=>!ids.has(n.uid));
+      profile={...profile,pinnedNfts:asList(profile.pinnedNfts).filter(id=>!ids.has(id))};
+    }else{
+      if(picked.some(n=>!Object.hasOwn(modelOdds,n.id)||choice.bases?.[n.uid]!==n.id))return;
+      coins=picked.reduce((a,n)=>a+modelOdds[n.id][0],0);
+      if(coins!==quote||coins>s.balance)return;
+      let value=0;
+      for(const item of picked){
+        const [,prefix,weights]=modelOdds[item.id];
+        const id=prefix+'_'+String(1+weightedIndex(weights)).padStart(3,'0');
+        if(!defs.has(id))return;
+        Object.assign(item,{id,backdropId:rollBackground(),holdAt:now,receivedAt:now,unseen:true});
+        value+=groupPrice(item,defs);
+      }
+      label='Улучшение NFT';
+      detail=picked.length===1?NFT_NAMES[picked[0].id]+' #'+picked[0].serial:'Массовое улучшение: '+picked.length+' шт. (оценка '+value+')';
+      outcome.value=value;
+    }
+  }
+  return {nfts,profile,label,detail,bet:coins,reward:gold,gold,coins,outcome,win:gold>0};
+}
+const plansV1={
+  flex_yolk:[1,0.3,100,500000,true,'Свободный Желток'],
+  shell_std:[6,2.5,500,1000000,true,'Надёжная Скорлупа'],
+  ny_premium:[12,8,500,1000000,false,'Новогодний Премиум'],
+  gold_incubator:[24,12,1000,2500000,false,'Золотой инкубатор'],
+  imperial_vault:[72,45,5000,5000000,false,'Императорское хранилище']
+};
+async function bankAction(s,game,choice,bet,now,db){
+  const deposits=asList(s.deposits),nfts=asList(s.nfts);
+  let gold=0,coins=0,label,detail,count=0;
+  const changes={deposits};
+  if(game==='wheel'){
+    const lastDate=new Date(now+10800000).toISOString().slice(0,10);
+    if(s.daily?.lastDate===lastDate)return;
+    const weights=[320,90,240,55,150,35,80,18,10,2];
+    let roll=duelRandom(weights.reduce((a,b)=>a+b,0));
+    const sector=weights.findIndex(w=>(roll-=w)<0);
+    const pools={1:['bronze_stripe','marble_cream','emerald_speckle'],3:['sapphire_ornate','ruby_grid','amber_wave'],
+      5:['amethyst_glass','obsidian_gold','lunar_pearl'],7:['faberge_royal','solar_eclipse'],
+      8:['jelta_crown','phoenix_heart','nebula_prism','dragon_sovereign','void_singularity']};
+    const pool=pools[sector];
+    const id=sector===9?(duelRandom(100)<15?'jelta_omniverse':'chronos_relic'):pool?pool[duelRandom(pool.length)]:null;
+    gold=[500,0,1000,0,2500,0,5000][sector]||0;
+    let prize;
+    if(id){
+      const serial=await reservePrizeSerials(db,1);
+      if(nfts.some(n=>n.serial===serial))return;
+      prize={uid:'wheel_'+crypto.randomUUID(),id,serial,holdAt:now,receivedAt:now,unseen:true};
+      nfts.push(prize);
+    }
+    changes.daily={lastDate,streak:money(s.daily?.streak)+1};
+    return {nfts,profile:s.profile||{},changes,label:'Новогоднее колесо',detail:id?NFT_NAMES[id]+' #'+prize.serial:gold+' золотых яиц',
+      bet:0,reward:gold,gold,coins:0,outcome:sector,win:true,prize};
+  }else if(game==='hold'){
+    if(choice!==null&&typeof choice!=='string')return;
+    const items=[...nfts,...asList(s.studioAvatars)].filter(n=>choice===null||choice===n.uid);
+    if(choice!==null&&items.length!==1)return;
+    const defs=groupCatalog(items.some(n=>n.id?.startsWith('custom_'))?await groupRead('custom_nfts'):null);
+    for(const n of items){
+      const def=defs.get(n.id);
+      if(!def||!(Number(n.holdAt)>0))continue;
+      const end=def.daily===undefined?now:Math.min(now,1798236389059);
+      const value=Math.floor(Math.max(0,Math.min(7*dayMs,end-n.holdAt))/dayMs*(def.daily??def.price*0.05));
+      if(value>=1){gold+=value;count++;n.holdAt=now}
+    }
+    if(!count)return;
+    label='Холд NFT';detail='Выплата за '+count+' NFT';
+  }else if(game==='deposit'){
+    if(typeof choice!=='string'||!Object.hasOwn(plansV1,choice)||deposits.length>=5)return;
+    const [hours,rate,min,max,,name]=plansV1[choice];
+    if(!Number.isSafeInteger(bet)||bet<min||bet>max||s.balance<bet)return;
+    if(choice==='ny_premium'){
+      if(now-Number(s.lastNyDepositAt||0)<dayMs)return;
+      changes.lastNyDepositAt=now;
+    }
+    deposits.push({uid:'dep_'+crypto.randomUUID(),planId:choice,principal:bet,profit:Math.max(1,Math.floor(bet*(rate/100))),startedAt:now,endsAt:now+hours*3600000});
+    coins=bet;label='Вклад открыт';detail=name;
+  }else{
+    const dep=deposits.find(d=>d.uid===choice);
+    if(!dep||typeof choice!=='string'||!Object.hasOwn(plansV1,dep.planId)||!Number.isSafeInteger(dep.endsAt))return;
+    const early=game==='withdraw';
+    const plan=plansV1[dep.planId];
+    if(early?(!plan[4]||dep.endsAt<=now):dep.endsAt>now)return;
+    const profit=early?0:dep.profit;
+    if(!Number.isSafeInteger(profit)||profit<0)return;
+    if(dep.isNft){
+      const item={id:dep.nftId,serial:dep.nftSerial,backdropId:dep.nftBackdropId||null};
+      if(!validAsset(item)||nfts.some(n=>sameAsset(n,item)))return;
+      nfts.push({...item,uid:'bank_'+crypto.randomUUID(),receivedAt:now,holdAt:now,unseen:true});
+      gold=profit;
+    }else{
+      if(!Number.isSafeInteger(dep.principal)||dep.principal<1)return;
+      gold=dep.principal+profit;
+    }
+    deposits.splice(deposits.indexOf(dep),1);
+    label=early?'Вклад снят досрочно':'Банк (Вклад)';detail=plan[5];
+  }
+  return {nfts,profile:s.profile||{},changes,label,detail,bet:coins,reward:gold,gold,coins,outcome:{count},win:gold>0};
+}
+// One private price path per position. Both the chart and close use the same
+// elapsed server ticks. Never send a future price or seed to the Mini App.
+async function gramPath(env,pos){
+  const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(env.BOT_TOKEN),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  let tick=0,price=pos.entry,liquidated=false,block;
+  return async time=>{
+    const through=Math.min(6000,Math.floor((time-pos.start)/600));
+    while(!liquidated&&tick<through){
+      const offset=(tick%8)*4;
+      if(!offset)block=new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode('jelta:gram:v1:'+pos.id+':'+tick)));
+      const noise=(block[offset]+block[offset+1]+block[offset+2]-382.5)/256*0.011;
+      const move=price*noise*(block[offset+3]<15?2.1:1);
+      const bound=Math.min(price*0.99,Math.abs(price-pos.liqPrice));
+      if(Math.abs(move)>=bound&&Math.sign(move)===Math.sign(pos.liqPrice-price)){
+        price=pos.liqPrice;liquidated=true;
+      }else price+=Math.sign(move)*Math.min(bound,Math.abs(move));
+      tick++;
+    }
+    return {price,tick,liquidated,done:liquidated||tick===6000};
+  };
+}
+async function gramFeed(env,pos){
+  const quote=await gramPath(env,pos),enc=new TextEncoder();
+  let next=0;
+  return new Response(new ReadableStream({
+    async pull(controller){
+      const delay=next-Date.now();
+      if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
+      const q=await quote(Date.now());
+      controller.enqueue(enc.encode(JSON.stringify(q)+'\n'));
+      if(q.done)controller.close();
+      next=pos.start+600*(q.tick+1);
+    }
+  }),{headers:{...corsHeaders(),'Content-Type':'application/x-ndjson','Cache-Control':'no-store, no-transform'}});
+}
+async function gramAction(env,p,game,choice,bet,now){
+  if(game==='gramOpen'){
+    if(p.gramRun||!Number.isSafeInteger(bet)||bet<1||bet>p.balance||!Number.isSafeInteger(bet*100)||
+       !['long','short'].includes(choice?.side)||![2,5,10,25,50,100].includes(choice.leverage)||
+       !Number.isFinite(choice.entry)||choice.entry<0.000001||choice.entry>1e6)return;
+    const {side,entry,leverage}=choice;
+    return {cost:bet,award:0,run:{id:crypto.randomUUID(),side,entry,leverage,margin:bet,start:Date.now(),
+      liqPrice:entry*(1+(side==='long'?-1:1)/leverage)}};
+  }
+  const pos=p.gramRun;
+  if(!pos||pos.id!==choice)return;
+  const q=await (await gramPath(env,pos))(now);
+  const pnl=(pos.side==='long'?1:-1)*(q.price-pos.entry)/pos.entry*pos.margin*pos.leverage;
+  const value=q.liquidated?0:Math.max(0,pos.margin+pnl);
+  const award=Math.floor(value)+Number(duelRandom(1000000000)<(value%1)*1000000000);
+  if(!Number.isSafeInteger(award))return;
+  return {...q,award,cost:0};
+}
+function minesAction(p,game,choice,bet){
+  if(game==='minesStart'){
+    if(p.minesRun||![3,5,8,12,18].includes(choice)||!Number.isSafeInteger(bet)||bet<1||bet>p.balance||
+       !Number.isSafeInteger(bet*5200300))return;
+    return {run:{id:crypto.randomUUID(),mines:choice,bet,opened:[]},cost:bet,award:0};
+  }
+  const prev=p.minesRun;
+  if(!prev||prev.id!==choice?.id)return;
+  const opened=Object.values(prev.opened||{}),idx=choice.idx;
+  const take=game==='minesTake';
+  if(take&&!opened.length)return;
+  if(!take&&(!Number.isInteger(idx)||idx<0||idx>=25||opened.includes(idx)))return;
+  // Sample without replacement. No future tile outcome is sent to the client.
+  const hit=!take&&duelRandom(25-opened.length)<prev.mines;
+  if(!take&&!hit)opened.push(idx);
+  if(!take&&!hit&&opened.length<25-prev.mines)return {run:{...prev,opened},cost:0,award:0};
+  let value=hit?0:prev.bet;
+  for(let i=0;i<opened.length;i++)value*=(25-i)/(25-i-prev.mines);
+  const award=Math.floor(value)+Number(duelRandom(1000000000)<(value%1)*1000000000);
+  const raw=new Set(hit?[idx]:[]);
+  while(raw.size<prev.mines){
+    const tile=duelRandom(25);
+    if(!opened.includes(tile))raw.add(tile);
+  }
+  return {hit,raw:[...raw],cost:0,award};
+}
 // One atomic profile write. Never reveal an outcome before the write succeeds.
-async function settleRound(path,p,tag,{game,choice,bet,rev},now,env,ctx){
+async function settleRound(path,p,tag,{game,choice,bet,rev,stake},now,env,ctx){
   const s=p.fullSave;
-  if(!Number.isSafeInteger(rev)||rev<0||rev>=Number.MAX_SAFE_INTEGER||
-     !Number.isSafeInteger(bet)||bet<1||bet>s.balance||bet>Math.floor(Number.MAX_SAFE_INTEGER/12))return apiResult(400);
-  let name,detail,win,mult,outcome;
-  if(game==='coin'&&['white','yolk'].includes(choice)){
+  if(!Number.isSafeInteger(rev)||rev<0||rev>=Number.MAX_SAFE_INTEGER)return apiResult(400);
+  const gram=game==='gramOpen'||game==='gramClose';
+  const position=gram?await gramAction(env,p,game,choice,bet,now):null;
+  if(gram&&(!position||stake))return apiResult(400);
+  const mines=['minesStart','minesTile','minesTake'].includes(game);
+  const mine=mines?minesAction(p,game,choice,bet):null;
+  if(mines&&(!mine||stake))return apiResult(400);
+  const finish=game==='crashEnd';
+  if(game==='crashStart'&&p.crashRun)return tradeFail();
+  const bank=['hold','deposit','withdraw','mature','wheel'].includes(game);
+  const shop=['shopBuy','box','sellNow','improve','craft'].includes(game);
+  const asset=shop?await shopAction(s,game,choice,bet,now,env.JELTA_NOTIFY):
+    bank?await bankAction(s,game,choice,bet,now,env.JELTA_NOTIFY):finish?await finishCrash(env,p,s,choice,now):stake?await resolveStake(s,game,choice,stake,now,env.JELTA_NOTIFY):null;
+  if((shop||bank||finish||stake)&&!asset)return apiResult(400);
+  if(!asset&&!mines&&!gram&&(!Number.isSafeInteger(bet)||bet<1||bet>s.balance||bet>Math.floor(Number.MAX_SAFE_INTEGER/12)))return apiResult(400);
+  let name,detail,win,mult,outcome,exactPayout;
+  if(gram){
+    const info=position.run||p.gramRun;
+    name='$GRAM';outcome=position;bet=position.cost;exactPayout=position.award;
+    win=position.award>0;mult=position.award/info.margin;
+    detail=info.side.toUpperCase()+' ×'+info.leverage+' · '+(position.run?'открытие':position.liquidated?'ликвидация':'закрытие');
+  }else if(mines){
+    name='Мины';outcome=mine;bet=mine.cost;exactPayout=mine.award;win=exactPayout>0;
+    mult=win?exactPayout/p.minesRun.bet:0;
+    detail=mine.run?'Ставка · '+mine.run.mines+' мин':mine.hit?'Сырое яйцо':'Выигрыш';
+  }else if(asset){
+    ({label:name,detail,win,outcome,bet}=asset);
+    mult=bet?asset.reward/bet:0;
+  }else if(game==='coin'&&['white','yolk'].includes(choice)){
     name='Желток и Белок';
     outcome=duelRandom(2)?'white':'yolk';
     win=outcome===choice;mult=2;
@@ -1927,6 +2299,28 @@ async function settleRound(path,p,tag,{game,choice,bet,rev},now,env,ctx){
       even:[sum%2===0,2,'Чётная'],odd:[sum%2===1,2,'Нечётная']
     }[choice];
     detail=a+'+'+b+'='+sum+' ('+detail+')';
+  }else if(game==='roulette'){
+    if(!Array.isArray(choice)||!choice.length||choice.length>49)return apiResult(400);
+    name='Рулетка';outcome=duelRandom(37);
+    const color=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36].includes(outcome)?'red':'black';
+    const keys=new Set();
+    let sum=0;exactPayout=0;
+    for(const entry of choice){
+      if(!Array.isArray(entry)||entry.length!==2)return apiResult(400);
+      const [key,amt]=entry;
+      if(typeof key!=='string'||keys.has(key)||!Number.isSafeInteger(amt)||amt<=0||
+        !/^(?:number:(?:[0-9]|[12][0-9]|3[0-6])|color:(?:black|red)|(?:column|dozen):[123]|low:low|high:high|even:even|odd:odd)$/.test(key))return apiResult(400);
+      keys.add(key);sum+=amt;
+      const [type,v]=key.split(':');
+      if(type==='number')exactPayout+=Number(v)===outcome?37*amt:0;
+      else if(!outcome)exactPayout+=amt;
+      else if(type==='column'||type==='dozen'){
+        const index=type==='column'?(outcome%3||3):Math.ceil(outcome/12);
+        if(index===Number(v))exactPayout+=3*amt;
+      }else if(v===color||v===(outcome<=18?'low':'high')||v===(outcome%2?'odd':'even'))exactPayout+=2*amt;
+    }
+    if(sum!==bet||!Number.isSafeInteger(exactPayout))return apiResult(400);
+    win=exactPayout>0;mult=exactPayout/bet;detail='Выпало '+outcome;
   }else if(game==='slots'){
     name='Слоты';outcome=serverSlots();mult=outcome.mult;win=mult>0;
     detail=win?(outcome.kind==='triple'?'3× ':'2× ')+outcome.sym.name:'Без совпадений';
@@ -1936,28 +2330,45 @@ async function settleRound(path,p,tag,{game,choice,bet,rev},now,env,ctx){
     win=true;detail=choice.rows+' рядов';
   }else return apiResult(400);
   const gross=win?bet*mult:0;
-  const payout=Math.floor(gross)+Number(duelRandom(1e9)<(gross%1)*1e9);
-  const balance=s.balance-bet+payout,totalWon=money(s.totalWon)+(mult>=1?payout:0);
-  const saveRev=rev+1,transferSeq=money(s.transferSeq)+1,gamesPlayed=money(s.gamesPlayed)+1;
-  const duelNet=(s.duelNet||0)+payout-bet;
+  const payout=asset?asset.reward:exactPayout??(Math.floor(gross)+Number(duelRandom(1e9)<(gross%1)*1e9));
+  const delta=asset?asset.gold-asset.coins:payout-bet;
+  const balance=s.balance+delta,totalWon=money(s.totalWon)+(shop?0:asset?asset.gold:mult>=1?payout:0);
+  const saveRev=rev+1,transferSeq=money(s.transferSeq)+1,gamesPlayed=money(s.gamesPlayed)+(game==='box'?choice.count:shop||bank||game==='crashStart'||mine?.run||position?.run?0:1);
+  const duelNet=(s.duelNet||0)+delta;
   if(![balance,totalWon,transferSeq,gamesPlayed,duelNet].every(Number.isSafeInteger))return apiResult(409);
   const updatedAt=Math.max(now,Number(p.updatedAt||0)+1),peakBalance=Math.max(balance,money(p.peakBalance),money(s.peakBalance));
-  const op={game:name,detail:detail+(win?' ×'+Number(mult.toFixed(3)):' · мимо'),t:now,bet,payout,duelId:crypto.randomUUID()};
+  const op={game:name,detail:asset?detail:detail+(win?' ×'+Number(mult.toFixed(3)):' · мимо'),t:now,bet,payout,duelId:crypto.randomUUID()};
   const next={...s,balance,totalWon,gamesPlayed,saveRev,transferSeq,duelNet,updatedAt,peakBalance,
     totalOperations:money(s.totalOperations)+1,gameHistory:[op,...asList(s.gameHistory)].slice(0,100),
     history:[...asList(s.history),{t:now,bal:balance}].slice(-120)};
+  if(asset)Object.assign(next,{nfts:asset.nfts,profile:asset.profile},asset.changes);
+  if(mine?.run){
+    op.detail=detail;
+    if(!bet)Object.assign(next,{gameHistory:s.gameHistory||[],history:s.history||[],totalOperations:money(s.totalOperations)});
+  }
   const player={...p,balance,gamesPlayed,saveRev,updatedAt,peakBalance,fullSave:next};
+  if(gram){op.detail=detail;if(position.run)player.gramRun=position.run;else delete player.gramRun}
+  if(mines){if(mine.run)player.minesRun=mine.run;else delete player.minesRun}
+  if(game==='crashStart')player.crashRun=asset.outcome;
+  if(finish)delete player.crashRun;
   if(!await groupWrite(path,player,tag))return apiResult(409);
   const publish=async()=>{
     const key='leaderboard/'+p.shortId;
     const card=await groupRead(key,true);
     if(card.data?.shortId!==p.shortId||card.data.deletedAt||Number(card.data.updatedAt)>=updatedAt)return;
     const row={...card.data,balance,peakBalance,gamesPlayed,updatedAt};
+    if(bank)row.depositedWorth=asList(next.deposits).reduce((sum,d)=>sum+money(d.principal),0);
+    if(asset){
+      const defs=groupCatalog(null);
+      row.ownedNfts=asset.nfts.map(assetRef);
+      row.nftsCount=row.ownedNfts.length;
+      row.nftWorth=row.ownedNfts.reduce((sum,n)=>sum+groupPrice(n,defs),0);
+    }
     if(await groupWrite(key,row,card.tag))await updateViews(env,{[key]:true});
   };
-  const pending=publish().catch(()=>console.warn('Round leaderboard refresh deferred'));
+  const pending=mine?.run&&!bet?Promise.resolve():publish().catch(()=>console.warn('Round leaderboard refresh deferred'));
   if(ctx?.waitUntil)ctx.waitUntil(pending);else await pending;
-  return apiResult(200,{outcome,payout,seq:transferSeq,player:{id:p.id,balance,updatedAt,saveRev,fullSave:next}});
+  return apiResult(200,{outcome,payout,win,prize:asset?.prize,seq:transferSeq,player:{id:p.id,balance,updatedAt,saveRev,fullSave:next}});
 }
 const archivedSids=new Set([157,172,178,249,258,261,329,395,422,450,499,511,543,579,584,607,658,681,693,773,795,800,805,873,897,973]);
 async function sellerKey(pid){
@@ -1976,10 +2387,20 @@ async function tradeAssets(env,actor,body,ctx){
   const path='players/'+me.pid,now=Date.now(),key=crypto.randomUUID();
   const [rec,ban]=await Promise.all([groupRead(path,true),groupRead('banned_sids/'+me.sid)]);
   const p=rec.data,s=p?.fullSave;
+  if(action==='gramFeed'){
+    if(!p?.gramRun||p.gramRun.id!==id||p.shortId!==me.sid||p.revoked||p.banned||ban===true)return tradeFail();
+    return gramFeed(env,p.gramRun);
+  }
+  if(action==='crashWait'){
+    if(!p?.crashRun||p.crashRun.id!==id||p.shortId!==me.sid||p.revoked||p.banned||ban===true)return tradeFail();
+    const {until}=await crashState(env,p.crashRun,Date.now());
+    if(until>0)await new Promise(resolve=>setTimeout(resolve,Math.min(15000,Math.ceil(until))));
+    return apiResult(200,{done:until<=15000});
+  }
   if(!s||p.id!==me.pid||p.shortId!==me.sid||p.revoked||p.banned||ban===true||p.duelLock?.until>now||
     s.saveRev!==rev||p.balance!==s.balance||!Number.isSafeInteger(s.balance)||s.balance<0)return tradeFail();
   if(action==='round')return settleRound(path,p,rec.tag,body,now,env,ctx);
-  if(actor!==ADMIN_USER_ID&&!(s.gamesPlayed>=100)&&!['unlist','declined','cancelled','redeem','receive'].includes(action))return apiResult(403);
+  if(actor!==ADMIN_USER_ID&&!(s.gamesPlayed>=100)&&!['unlist','declined','cancelled','redeem','receive','limitedBuy'].includes(action))return apiResult(403);
   const current=asList(s.nfts),remove=new Set(),add=[],patch={},locks=[{path,...rec}],result={};
   let delta=0,detail='',game='Маркет NFT';
   const sid=me.sid,nick=String(p.nick||'Игрок').slice(0,32);
@@ -1995,7 +2416,27 @@ async function tradeAssets(env,actor,body,ctx){
     return record.data;
   }
   const pick=()=>current.filter(x=>remove.has(x.uid));
-  if(action==='refill'){
+  if(action==='limitedBuy'){
+    const cap=({ny_blizzard:100,ny_frozen_gem:50,ny_gudetama:10})[id],count=body.count;
+    if(typeof id!=='string'||!Number.isInteger(cap)||!Number.isInteger(count)||count<=0||count>cap/10)return tradeFail();
+    const belongs=x=>x===id||craftOdds[id][0].includes(x);
+    if(current.filter(n=>belongs(n.id)).length+asList(s.deposits).filter(n=>belongs(n.nftId)).length+count>cap/10)return tradeFail();
+    const stockPath='limited_stock/'+id,stock=await groupRead(stockPath,true);
+    if(stock.data?.duelLock?.until>now)return tradeFail();
+    const used=new Set(asList(stock.data?.usedSerials));
+    if(used.size!==money(stock.data?.sold)||used.size+count>cap)return tradeFail();
+    const remaining=Array.from({length:cap},(_,i)=>i+1).filter(n=>!used.has(n));
+    for(let i=0;i<count;i++){
+      const serial=remaining.splice(duelRandom(remaining.length),1)[0];
+      used.add(serial);add.push({id,serial,backdropId:null});
+    }
+    locks.push({path:stockPath,...stock});
+    patch[stockPath]={sold:used.size,usedSerials:[...used],maxSupply:cap,updatedAt:now};
+    delta=-GROUP_PRICES[id][0]*count;
+    if(-delta>s.balance||-delta!==body.price)return tradeFail();
+    game='Покупка NFT';detail=NFT_NAMES[id]+' ×'+count;
+    result.created=add;
+  }else if(action==='refill'){
     if(actor!==ADMIN_USER_ID||sid!==716)return apiResult(403);
     if(!Number.isSafeInteger(body.amount)||body.amount<=0||!Number.isSafeInteger(rev))return apiResult(400);
     delta=body.amount;game='Додеп';detail='Пополнение баланса';
@@ -2468,16 +2909,121 @@ function cacheWrite(path,tag,data){
   if(recentWrites.size>=8)recentWrites.delete(recentWrites.keys().next().value);
   recentWrites.set(path,{tag,data,time:Date.now()});
 }
+const DAILY_QUEST_POOL=[
+    { id: 'q_flappy8',  cat: 'flappy',  target: 8,    reward: 1500 },
+    { id: 'q_flappy12', cat: 'flappy',  target: 12,   reward: 2000 },
+    { id: 'q_tower10',  cat: 'tower',   target: 10,   reward: 1500 },
+    { id: 'q_tower15',  cat: 'tower',   target: 15,   reward: 2000 },
+    { id: 'q_panflip6', cat: 'panflip', target: 6,    reward: 1500 },
+    { id: 'q_panflip9', cat: 'panflip', target: 9,    reward: 2000 },
+    { id: 'q_wires5',   cat: 'wires',   target: 5,    reward: 1200 },
+    { id: 'q_simon4',   cat: 'simon',   target: 4,    reward: 1500 },
+    { id: 'q_gudetama', cat: 'gude',    target: 1,    reward: 1200 },
+    { id: 'q_farm2k',   cat: 'farm',    target: 2000, reward: 1500 },
+    { id: 'q_bigmult2', cat: 'mult',    target: 1,    reward: 1500 },
+    { id: 'q_bigmult3', cat: 'mult',    target: 1,    reward: 2000 },
+    { id: 'q_coinflip', cat: 'coin',    target: 2,    reward: 1500 },
+    { id: 'q_cups',     cat: 'cups',    target: 1,    reward: 1500 },
+    { id: 'q_mines4',   cat: 'mines',   target: 1,    reward: 1500 },
+    { id: 'q_deposit',  cat: 'bank',    target: 1,    reward: 1200 }
+  ];
+  function getTodayQuestIds(dayKey) {
+    let hash = 0;
+    for (let i = 0; i < dayKey.length; i++) hash = (hash * 37 + dayKey.charCodeAt(i) * 13) % 10007;
+    const pool = [...DAILY_QUEST_POOL];
+    const picked = [];
+    const usedCats = new Set();
+    let salt = 0;
+    while (picked.length < 3 && pool.length > 0) {
+      const idx = (hash + salt * 11) % pool.length;
+      salt++;
+      const q = pool.splice(idx, 1)[0];
+      if (usedCats.has(q.cat)) continue;
+      usedCats.add(q.cat);
+      picked.push(q.id);
+    }
+    return picked;
+  }
+// Private counters travel in the same conditional write as the balance.
+// Do not use client timestamps to refill a quota.
+function farmLedger(prior,s,now){
+  const old=prior?.fullSave||{}, ledger={...prior?.farmLedger};
+  const diff=(a,b)=>Number.isSafeInteger(a??0)&&Number.isSafeInteger(b??0)&&(a??0)>=(b??0)?(a??0)-(b??0):NaN;
+  let earned=0;
+  for(const [key,unit] of Object.entries({flappy:1,panflip:10,tower:5,match3:1,simon:1,quiz:85,wires:220})){
+    const k=key+'TotalEarned',gain=diff(s[k],old[k]);
+    if(!Number.isSafeInteger(gain)||gain%unit)return;
+    earned+=gain;
+  }
+  const elapsed=Math.max(0,now-(ledger.at??now));
+  const available=Math.min(12000,(ledger.left??12000)+Math.floor(elapsed/2));
+  if(earned>available)return;
+  if(earned){ledger.left=available-earned;ledger.at=now}
+  const polish=diff(s.gudetama?.totalEarned,old.gudetama?.totalEarned);
+  if(polish!==0){
+    if(polish!==3000||now<(ledger.polish??old.gudetama?.cleanUntil??0)-5000)return;
+    ledger.polish=now+600000;
+    earned+=polish;
+  }
+  const rates=[0,1,2,3,5,8,12,18,25,35,50],costs=[0,0,150,500,1500,4500,12000,30000,70000,160000,350000];
+  const before=old.clickerLevel??1,level=s.clickerLevel??1,gain=diff(s.clicks,old.clicks);
+  if(!Number.isInteger(level)||level<before||level<1||level>10||!Number.isSafeInteger(gain))return;
+  const up=costs.slice(before+1,level+1).reduce((a,b)=>a+b,0);
+  if(gain){
+    const used=Math.ceil(gain/rates[level]);
+    const start=ledger.start??old.clickerClicksHourly?.windowStart??Math.min(now,Math.max(now-3600000,Number(s.clickerClicksHourly?.windowStart)||now));
+    const reset=now-start>=3600000;
+    ledger.start=reset?Math.min(now,Math.max(start+3600000,Number(s.clickerClicksHourly?.windowStart)||now)):start;
+    ledger.used=(reset?0:ledger.used??old.clickerClicksHourly?.clicks??0)+used;
+    if(ledger.used>1000||before===level&&gain%rates[level])return;
+    earned+=gain;
+  }
+  const q=s.dailyQuests;
+  if(q?.day){
+    const day=Date.parse(q.day+'T00:00:00Z');
+    if(Number.isFinite(day)&&day<=now+14*3600000&&now-day<=38*3600000&&(!ledger.day||q.day>=ledger.day)){
+      if(q.day!==ledger.day){ledger.day=q.day;ledger.claimed=old.dailyQuests?.day===q.day?Object.keys(old.dailyQuests.claimed||{}):[]}
+      ledger.claimed=asList(ledger.claimed);
+      for(const id of getTodayQuestIds(q.day)){
+        const def=DAILY_QUEST_POOL.find(x=>x.id===id);
+        if(q.claimed?.[id]&&!ledger.claimed.includes(id)&&q.progress?.[id]>=def.target){
+          ledger.claimed.push(id);earned+=def.reward;
+        }
+      }
+    }
+  }
+  const ceiling=(old.balance??1000)+earned-up;
+  if(Number.isSafeInteger(ceiling)&&s.balance<=ceiling)return ledger;
+}
+function bankSnapshot(list){
+  return JSON.stringify(asList(list).map(d=>Object.entries(d).filter(([,v])=>v!=null).sort(([a],[b])=>a.localeCompare(b))));
+}
 function inventoryConflict(old,s){
-  if(!old||old.nfts===s.nfts)return false;
-  const before=asList(old.nfts),after=asList(s.nfts);
-  if(s.nfts!=null&&!Array.isArray(s.nfts))return true;
-  if(!before.length)return false;
-  const stale=s.saveRev<=old.saveRev;
-  if(!stale&&after.length>=before.length)return false;
-  const ids=new Set(after.map(n=>n.uid)),keys=new Set(after.map(n=>n.id+'#'+n.serial));
-  const silent=old.gameHistory?.[0]?.t===s.gameHistory?.[0]?.t;
-  return before.some(n=>!ids.has(n.uid)&&(stale||(silent&&keys.has(n.id+'#'+n.serial))));
+  if(old&&old.nfts===s.nfts&&old.studioAvatars===s.studioAvatars)return false;
+  const before=[...asList(old?.nfts),...asList(old?.studioAvatars)];
+  const remaining=new Map();
+  for(const item of before){
+    if(!remaining.has(item.uid))remaining.set(item.uid,[]);
+    remaining.get(item.uid).push(item);
+  }
+  for(const field of ['nfts','studioAvatars']){
+    if(s[field]!=null&&!Array.isArray(s[field]))return true;
+    for(const n of s[field]||[]){
+      if(!n||typeof n!=='object'||typeof n.id!=='string')return true;
+      if(field==='studioAvatars'&&!n.id.startsWith('custom_'))return true;
+      const pool=remaining.get(n.uid);
+      const i=pool?.findIndex(x=>x.id===n.id&&Number(x.serial||0)===Number(n.serial||0)&&
+        (x.backdropId||null)===(n.backdropId||null));
+      if(!(i>=0))return true;
+      const [original]=pool.splice(i,1);
+      if(!pool.length)remaining.delete(n.uid);
+      if(original!==n){
+        n.holdAt=Number(original.holdAt)||Date.now();
+        if(original.soulbound)n.soulbound=true;
+      }
+    }
+  }
+  return remaining.size!==0;
 }
 function unpackSave(value,prior){
   if(!value?.changes)return value;
@@ -2569,12 +3115,37 @@ async function dataApi(env,actor,body,ctx){
     if(!s||value.id!==me.pid||value.shortId!==me.sid||s.balance!==value.balance||!Number.isSafeInteger(s.balance)||s.balance<0||
        !Number.isSafeInteger(s.saveRev)||value.saveRev!==s.saveRev||typeof tag!=='string')return apiResult(400);
     const prior=rec.data,old=prior?.fullSave;
+    if((old?.daily?.lastDate||'')!==(s.daily?.lastDate||'')||(old?.daily?.streak||0)!==(s.daily?.streak||0))return apiResult(412);
+    // Apply only moderation operations actually queued for this account.
+    const newActions=Object.keys(s.appliedAdminActions||{}).filter(k=>!old?.appliedAdminActions?.[k]);
+    let baseline=old;
+    if(old&&newActions.length){
+      const db=env.JELTA_NOTIFY;
+      const {results}=await privateTable(db,accountSchema[1],()=>db.prepare('SELECT id,body FROM app_actions WHERE sid=? ORDER BY rowid').bind(me.sid).all());
+      baseline={...old,nfts:asList(old.nfts)};
+      for(const row of results){
+        if(!newActions.includes(row.id))continue;
+        const action=JSON.parse(row.body);
+        if(action.type==='zero_balance')baseline.deposits=[];
+        if(action.type==='take_nft'){
+          const i=baseline.nfts.findIndex(n=>n.id===action.nftId&&Number(n.serial)===action.serial);
+          if(i>=0)baseline.nfts.splice(i,1);
+        }
+      }
+    }
+    if(old?.appliedAdminActions)s.appliedAdminActions={...s.appliedAdminActions,...old.appliedAdminActions};
+    // Bank positions and interest clocks are owned by the server.
+    if(bankSnapshot(baseline?.deposits)!==bankSnapshot(s.deposits)||
+       (old?.lastNyDepositAt||0)!==(s.lastNyDepositAt||0))return apiResult(412);
     if(ban===true||prior?.banned||prior?.revoked)return apiResult(403);
     if(rec.tag!==tag||prior?.duelLock?.until>Date.now()||prior&&(prior.id!==me.pid||+prior.shortId!==me.sid||!old)||
-       (old?.transferSeq||0)!==(s.transferSeq||0)||(old?.duelNet||0)!==(s.duelNet||0)||s.saveRev<(old?.saveRev||0)||inventoryConflict(old,s))return apiResult(412);
+       (old?.transferSeq||0)!==(s.transferSeq||0)||(old?.duelNet||0)!==(s.duelNet||0)||s.saveRev<(old?.saveRev||0)||inventoryConflict(baseline,s))return apiResult(412);
     const clean=select(value,'id shortId nick avatarId pinnedIds balance peakBalance gamesPlayed saveRev achievementsCount createdAt fullSave updatedAt');
+    const ledger=farmLedger(prior,s,Date.now());
+    if(!ledger)return apiResult(412);
+    clean.farmLedger=ledger;
     if(prior){
-      for(const field of ['lastHoldUpdate','lastDuelUpdate','createdAt','eggPayments','eggRefundDebt'])if(Object.hasOwn(prior,field))clean[field]=prior[field];
+      for(const field of ['lastHoldUpdate','lastDuelUpdate','createdAt','eggPayments','eggRefundDebt','crashRun','minesRun','gramRun'])if(Object.hasOwn(prior,field))clean[field]=prior[field];
     }
     const saved=await dbFetch(url,{method:'PUT',headers:{'Content-Type':'application/json','if-match':rec.tag,'X-Firebase-ETag':'true'},body:JSON.stringify(clean)});
     if(!saved.ok)return apiResult(saved.status===412?412:502);
@@ -2611,11 +3182,12 @@ async function dataApi(env,actor,body,ctx){
     }
   }
   if(method==='PUT'&&/^limited_stock\/ny_[a-z0-9_]+$/.test(path)){
+    if(!founder)return apiResult(403);
     const cap=({ny_blizzard:100,ny_frozen_gem:50,ny_gudetama:10})[path.split('/')[1]];
     const list=value?.usedSerials;
     if(!cap||!Array.isArray(list)||list.length>cap||list.some(x=>!Number.isInteger(x)||x<1||x>cap)||new Set(list).size!==list.length)return apiResult(400);
     const rec=await groupRead(path,true),before=rec.data?.usedSerials||[];
-    if(!founder&&(before.some(x=>!list.includes(x))||list.length<=before.length))return apiResult(409);
+    if(rec.data?.duelLock?.until>Date.now())return apiResult(409);
     return apiResult(await groupWrite(path,{sold:list.length,usedSerials:list,maxSupply:cap,updatedAt:Date.now()},rec.tag)?200:409);
   }
   if(founder&&((method==='PATCH'&&/^leaderboard\/\d{3,4}$/.test(path))||
