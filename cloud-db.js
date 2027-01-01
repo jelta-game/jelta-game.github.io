@@ -60,6 +60,7 @@
   let linked=false,connecting=false,transferring=false;
   function gateState(message,label,action){
     gate.classList.toggle('gate-operation',transferring);
+    gate.classList.toggle('gate-operation-wait',transferring&&!action);
     gateText.textContent=message;
     gateBtn.hidden=!action;
     gateBtn.disabled=!action;
@@ -408,9 +409,41 @@
 
   // Conditional writes prevent an open Mini App from undoing a Telegram duel.
   let playerVersion = null, cloudBase=null, saveStatus=0, saveStage="";
+  let confirmedSave;
+  const backgroundProfileFields=['nick','bio','hideStats'];
+  function operationSnapshot(state){
+    const {saveRev,updatedAt,profile,...progress}=state;
+    const profileProgress={...profile};
+    for(const field of backgroundProfileFields)delete profileProgress[field];
+    return JSON.stringify({...progress,profile:profileProgress});
+  }
+  function backgroundProfileChanges(){
+    if(isSyncingNow||!confirmedSave)return null;
+    if(!hasPendingLocalSync&&!localStorage.getItem(DIRTY_SAVE_KEY))return {};
+    const state=CasinoApp.getState();
+    if(operationSnapshot(state)!==confirmedSave.snapshot)return null;
+    return Object.fromEntries(backgroundProfileFields
+      .filter(field=>state.profile[field]!==confirmedSave.profile[field])
+      .map(field=>[field,state.profile[field]]));
+  }
+  function acceptOperationProfile(player,changes){
+    CasinoApp.applyRemoteState(normalizeServerSave(player.fullSave),player.updatedAt);
+    rememberBase(player);
+    confirmedSave.snapshot=operationSnapshot(CasinoApp.getState());
+    hasPendingLocalSync=false;
+    if(Object.keys(changes).length){
+      Object.assign(CasinoApp.getState().profile,changes);
+      CasinoApp.saveState();
+    }
+  }
   const stamp=p=>JSON.stringify([p.id,p.saveRev||0,p.updatedAt||0,p.balance,p.fullSave?.transferSeq||0]);
   function rememberBase(p){
     cloudBase=stamp(p);
+    const state=CasinoApp.getState();
+    confirmedSave={
+      snapshot:operationSnapshot(p.fullSave),
+      profile:{...p.fullSave.profile}
+    };
     try{localStorage.setItem('jelta_sync_base',cloudBase)}catch{}
   }
   function checkpoint(reason){
@@ -668,6 +701,7 @@
           merged.peakBalance = data.peakBalance;
         }
         CasinoApp.applyRemoteState(merged, cloudTs || Date.now());
+        confirmedSave.snapshot=operationSnapshot(CasinoApp.getState());
         appliedRemote = true;
         initialPullDone = true;
         hasPendingLocalSync = false;
@@ -1430,10 +1464,12 @@
       const nick=resolveDisplayNick(profile.nick,targetShort);
       const what=[amt?CasinoApp.formatNum(amt)+' 🥚':'',nftList.length?'NFT ×'+nftList.length:''].filter(Boolean).join(' и ');
       if(!confirm('Отправить '+what+' игроку '+nick+' (#'+targetShort+')?'+(rawNote?'\n'+rawNote:'')))return;
-      if(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow||isPulling||transferring){
+      const profileChanges=backgroundProfileChanges();
+      if(!linked||!initialPullDone||connecting)return;
+      if((profileChanges===null&&(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow))||isPulling||transferring){
         CasinoApp.toast('Сохранение ещё не завершено. Перевод не отправлен.','error');return;
       }
-      const rev=CasinoApp.getState().saveRev||0;
+      const rev=JSON.parse(cloudBase||'null')?.[1]??(CasinoApp.getState().saveRev||0);
       transferring=true;
       gateState('Отправляем перевод…');
       let sent=false,uncertain=false;
@@ -1449,8 +1485,7 @@
         sent=sent||saved.fullSave.gameHistory?.some(op=>op.duelId===txId);
         if(uncertain&&!sent)throw Error('Check receipt');
         if(sent||saved.fullSave.transferSeq!==(st.transferSeq||undefined)){
-          CasinoApp.applyRemoteState(normalizeServerSave(saved.fullSave),saved.updatedAt);
-          rememberBase(saved);
+          acceptOperationProfile(saved,profileChanges||{});
           window.CasinoNFTs?.refreshAll();
         }
       }catch{
@@ -2542,7 +2577,8 @@
       return;
     }
     const st=CasinoApp.getState();
-    if(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow||transferring||isPulling){
+    const profileChanges=backgroundProfileChanges();
+    if((profileChanges===null&&(!await readyForTransaction()||hasPendingLocalSync||isSyncingNow))||transferring||isPulling){
       if(incoming)return;
       const hint=saveStatus ? ' Код сохранения: '+saveStatus+'.' : ' Этап: '+(saveStage||'синхронизация профиля')+'.';
       CasinoApp.toast('Не удалось подтвердить сохранение. Сделка не началась.'+hint,'error');
@@ -2557,8 +2593,7 @@
       const res=round?null:await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(14000)});
       const player=round?data.player:res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
-      CasinoApp.applyRemoteState(normalizeServerSave(player.fullSave),player.updatedAt);
-      rememberBase(player);
+      acceptOperationProfile(player,profileChanges||{});
       if(round){
         if(request.stake||request.game==='crashEnd')try{window.CasinoNFTs?.refreshAll()}catch{}
         return data;
