@@ -222,21 +222,9 @@
       const item = holdItems(st).find(x => x.uid === uid);
       const def = item && window.CasinoNFTs ? window.CasinoNFTs.getNftDef(item.id) : null;
       if (!item || !def) { renderNftHold(); return; }
-      const now = getNow();
-      const accrued = calcHoldAccrued(item, def, now);
-      if (accrued < 1) {
-        CasinoApp.toast('Пока ещё ничего не накопилось — подождите немного!', 'info');
-        renderNftHold();
-        return;
-      }
-      item.holdAt = now;
-      CasinoApp.credit(accrued, true);
-      const rateNote = def.custom
-        ? 'остаток до переноса'
-        : `+${HOLD_DAILY_PCT}%/день`;
-      CasinoApp.logOperation('Холд NFT', `${def.name} #${item.serial || '—'} (${rateNote})`, accrued);
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+      const receipt=await window.CasinoCloud?.trade({action:'round',game:'hold',choice:uid});
+      if(!receipt)return;
+      const accrued=receipt.payout;
       CasinoAudio.winTier(25);
       CasinoApp.burstCrystals(22);
       CasinoApp.toast(`Холд NFT: получено +${CasinoApp.formatNum(accrued)} 🥚 за «${def.name}»!`, 'win');
@@ -250,29 +238,9 @@
     if (isClaimingHold) return;
     isClaimingHold = true;
     try {
-      if (window.CasinoCloud && window.CasinoCloud.pull) {
-        await window.CasinoCloud.pull();
-      }
-      const st = CasinoApp.getState();
-      const list = holdItems(st);
-      const now = getNow();
-      let total = 0;
-      let count = 0;
-      list.forEach(item => {
-        const def = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(item.id) : null;
-        if (!def) return;
-        const acc = calcHoldAccrued(item, def, now);
-        if (acc >= 1) {
-          total += acc;
-          count++;
-          item.holdAt = now;
-        }
-      });
-      if (total < 1) { renderNftHold(); return; }
-      CasinoApp.credit(total, true);
-      CasinoApp.logOperation('Холд NFT', `Выплата за ${count} NFT (+${HOLD_DAILY_PCT}%/день)`, total);
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+      const receipt=await window.CasinoCloud?.trade({action:'round',game:'hold',choice:null});
+      if(!receipt)return;
+      const total=receipt.payout,count=receipt.outcome.count;
       CasinoAudio.winTier(20);
       CasinoApp.burstCrystals(32);
       CasinoApp.toast(`Холд NFT: собрано +${CasinoApp.formatNum(total)} 🥚 с ${count} NFT!`, 'win');
@@ -448,7 +416,7 @@
     });
   }
 
-  function openDeposit() {
+  async function openDeposit() {
     const deps = getDeposits();
     if (deps.length >= MAX_ACTIVE_DEPOSITS) {
       CasinoApp.toast(`Максимум ${MAX_ACTIVE_DEPOSITS} активных вкладов одновременно!`, 'error');
@@ -473,25 +441,7 @@
       return;
     }
 
-    if (!CasinoApp.spend(amt)) {
-      CasinoApp.toast('Недостаточно золотых яиц на балансе!', 'error');
-      return;
-    }
-
-    const profit = Math.max(1, Math.floor(amt * (plan.ratePct / 100)));
-    deps.push({
-      uid: `dep_${now}_${Math.random().toString(36).slice(2, 6)}`,
-      planId: plan.id,
-      principal: amt,
-      profit,
-      startedAt: now,
-      endsAt: now + plan.durationHours * HOUR_MS
-    });
-
-    if (plan.cooldownHours) st.lastNyDepositAt = now;
-    CasinoApp.logOperation('Вклад открыт', `${plan.name} (+${plan.ratePct}%)`, -amt);
-    CasinoApp.saveState();
-    if (window.CasinoCloud && window.CasinoCloud.syncNow) window.CasinoCloud.syncNow();
+    if(!await window.CasinoCloud?.trade({action:'round',game:'deposit',choice:plan.id,bet:amt}))return;
     CasinoAudio.winTier(35);
     CasinoApp.toast(`Вклад «${plan.name}» открыт на ${CasinoApp.formatNum(amt)} 🥚!`, 'win');
     renderPlans();
@@ -519,32 +469,10 @@
       if (getNow() < dep.endsAt) return;
 
       const plan = getPlan(dep.planId);
-      deps.splice(idx, 1);
-
-      if (dep.isNft) {
-        const st = CasinoApp.getState();
-        const nftDef = window.CasinoNFTs ? window.CasinoNFTs.getNftDef(dep.nftId) : null;
-        const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-          ? window.CasinoNFTs.createNftInstance(dep.nftId, dep.nftSerial, dep.nftBackdropId || null)
-          : { uid: `${dep.nftId}_${Date.now()}`, id: dep.nftId, serial: dep.nftSerial || 1 };
-        st.nfts.push(inst);
-        CasinoApp.credit(dep.profit, true);
-        CasinoApp.recordGame('Банк (Вклад NFT)', `${nftDef ? nftDef.name : dep.nftId} #${inst.serial} (+${plan.ratePct}%)`, 0, dep.profit);
-        CasinoApp.saveState();
-        if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
-        if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
-        CasinoAudio.winTier(20);
-        CasinoApp.burstCrystals(35);
-        CasinoApp.toast(`Вклад закрыт: возвращено NFT «${nftDef ? nftDef.name : dep.nftId}» #${inst.serial} + ${CasinoApp.formatNum(dep.profit)} 🥚!`, 'win');
-        refreshAll();
-        return;
-      }
-
-      const total = dep.principal + dep.profit;
-      CasinoApp.credit(total, true);
-      CasinoApp.recordGame('Банк (Вклад)', `${plan.name} (+${plan.ratePct}%)`, dep.principal, total);
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+      const receipt=await window.CasinoCloud?.trade({action:'round',game:'mature',choice:uid});
+      if(!receipt)return;
+      const total=receipt.payout;
+      if(dep.isNft){window.CasinoNFTs?.refreshAll();CasinoApp.toast('NFT возвращено в инвентарь','win')}
       CasinoAudio.winTier(20);
       CasinoApp.burstCrystals(35);
       CasinoApp.toast(`Вклад «${plan.name}» закрыт: получено +${CasinoApp.formatNum(total)} 🥚!`, 'win');
@@ -579,15 +507,7 @@
 
           if (!confirm(`Досрочно забрать NFT «${nftTitle}» без процентов?`)) return;
 
-        deps.splice(idx, 1);
-        const st = CasinoApp.getState();
-        const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-          ? window.CasinoNFTs.createNftInstance(dep.nftId, dep.nftSerial, dep.nftBackdropId || null)
-          : { uid: `${dep.nftId}_${Date.now()}`, id: dep.nftId, serial: dep.nftSerial || 1 };
-        st.nfts.push(inst);
-        CasinoApp.logOperation('Вклад NFT снят досрочно', nftTitle, 0);
-        CasinoApp.saveState();
-        if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+        if(!await window.CasinoCloud?.trade({action:'round',game:'withdraw',choice:uid}))return;
         if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
         CasinoAudio.chip();
         CasinoApp.toast(`NFT «${nftTitle}» возвращено в Мои NFT`, 'info');
@@ -600,11 +520,7 @@
 
       if (!confirm(msg)) return;
 
-      deps.splice(idx, 1);
-      CasinoApp.credit(back, false);
-      CasinoApp.logOperation('Вклад снят досрочно', plan.name, back);
-      CasinoApp.saveState();
-      if (window.CasinoCloud && window.CasinoCloud.syncNow) await window.CasinoCloud.syncNow();
+      if(!await window.CasinoCloud?.trade({action:'round',game:'withdraw',choice:uid}))return;
       CasinoAudio.chip();
       CasinoApp.toast(`Вклад снят досрочно: возвращено ${CasinoApp.formatNum(back)} 🥚`, 'info');
       renderPlans();
