@@ -912,7 +912,7 @@ function groupRanking(board, bans, promos, defs, me) {
   }
   return rows.sort((a,b)=>b.capital-a.capital);
 }
-async function groupHold(link, claim, update) {
+async function groupHold(link, claim, update, env) {
   const sid = Number(link.shortId);
   const path = 'players/'+encodeURIComponent(link.playerId);
   const [{data:p,tag}, custom, bans, card] = await Promise.all([
@@ -966,6 +966,7 @@ async function groupHold(link, claim, update) {
     delete row.recentOps;
     Object.assign(row,{balance:st.balance,peakBalance:st.peakBalance,updatedAt:now});
     synced = await groupWrite('leaderboard/'+sid,row,card.tag).catch(()=>false);
+    if(synced)await updateViews(env,{['leaderboard/'+sid]:true});
   }
   return `✅ #${sid} получил +${fmtNum(total)} 🥚 с ${ready.length} NFT.`+
     (synced?'':' Рейтинг обновится после синхронизации игры.');
@@ -1001,12 +1002,12 @@ async function groupAnswer(cmd,update,verified,env) {
     me = Number(link.shortId);
     const rev = await groupRead('tg_links_by_pid/'+link.playerId);
     if (!Number.isSafeInteger(me) || me<=0 || String(rev?.tgId)!==id || Number(rev.shortId)!==me) return hint;
-    if (cmd==='hold'||cmd==='claim') return groupHold(link,cmd==='claim',update);
+    if (cmd==='hold'||cmd==='claim') return groupHold(link,cmd==='claim',update,env);
   }
   if (me===716 && cmd==='rank') return 'Профиль основателя показывается отдельно, вне топа.';
   const personal = cmd==='capital';
   const [board,bans,promos,custom] = await Promise.all([
-    personal ? groupRead('leaderboard/'+me).then(row=>[row]) : groupRead('leaderboard'),
+    personal ? groupRead('leaderboard/'+me).then(row=>[row]) : listView(env,'leaderboard'),
     groupRead('banned_sids'),
     groupRead('promos'),
     groupRead('custom_nfts')
@@ -1391,12 +1392,12 @@ async function groupCoin(env,update) {
     if(u.funds<amount)throw duelError('Не хватает яиц для ставки '+fmtNum(amount)+' 🥚. Списаний нет.');
     if(!Number.isSafeInteger(u.funds+amount))throw duelError('Слишком большая ставка.');
     const face=duelRandom(2)?'желток':'белок',won=side===face;
-    await settleDuel(key,[u],amount,won?0:-1,false,'Выбор — '+side+', выпал '+face);
+    await settleDuel(key,[u],amount,won?0:-1,false,'Выбор — '+side+', выпал '+face,'',env);
     result=(face==='желток'?'🟡':'⚪')+' Выпал '+face+'!\n'+u.nick+' · '+(won?'Победа! +':'Проигрыш −')+fmtNum(amount)+' 🥚\nБаланс после игры — '+fmtNum(u.funds+(won?amount:-amount))+' 🥚';
   }catch(e){result=e.publicText||'Не удалось подтвердить результат. Проверь историю игры и баланс.';}
   return reply(result);
 }
-async function settleDuel(key,pair,stake,winner,transfer=false,coin='',note='') {
+async function settleDuel(key,pair,stake,winner,transfer=false,coin='',note='',env) {
   const now=Date.now(),until=now+45000;
   const patch={};
   for(const [i,u] of pair.entries()){
@@ -1442,6 +1443,7 @@ async function settleDuel(key,pair,stake,winner,transfer=false,coin='',note='') 
       headers:{'Content-Type':'application/json'},body:JSON.stringify(patch),signal:AbortSignal.timeout(9000)});
     if(!res.ok)throw Error('Atomic update refused '+res.status);
     done=true;
+    if(env)await updateViews(env,patch);
   } finally {
     if(!done)await Promise.allSettled(acquired.map((res,i)=>res.status==='fulfilled'&&res.value&&releaseDuelLock(resources[i].path,key)));
   }
@@ -1484,7 +1486,7 @@ async function acceptDuel(env,cq) {
     pair??=await duelPair(a,b,stake,transfer,env);
     if(transfer&&!msg.text?.includes('От #'+pair[0].sid+' → '+pair[1].nick+' #'+pair[1].sid+'\n'))
       throw duelError('Профиль изменился. Создай перевод заново.');
-    await settleDuel(key,pair,stake,winner,transfer,'',note);
+    await settleDuel(key,pair,stake,winner,transfer,'',note,env);
   }catch(e){
     const final=pair&&await groupRead(pair[0].path).catch(()=>null);
     const op=asList(final?.fullSave?.gameHistory).find(o=>o.duelId===key);
@@ -1577,6 +1579,23 @@ async function subscribers(env){
   if(!added)return old;
   return {...old,...Object.fromEntries(added.results.map(row=>[row.actor,1]))};
 }
+async function quotaReport(db,now){
+  try{
+    const day=Math.floor(now/86400000);
+    const [sample,health,backup]=await Promise.all([
+      db.prepare('SELECT n FROM usage_sample_v1 WHERE day=?').bind(day).first(),
+      db.prepare('SELECT count(*) AS n,min(checked) AS oldest,sum(length(data)) AS chars FROM game_views_v1').first(),
+      db.prepare('SELECT MAX(hour) AS h FROM game_snapshots WHERE part=0').first()
+    ]);
+    const estimate=Number(sample?.n||0)*100;
+    const age=backup?.h==null?null:Math.floor(now/3600000)-backup.h;
+    return ['','Состояние сервера',
+      'HTTP за сегодня UTC — '+(estimate?'≈ '+fmtNum(estimate)+' из 100 000':'пока мало данных')+' (выборка 1%)',
+      ...(estimate>=80000?['⚠️ Проверь суточную квоту Workers в Cloudflare.']:[]),
+      'D1 · топ и маркет — '+(health?.n===2*viewBuckets&&health.oldest>now-7500000?'синхронизированы':'⚠️ требуется сверка'),
+      'Копия D1 — '+(age===null?'⚠️ нет данных':(age>1?'⚠️ ':'')+age+' ч назад')];
+  }catch{return ['','Мониторинг временно недоступен']}
+}
 async function creatorStats(env){
   const db=env.JELTA_NOTIFY,now=Date.now(),today=Math.floor(now/86400000);
   async function visits(){
@@ -1585,13 +1604,13 @@ async function creatorStats(env){
     return db.prepare('SELECT COUNT(DISTINCT CASE WHEN day=? THEN sid END) d,COUNT(DISTINCT CASE WHEN day>=? THEN sid END) w,COUNT(DISTINCT sid) m FROM app_visits').bind(today,today-6).first();
   }
   const [board,subs,contacts,v]=await Promise.all([
-    groupRead('leaderboard').catch(()=>undefined),subscribers(env).catch(()=>undefined),
+    listView(env,'leaderboard').catch(()=>undefined),subscribers(env).catch(()=>undefined),
     Promise.resolve().then(()=>db.prepare('SELECT COUNT(*) n,COUNT(CASE WHEN enabled=1 THEN 1 END) active FROM contacts').first()).catch(()=>null),
     visits().catch(()=>null)]);
   const rows=asList(board||{}).filter(x=>x?.shortId);
   const recent=k=>[1,7,30].map(days=>rows.filter(p=>p[k]>=now-days*86400000&&p[k]<=now).length).join(' / ');
   const total=k=>fmtNum(rows.reduce((n,p)=>n+money(p[k]),0));
-  return ['📊 JELTA · статистика создателя',
+  return ['📊 JELTA · статистика создателя',...await quotaReport(db,now),
     'Писали боту в ЛС — '+(subs===undefined?'нет данных':Object.keys(subs||{}).length),
     'Уведомления включены — '+(contacts?contacts.active+' из '+contacts.n:'нет данных'),
     '', 'Открыли Mini App через Telegram',
@@ -2005,6 +2024,7 @@ async function tradeAssets(env,actor,body){
       body:JSON.stringify(patch),signal:AbortSignal.timeout(9000)});
     if(!res.ok)return apiResult(502);
     done=true;
+    await updateViews(env,patch);
     return apiResult(200,{...result,seq:next.transferSeq});
   }finally{if(!done)await Promise.allSettled(acquired.map((res,i)=>res.status==='fulfilled'&&res.value&&releaseDuelLock(locks[i].path,key)))}
 }
@@ -2080,6 +2100,7 @@ async function sendAssets(env,actor,body){
       body:JSON.stringify(patch),signal:AbortSignal.timeout(9000)});
     if(!res.ok)return apiResult(502);
     committed=true;
+    await updateViews(env,patch);
     return apiResult(200,{txId});
   }finally{
     if(!committed)await Promise.allSettled([own,destination].filter(Boolean).map(path=>releaseDuelLock(path,txId)));
@@ -2213,10 +2234,124 @@ async function moderationApi(env,actor,body){
   return apiResult(200,{ok:true});
 }
 const pauseText='В JELTA идут технические работы. Попробуй чуть позже.';
-async function dataApi(env,actor,body){
+// D1 serves list reads. Only RTDB can commit a profile, receipt and lot together.
+// Never use a projection to authorize a trade or to restore a profile.
+const viewBuckets=16;
+function bucketFor(key){
+  let n=0;
+  for(const c of key)n=(n*31+c.charCodeAt(0))>>>0;
+  return n%viewBuckets;
+}
+async function viewSchema(db){
+  await db.prepare('CREATE TABLE IF NOT EXISTS game_views_v1 (kind TEXT NOT NULL,part INTEGER NOT NULL,rev INTEGER NOT NULL,data TEXT NOT NULL,checked INTEGER NOT NULL,PRIMARY KEY(kind,part))').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS usage_sample_v1 (day INTEGER PRIMARY KEY,n INTEGER NOT NULL)').run();
+  await db.prepare('CREATE TABLE IF NOT EXISTS market_jobs_v1 (id INTEGER PRIMARY KEY,stamp TEXT NOT NULL)').run();
+}
+async function listView(env,kind){
+  try{
+    const rows=(await env.JELTA_NOTIFY.prepare('SELECT part,data,checked FROM game_views_v1 WHERE kind=?').bind(kind).all()).results;
+    if(rows.length===viewBuckets&&rows.every(r=>r.checked>Date.now()-7500000)){
+      const merged=Object.create(null);
+      for(const row of rows)Object.assign(merged,JSON.parse(row.data));
+      return merged;
+    }
+  }catch{console.warn('view read fallback',kind)}
+  return groupRead(kind);
+}
+async function viewVersions(db,kind){
+  const rows=(await db.prepare('SELECT part,rev FROM game_views_v1 WHERE kind=?').bind(kind).all()).results;
+  return new Map(rows.map(r=>[r.part,r.rev]));
+}
+async function rebuildView(db,kind,data,versions){
+  if(!data||typeof data!=='object'||!Object.keys(data).length)throw Error('Missing source for '+kind);
+  const buckets=Array.from({length:viewBuckets},()=>Object.create(null));
+  for(const [key,value] of Object.entries(data))if(value!=null)buckets[bucketFor(key)][key]=value;
+  const now=Date.now();
+  // A concurrent write always wins over a bulk snapshot.
+  const statements=buckets.map((bucket,i)=>db.prepare(
+    'INSERT INTO game_views_v1(kind,part,rev,data,checked) VALUES(?,?,1,?,?) ON CONFLICT(kind,part) DO UPDATE SET data=excluded.data,rev=rev+1,checked=excluded.checked WHERE rev=?'
+  ).bind(kind,i,JSON.stringify(bucket),now,versions.get(i)??-1));
+  return db.batch(statements);
+}
+async function refreshEntry(db,kind,key){
+  const part=bucketFor(key);
+  for(let i=0;i<3;i++){
+    const row=await db.prepare('SELECT rev FROM game_views_v1 WHERE kind=? AND part=?').bind(kind,part).first();
+    if(!row)throw Error('Unseeded view');
+    const fresh=await groupRead(kind+'/'+key);
+    const sql=fresh==null?'json_remove(data,?)':'json_set(data,?,json(?))';
+    const args=['$."'+key+'"'];
+    if(fresh!=null)args.push(JSON.stringify(fresh));
+    const r=await db.prepare('UPDATE game_views_v1 SET data='+sql+',rev=rev+1 WHERE kind=? AND part=? AND rev=?').bind(...args,kind,part,row.rev).run();
+    if(r.meta.changes)return;
+  }
+  throw Error('Concurrent refresh');
+}
+async function updateViews(env,patch){
+  const db=env.JELTA_NOTIFY;
+  for(const kind of ['market','leaderboard']){
+    const ids=[...new Set(Object.keys(patch).filter(k=>k.startsWith(kind+'/')).map(k=>k.split('/')[1]))];
+    if(!ids.length)continue;
+    try{
+      if(kind==='market')await db.prepare('INSERT OR REPLACE INTO market_jobs_v1(id,stamp) VALUES(1,?)').bind(crypto.randomUUID()).run();
+      if(ids.length>5){
+        const versions=await viewVersions(db,kind);
+        const result=await rebuildView(db,kind,await groupRead(kind),versions);
+        if(result.some(r=>!r.meta.changes))throw Error('View changed during refresh');
+      }else await Promise.all(ids.map(key=>refreshEntry(db,kind,key)));
+    }catch{
+      console.warn('view invalidated',kind);
+      try{await db.prepare('UPDATE game_views_v1 SET checked=0,rev=rev+1 WHERE kind=?').bind(kind).run()}catch{}
+    }
+  }
+}
+async function syncPendingMarket(env,time){
+  const db=env.JELTA_NOTIFY;
+  const job=await db.prepare('SELECT stamp FROM market_jobs_v1 WHERE id=1').first();
+  if(!job&&Math.floor(time/60000)%30!==0)return;
+  const r=await runMarketSync(env.BOT_TOKEN,{refreshBg:false,maxOps:12});
+  if(job&&!r.skippedByLock&&r.postedFresh+r.deletedInactive+r.deletedDupes+r.updatedPhotos<12)
+    await db.prepare('DELETE FROM market_jobs_v1 WHERE id=1 AND stamp=?').bind(job.stamp).run();
+}
+async function refreshSnapshotViews(db,snapshot,versions){
+  try{
+    for(const kind of ['leaderboard','market']){
+      const rows=await rebuildView(db,kind,snapshot[kind],versions[kind]);
+      if(rows.some(r=>!r.meta.changes))console.warn('Concurrent snapshot change',kind);
+    }
+    const stats=(await db.prepare('SELECT kind,count(*) AS parts,sum(length(data)) AS chars,min(checked) AS oldest FROM game_views_v1 GROUP BY kind').all()).results;
+    console.log('JELTA hourly usage',JSON.stringify(stats));
+  }catch(e){console.warn('Snapshot views skipped',e.name)}
+}
+
+// Only reuse a validated profile for conditional PUTs. Firebase still checks If-Match.
+const recentWrites=new Map();
+function cacheWrite(path,tag,data){
+  if(!tag||tag==='null_etag')return;
+  recentWrites.delete(path);
+  if(recentWrites.size>=8)recentWrites.delete(recentWrites.keys().next().value);
+  recentWrites.set(path,{tag,data,time:Date.now()});
+}
+function unpackSave(value,prior){
+  if(!value?.changes)return value;
+  if(!prior?.fullSave||!Array.isArray(value.remove)||typeof value.changes!=='object'||Array.isArray(value.changes))return null;
+  const fullSave={...prior.fullSave,...value.changes};
+  for(const field of value.remove){
+    if(typeof field!=='string')return null;
+    delete fullSave[field];
+  }
+  return {...value.base,fullSave};
+}
+async function smallInbox(sid){
+  const res=await dbFetch(FIREBASE_DB_URL+'/mail/'+sid+'/inbox.json?orderBy=%22$key%22&limitToLast=20');
+  if(!res.ok)throw Error('Inbox unavailable');
+  return res.json();
+}
+async function dataApi(env,actor,body,ctx){
   const me=await accountByActor(env.JELTA_NOTIFY,actor);
   if(!me||!validPid(me.pid)||!validSid(me.sid))return apiResult(403);
-  const {path,method,value,tag}=body;
+  const {path,method,tag}=body;
+  let value=body.value;
   const founder=actor===ADMIN_USER_ID&&me.sid===716;
   if(typeof path!=='string'||!/^([a-zA-Z0-9_-]{1,140}\/){0,3}[a-zA-Z0-9_-]{1,140}$/.test(path))return apiResult(400);
   const own='players/'+me.pid;
@@ -2227,6 +2362,15 @@ async function dataApi(env,actor,body){
   const select=(obj,keys)=>Object.fromEntries(keys.split(' ').filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]));
   const publicCard=x=>x&&select(x,'shortId nick nickColor bio avatarId hideStats albums studioAvatars profilePins profileColor balance ownedNfts nftsCount nftWorth depositedWorth promoWorth peakBalance gamesPlayed clicks flappyBest towerBest panflipBest woodEggClicksV2 woodEggBanUntil createdAt updatedAt hidden deletedAt farmBanUntil');
   if(method==='GET'){
+    if(path==='pulse'){
+      const [updatedAt,inbox,moderation]=await Promise.all([
+        groupRead(own+'/updatedAt'),smallInbox(me.sid),
+        moderationApi(env,actor,{}).then(r=>r.json())
+      ]);
+      return reply({updatedAt,inbox,moderation,sid:me.sid});
+    }
+    if(path==='market')return reply(Object.fromEntries(Object.entries(await listView(env,'market')||{}).filter(([,l])=>l?.status==='active')));
+    if(path==='mail/'+me.sid+'/inbox'&&body.limit===20)return reply(await smallInbox(me.sid));
     if(path===own){
       const rec=await groupRead(path,true);
       if(rec.data&&(rec.data.id!==me.pid||+rec.data.shortId!==me.sid||rec.data.banned||rec.data.revoked))return apiResult(403);
@@ -2238,7 +2382,7 @@ async function dataApi(env,actor,body){
     if(path==='leaderboard'||path==='promos'||path==='offers'){
       const result={};
       let n=0;
-      for(const [id,item] of Object.entries(await groupRead(path)||{})){
+      for(const [id,item] of Object.entries((path==='leaderboard'?await listView(env,path):await groupRead(path))||{})){
         if(!item||typeof item!=='object')continue;
         if(path==='leaderboard')result[id]=publicCard(item);
         else if(path==='offers'){
@@ -2266,10 +2410,17 @@ async function dataApi(env,actor,body){
     return apiResult(403);
   }
   if(method==='PUT'&&path===own){
+    const cache=recentWrites.get(path);
+    const [rec,ban]=await Promise.all([
+      cache&&cache.tag===tag&&Date.now()-cache.time<60000?cache:groupRead(path,true),
+      groupRead('banned_sids/'+me.sid)
+    ]);
+    if(rec.tag!==tag)return apiResult(412);
+    const bundle=value?.format==='compact-v1'?value:null;
+    if(bundle)value=unpackSave(bundle.player,rec.data);
     const s=value?.fullSave;
     if(!s||value.id!==me.pid||value.shortId!==me.sid||s.balance!==value.balance||!Number.isSafeInteger(s.balance)||s.balance<0||
        !Number.isSafeInteger(s.saveRev)||value.saveRev!==s.saveRev||typeof tag!=='string')return apiResult(400);
-    const [rec,ban]=await Promise.all([groupRead(path,true),groupRead('banned_sids/'+me.sid)]);
     const prior=rec.data,old=prior?.fullSave;
     if(ban===true||prior?.banned||prior?.revoked)return apiResult(403);
     if(rec.tag!==tag||prior?.duelLock?.until>Date.now()||prior&&(prior.id!==me.pid||+prior.shortId!==me.sid||!old)||
@@ -2280,7 +2431,16 @@ async function dataApi(env,actor,body){
     }
     const saved=await dbFetch(url,{method:'PUT',headers:{'Content-Type':'application/json','if-match':rec.tag,'X-Firebase-ETag':'true'},body:JSON.stringify(clean)});
     if(!saved.ok)return apiResult(saved.status===412?412:502);
-    return reply(true,saved.headers.get('etag'));
+    const nextTag=saved.headers.get('etag');
+    cacheWrite(path,nextTag,clean);
+    if(bundle?.card?.shortId===me.sid){
+      const combined={...bundle.card,balance:clean.balance,updatedAt:clean.updatedAt};
+      const publish=dataApi(env,actor,{method:'PUT',path:card,value:combined},ctx)
+        .then(r=>{if(!r.ok&&r.status!==409)console.warn('Card retry needed',r.status)})
+        .catch(()=>console.warn('Card sync failed'));
+      if(ctx?.waitUntil)ctx.waitUntil(publish);else await publish;
+    }
+    return reply(true,nextTag);
   }
   if(method==='PUT'&&path===card&&value?.shortId===me.sid){
     const rec=await groupRead(path,true);
@@ -2288,7 +2448,9 @@ async function dataApi(env,actor,body){
     const clean=publicCard(value);
     delete clean.deletedAt;
     clean.hidden=founder||!!rec.data?.hidden;
-    return apiResult(await groupWrite(path,clean,rec.tag)?200:409);
+    if(!await groupWrite(path,clean,rec.tag))return apiResult(409);
+    await updateViews(env,{[path]:true});
+    return apiResult(200);
   }
   if(/^chat\/[a-zA-Z0-9_-]+$/.test(path)){
     const rec=await groupRead(path,true);
@@ -2312,15 +2474,16 @@ async function dataApi(env,actor,body){
   if(founder&&((method==='PATCH'&&/^leaderboard\/\d{3,4}$/.test(path))||
      (method==='PUT'&&(/^banned_sids\/\d{3,4}$/.test(path)||/^custom_nfts\/custom_[a-z0-9_]+$/i.test(path))))){
     const res=await dbFetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+    if(res.ok&&path.startsWith('leaderboard/'))await updateViews(env,{[path]:true});
     return apiResult(res.ok?200:502);
   }
   return apiResult(403);
 }
-async function privateApi(request,env,route){
+async function privateApi(request,env,route,ctx){
   try{
     const {actor,body,error}=await readMiniBody(request,env,route==='/api/data'?2800000:48000);
     if(error)return apiResult(error);
-    if(route==='/api/data')return await dataApi(env,actor,body);
+    if(route==='/api/data')return await dataApi(env,actor,body,ctx);
     if(route==='/api/trade')return await tradeAssets(env,actor,body);
     if(route==='/api/send')return await sendAssets(env,actor,body);
     if(route==='/api/session')return await sessionApi(env,actor,body.create===true);
@@ -2336,6 +2499,12 @@ async function snapshotDatabase(env,time=Date.now()){
   const exists=await db.prepare('SELECT total FROM game_snapshots WHERE hour=? AND part=0').bind(hour).first();
   if(exists)return;
   const keys=['players','market','offers','mail','leaderboard','promos','limited_stock','custom_nfts','tg_links','tg_links_by_pid','banned_sids'];
+  let versions;
+  try{
+    await viewSchema(db);
+    await db.prepare('DELETE FROM usage_sample_v1 WHERE day<?').bind(Math.floor(time/86400000)-31).run();
+    versions={leaderboard:await viewVersions(db,'leaderboard'),market:await viewVersions(db,'market')};
+  }catch{console.warn('Views unavailable, continuing backup')}
   const snapshot={version:1,time};
   await Promise.all(keys.map(async k=>{snapshot[k]=await groupRead(k)}));
   if(!Object.values(snapshot.players||{}).some(p=>p?.fullSave))throw Error('Missing saves');
@@ -2358,6 +2527,7 @@ async function snapshotDatabase(env,time=Date.now()){
   if(Object.keys(restored.players).length!==Object.keys(snapshot.players).length)throw Error('Backup verification failed');
   // Retain 24 hourly points plus the earliest available point each day for a week.
   await db.prepare('DELETE FROM game_snapshots WHERE hour < ? AND (hour < ? OR hour NOT IN (SELECT MIN(hour) FROM game_snapshots GROUP BY CAST(hour/24 AS INTEGER)))').bind(hour-23,hour-168).run();
+  if(versions)await refreshSnapshotViews(db,snapshot,versions);
   return {hour,players:Object.keys(restored.players).length,total,bytes:bytes.byteLength};
 }
 async function snapshotDigest(data){
@@ -2384,6 +2554,9 @@ async function readSnapshot(db,hour){
 
 export default {
   async fetch(request, env, ctx) {
+    if(ctx?.waitUntil&&env.JELTA_NOTIFY&&Math.random()<0.01){
+      ctx.waitUntil(Promise.resolve().then(()=>env.JELTA_NOTIFY.prepare('INSERT INTO usage_sample_v1(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1').bind(Math.floor(Date.now()/86400000)).run()).catch(()=>{}));
+    }
     const url = new URL(request.url);
 
     if (request.method === 'OPTIONS') {
@@ -2401,7 +2574,7 @@ export default {
     if(!token)return new Response('Unavailable',{status:503});
     if(!url.pathname.startsWith('/api/')&&(!env.WEBHOOK_SECRET||request.headers.get('X-Telegram-Bot-Api-Secret-Token')!==env.WEBHOOK_SECRET))return new Response('Forbidden',{status:env.WEBHOOK_SECRET?403:503});
     try{await authorizeDatabase(env)}catch{return apiResult(503)}
-    if(['/api/data','/api/trade','/api/send','/api/session','/api/moderation'].includes(url.pathname))return privateApi(request,env,url.pathname);
+    if(['/api/data','/api/trade','/api/send','/api/session','/api/moderation'].includes(url.pathname))return privateApi(request,env,url.pathname,ctx);
     if(url.pathname==='/api/jta7')return jtaPrize(request,env);
     if(url.pathname==='/api/egg-donation')return donationApi(request,env).catch(()=>apiResult(503));
     if(url.pathname==='/api/star-box')return starShop(request,env);
@@ -2875,7 +3048,7 @@ export default {
     if (!env.BOT_TOKEN) return;
     ctx.waitUntil((async()=>{
       await authorizeDatabase(env);
-      await Promise.all([snapshotDatabase(env,event.scheduledTime),runMarketSync(env.BOT_TOKEN,{refreshBg:false,maxOps:12})]);
+      await Promise.all([snapshotDatabase(env,event.scheduledTime),syncPendingMarket(env,event.scheduledTime).catch(()=>console.warn('Market job deferred'))]);
     })());
   }
 };
