@@ -31,18 +31,16 @@
 
   function getServerDate() {
     const ms = (window.CasinoCloud && window.CasinoCloud.now) ? window.CasinoCloud.now() : Date.now();
-    return new Date(ms);
+    return new Date(ms+10800000);
   }
 
   function getTodayKey() {
-    const d = getServerDate();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return getServerDate().toISOString().slice(0,10);
   }
 
   function getTimeUntilTomorrow() {
     const now = getServerDate();
-    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
-    const ms = Math.max(0, next.getTime() - now.getTime());
+    const ms = 86400000-now.getTime()%86400000;
     const h = String(Math.floor(ms / 3600000)).padStart(2, '0');
     const m = String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0');
     const s = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
@@ -61,31 +59,6 @@
     return getDailyState().lastDate === getTodayKey();
   }
 
-  function pickWeightedSector() {
-    let r = Math.random() * TOTAL_WEIGHT;
-    for (let i = 0; i < SECTORS.length; i++) {
-      r -= SECTORS[i].weight;
-      if (r <= 0) return i;
-    }
-    return 0;
-  }
-
-  function pickNftForSector(sec) {
-    const cat = (window.CasinoNFTs && Array.isArray(window.CasinoNFTs.catalog))
-      ? window.CasinoNFTs.catalog.filter(n => !n.maxSupply && n.rarity !== 'limited' && !n.custom && !n.crafted && !n.upgradeBase)
-      : [];
-    if (!cat.length) return null;
-    if (sec.id === 'nft_jack') {
-      // 85% Абсолют JELTA, 15% just an egg
-      const div = cat.find(n => n.rarity === 'divine');
-      const secEgg = cat.find(n => n.rarity === 'secret');
-      if (div && secEgg) return Math.random() < 0.15 ? secEgg : div;
-      return div || secEgg || cat[cat.length - 1];
-    }
-    const pool = cat.filter(n => sec.rarities.includes(n.rarity));
-    if (!pool.length) return cat[0];
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
 
   // Sparkle particles painted directly on the festive wheel for rich glitter look
   const WHEEL_SPARKLES = Array.from({ length: 28 }, (_, i) => ({
@@ -282,16 +255,13 @@
     }
   }
 
-  function spinWheel() {
+  async function spinWheel() {
     if (spinning || isClaimedToday()) return;
 
-    // Lock today's spin immediately so reload mid-spin cannot re-spin
-    const d = getDailyState();
-    d.lastDate = getTodayKey();
-    d.streak = (Number(d.streak) || 0) + 1;
-    CasinoApp.saveState();
-
     spinning = true;
+    updateUI();
+    const round=await window.CasinoCloud?.trade({action:'round',game:'wheel'});
+    if(!round){spinning=false;updateUI();return}
     if (resultEl) {
       resultEl.classList.add('hidden');
       resultEl.innerHTML = '';
@@ -299,7 +269,7 @@
     updateUI();
     CasinoAudio.chip();
 
-    const winIdx = pickWeightedSector();
+    const winIdx = round.outcome;
     const sec = SECTORS[winIdx];
 
     // Pointer is at -Math.PI / 2 (top). Sector i center is at wheelAngle + (i + 0.5) * SLICE_ANGLE.
@@ -334,7 +304,7 @@
         requestAnimationFrame(frame);
       } else {
         spinning = false;
-        awardPrize(sec);
+        awardPrize(sec,round);
         updateUI();
       }
     }
@@ -342,10 +312,9 @@
     requestAnimationFrame(frame);
   }
 
-  function awardPrize(sec) {
+  function awardPrize(sec,round) {
     if (sec.type === 'eggs') {
-      CasinoApp.credit(sec.amount, false);
-      CasinoApp.recordGame('Новогоднее колесо', sec.desc, 0, sec.amount);
+      CasinoApp.recordGame('Новогоднее колесо', sec.desc, 0, sec.amount, true);
       CasinoAudio.winTier(sec.amount >= 2500 ? 15 : 35);
       CasinoApp.burstCrystals(sec.amount >= 2500 ? 45 : 26);
       CasinoApp.toast(`🎄 Новогоднее колесо: +${CasinoApp.formatNum(sec.amount)} золотых яиц!`, 'win');
@@ -362,23 +331,13 @@
       return;
     }
 
-    const nft = pickNftForSector(sec);
-    if (!nft) {
-      CasinoApp.credit(1000, false);
-      return;
-    }
-
-    const st = CasinoApp.getState();
-    if (!Array.isArray(st.nfts)) st.nfts = [];
-    const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-      ? window.CasinoNFTs.createNftInstance(nft.id)
-      : { uid: `${nft.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id: nft.id, serial: 1 + Math.floor(Math.random() * 10000) };
-    st.nfts.push(inst);
-    CasinoApp.saveState();
+    const inst=round.prize;
+    const nft=inst&&window.CasinoNFTs?.getNftDef(inst.id);
+    if(!nft)return;
     if (window.CasinoNFTs && window.CasinoNFTs.refreshAll) window.CasinoNFTs.refreshAll();
 
     const rarityLabel = (window.CasinoNFTs && window.CasinoNFTs.rarityLabels && window.CasinoNFTs.rarityLabels[nft.rarity]) || nft.rarity;
-    CasinoApp.recordGame('Новогоднее колесо', `NFT: ${nft.name}`, 0, nft.price);
+    CasinoApp.recordGame('Новогоднее колесо', `NFT: ${nft.name}`, 0, nft.price, true);
 
     const isBig = ['epic', 'legendary', 'mythic', 'immortal', 'divine', 'secret'].includes(nft.rarity);
     if (isBig) {
