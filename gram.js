@@ -106,7 +106,42 @@
     return { pnl, roePct: pnl / pos.margin * 100, gross, fee, breakEven };
   }
 
-  function openPosition(side) {
+  let busy=false,feed=null;
+  async function pricesFor(pos){
+    feed?.abort();
+    const controller=feed=new AbortController();
+    try{
+      const response=await fetch('https://jelta.makarminkov2010.workers.dev/api/trade',{
+        method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body:JSON.stringify({action:'gramFeed',id:pos.id,initData:window.Telegram.WebApp.initData})
+      });
+      if(!response.ok||!response.body)throw Error('Feed');
+      const reader=response.body.getReader(),decoder=new TextDecoder();
+      let pending='';
+      while(position===pos&&!controller.signal.aborted){
+        const {done,value}=await reader.read();
+        if(done)break;
+        const rows=(pending+decoder.decode(value,{stream:true})).split('\n');
+        pending=rows.pop();
+        for(const row of rows){
+          if(!row||position!==pos)continue;
+          const q=JSON.parse(row);
+          currentPrice=q.price;prices.push(currentPrice);
+          if(prices.length>MAX_POINTS)prices.shift();
+          updatePositionUI();showQuote();
+          if(gramPanelEl?.classList.contains('active'))drawChart();
+          if(q.done){if(!busy)closePosition();return}
+        }
+      }
+    }catch{}
+    if(!controller.signal.aborted&&position===pos){
+      priceDisplay.textContent='Обновляем цену…';
+      setTimeout(()=>{if(position===pos&&!controller.signal.aborted)pricesFor(pos)},3000);
+    }
+  }
+  async function openPosition(side) {
+    if(busy)return;
     if (position) {
       CasinoApp.toast('Сначала закройте текущую сделку!', 'error');
       return;
@@ -116,19 +151,18 @@
       CasinoApp.toast('Введите маржу (ставку)!', 'error');
       return;
     }
-    if (!CasinoApp.spend(margin)) {
-      CasinoApp.toast('Недостаточно яиц! 🥚', 'error');
-      return;
-    }
-
+    busy=true;
+    const receipt=await window.CasinoCloud?.trade({action:'round',game:'gramOpen',choice:{side,entry:currentPrice,leverage},bet:margin});
+    busy=false;
+    if(!receipt)return;
     CasinoAudio.chip();
-    const entry = currentPrice;
-    const liqMove = 1 / leverage;
-    const liqPrice = side === 'long'
-      ? entry * (1 - liqMove)
-      : entry * (1 + liqMove);
-
-    position = { side, margin, leverage, entry, liqPrice };
+    resumePosition(receipt.outcome.run);
+  }
+  function resumePosition(run){
+    const {side,entry,leverage,liqPrice}=run;
+    position=run;
+    currentPrice=entry;
+    pricesFor(run);
 
     CasinoApp.setGameActive('gram', true);
     posBar.classList.remove('hidden');
@@ -144,14 +178,18 @@
     CasinoApp.toast(`Открыт ${side.toUpperCase()} ×${leverage} на $GRAM по $${entry.toFixed(4)}!`);
   }
 
-  function closePosition() {
-    if (!position) return;
-    const returned = CasinoApp.fairRound(Math.max(0, position.margin + calcPnl(position,currentPrice).pnl));
-    const pnl = returned-position.margin, roePct = 100*pnl/position.margin;
-
-    if (returned > 0) {
-      CasinoApp.credit(returned, pnl > 0);
-    }
+  window.resumeGram=resumePosition;
+  async function closePosition() {
+    if(!position||busy)return;
+    busy=true;
+    const receipt=await window.CasinoCloud?.trade({action:'round',game:'gramClose',choice:position.id});
+    busy=false;
+    if(!receipt)return;
+    feed?.abort();
+    currentPrice=receipt.outcome.price;
+    if(receipt.outcome.liquidated){triggerLiquidation();return}
+    const returned=receipt.payout;
+    const pnl=returned-position.margin,roePct=100*pnl/position.margin;
 
     if (pnl > 0) {
       // Scale win celebration based on ROE%
@@ -167,7 +205,7 @@
       '$GRAM',
       `${position.side.toUpperCase()} ×${position.leverage} (${roePct >= 0 ? '+' : ''}${roePct.toFixed(1)}%)`,
       position.margin,
-      returned
+      returned,true
     );
 
     position = null;
@@ -184,7 +222,7 @@
     const lostMargin = position.margin;
     const posDesc = `${position.side.toUpperCase()} ×${position.leverage} — ЛИКВИДАЦИЯ`;
 
-    CasinoApp.recordGame('$GRAM', posDesc, lostMargin, 0);
+    CasinoApp.recordGame('$GRAM', posDesc, lostMargin, 0, true);
     CasinoAudio.liquidated();
 
     document.body.classList.remove('screen-shake');
@@ -241,6 +279,7 @@
   }
 
   function tickPrice() {
+    if(position||busy)return;
     // Symmetric Box-Muller-like noise with occasional volatility spike
     const u = (Math.random() + Math.random() + Math.random() - 1.5) * 0.011;
     let delta = Math.random() < 0.06 ? u * 2.1 : u;
@@ -260,20 +299,6 @@
     prices.push(currentPrice);
     if (prices.length > MAX_POINTS) prices.shift();
 
-
-    // Check active position PnL & Liquidation
-    if (position) {
-      const { pnl } = calcPnl(position, currentPrice);
-      const hitLiq =
-        pnl <= -position.margin ||
-        (position.side === 'long' && currentPrice <= position.liqPrice) ||
-        (position.side === 'short' && currentPrice >= position.liqPrice);
-      if (hitLiq) {
-        triggerLiquidation();
-      } else {
-        updatePositionUI();
-      }
-    }
 
     showQuote();
     if (!gramPanelEl || gramPanelEl.classList.contains('active')) {
