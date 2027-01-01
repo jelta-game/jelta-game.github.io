@@ -128,38 +128,6 @@
     }
   }
 
-  function rollOutcome() {
-    let r = Math.random() * 100;
-    for (const s of SYMBOLS) {
-      if (r < s.tripleProb) {
-        return { kind: 'triple', sym: s, mult: s.tripleMult, prob: s.tripleProb, reels: [s.id, s.id, s.id] };
-      }
-      r -= s.tripleProb;
-    }
-    for (const s of SYMBOLS) {
-      if (r < s.pairProb) {
-        const others = SYMBOLS.filter(x => x.id !== s.id);
-        const odd = others[Math.floor(Math.random() * others.length)].id;
-        const arr = [s.id, s.id, odd];
-        // Shuffle positions so pairs appear in any order!
-        for (let i = arr.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [arr[i], arr[j]] = [arr[j], arr[i]];
-        }
-        return { kind: 'pair', sym: s, mult: s.pairMult, prob: s.pairProb, reels: arr };
-      }
-      r -= s.pairProb;
-    }
-    // Losing spin: pick 3 completely distinct symbols so it never looks like a pair or triple!
-    const pool = [...SYMBOLS];
-    const picked = [];
-    for (let i = 0; i < 3; i++) {
-      const idx = Math.floor(Math.random() * pool.length);
-      picked.push(pool.splice(idx, 1)[0].id);
-    }
-    return { kind: 'lose', sym: null, mult: 0, prob: 52, reels: picked };
-  }
-
   if (fastToggle) {
     fastToggle.addEventListener('click', () => {
       CasinoAudio.chip();
@@ -181,14 +149,14 @@
     });
   });
 
-  function doSpin() {
+  async function doSpin() {
     if (spinning) return;
     const bet = Math.floor(Number(betInput.value) || 0);
     if (bet <= 0) {
       CasinoApp.toast('Введите корректную ставку', 'error');
       return;
     }
-    if (!CasinoApp.spend(bet)) {
+    if (bet>CasinoApp.getBalance()) {
       CasinoApp.toast('Недостаточно золотых яиц', 'error');
       return;
     }
@@ -202,7 +170,9 @@
       statusEl.textContent = 'БАРАБАНЫ КРУТЯТСЯ...';
     }
 
-    let outcome = rollOutcome();
+    const round=await window.CasinoCloud?.trade({action:'round',game:'slots',bet});
+    if(!round){spinning=false;spinBtn.disabled=false;CasinoApp.setGameActive('slots',false);if(statusEl)statusEl.textContent='Проверьте историю ставок';return}
+    const outcome=round.outcome;
 
     const cellH = 96;
     const stopTimes = document.documentElement.classList.contains('jlFast')?[220,330,450]:fastMode ? [460, 700, 950] : [900, 1450, 2000];
@@ -236,7 +206,7 @@
       currentReels = outcome.reels;
       renderStaticReels(currentReels);
 
-      const payout = outcome.mult > 0 ? CasinoApp.fairRound(bet * outcome.mult) : 0;
+      const payout = round.payout;
       const isProfit = outcome.mult >= 1;
 
       if (historyEl) {
@@ -248,7 +218,7 @@
       }
 
       if (payout > 0) {
-        CasinoApp.credit(payout, isProfit);
+        
         if (outcome.kind === 'triple') {
           if (cabinetEl) cabinetEl.classList.add(outcome.sym.id === 'seven' ? 'jackpot-flash' : 'win-flash');
           CasinoApp.celebrateWin(outcome.prob);
@@ -269,14 +239,14 @@
             statusEl.textContent = `2× ${outcome.sym.name} • ×${outcome.mult} (+${CasinoApp.formatNum(payout)} 🥚)`;
           }
         }
-        CasinoApp.recordGame('Слоты', `${outcome.kind === 'triple' ? '3×' : '2×'} ${outcome.sym.name} (×${outcome.mult})`, bet, payout);
+        CasinoApp.recordGame('Слоты', `${outcome.kind === 'triple' ? '3×' : '2×'} ${outcome.sym.name} (×${outcome.mult})`, bet, payout, true);
       } else {
         CasinoAudio.lose();
         if (statusEl) {
           statusEl.className = 'slot-status lose';
           statusEl.textContent = 'МИМО — ПОПРОБУЙТЕ ЕЩЁ РАЗ';
         }
-        CasinoApp.recordGame('Слоты', 'без совпадений', bet, 0);
+        CasinoApp.recordGame('Слоты', 'без совпадений', bet, 0, true);
       }
 
       spinning = false;
