@@ -416,6 +416,9 @@
     const state=CasinoApp.getState();
     localStorage.setItem('jelta_recovery_v1',JSON.stringify({playerId,shortId,reason,time:Date.now(),state}));
   }
+  function normalizeServerSave(save){
+    return {lastNyDepositAt:0,...save,deposits:Object.values(save.deposits||{}).filter(Boolean)};
+  }
   async function versionForSave(url) {
     const state = CasinoApp.getState();
     if (playerVersion?.url === url && playerVersion.net === (state.duelNet || 0)) return playerVersion.tag;
@@ -434,10 +437,11 @@
     if(player && (cloudBase!==stamp(player)||(player.fullSave.transferSeq||0)!==(state.transferSeq||0)||
         (player.fullSave.duelNet||0)!==(state.duelNet||0))){
       checkpoint('conflict');
-      CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
+      CasinoApp.applyRemoteState(normalizeServerSave(player.fullSave),player.updatedAt);
       rememberBase(player);
       // The local checkpoint was written before adopting the newer server state.
       hasPendingLocalSync=false;
+      try{localStorage.removeItem(DIRTY_SAVE_KEY)}catch{}
       CasinoApp.toast('Загружена новая версия сервера. Предыдущая сохранена на устройстве.');
       return null;
     }
@@ -654,7 +658,7 @@
       if(isStartup&&data.minesRun)window.resumeMines?.(data.minesRun);
       if(isStartup&&data.gramRun)window.resumeGram?.(data.gramRun);
       if (shouldAdoptCloud) {
-        const merged = { deposits:[],lastNyDepositAt:0,...data.fullSave };
+        const merged = normalizeServerSave(data.fullSave);
         // Respect manual top-level balance/peakBalance edits in Firebase Console if present
         if (typeof data.balance === 'number' && data.balance !== merged.balance) {
           merged.balance = data.balance;
@@ -2546,7 +2550,7 @@
       const res=round?null:await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(14000)});
       const player=round?data.player:res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
-      CasinoApp.applyRemoteState({deposits:[],lastNyDepositAt:0,...player.fullSave},player.updatedAt);
+      CasinoApp.applyRemoteState(normalizeServerSave(player.fullSave),player.updatedAt);
       rememberBase(player);
       if(round){
         if(request.stake||request.game==='crashEnd')try{window.CasinoNFTs?.refreshAll()}catch{}
