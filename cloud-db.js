@@ -650,8 +650,11 @@
       const tag=res.headers.get('etag');
       playerVersion=tag?{url:profileUrl,tag,net:data.fullSave.duelNet||0}:null;
       rememberBase(data);
+      if(isStartup&&data.crashRun)window.CasinoEggCrash?.recover(data.crashRun);
+      if(isStartup&&data.minesRun)window.resumeMines?.(data.minesRun);
+      if(isStartup&&data.gramRun)window.resumeGram?.(data.gramRun);
       if (shouldAdoptCloud) {
-        const merged = { ...data.fullSave };
+        const merged = { deposits:[],lastNyDepositAt:0,...data.fullSave };
         // Respect manual top-level balance/peakBalance edits in Firebase Console if present
         if (typeof data.balance === 'number' && data.balance !== merged.balance) {
           merged.balance = data.balance;
@@ -2543,9 +2546,12 @@
       const res=round?null:await window.jeltaData(cleanBaseUrl()+'/players/'+encodeURIComponent(playerId)+'.json',{cache:'no-store',signal:window.jeltaTimeout(14000)});
       const player=round?data.player:res.ok?await res.json():null;
       if(player?.id!==playerId||!player.fullSave||player.fullSave.transferSeq<data.seq||!player.fullSave.transferSeq)throw Error('Refresh');
-      CasinoApp.applyRemoteState(player.fullSave,player.updatedAt);
+      CasinoApp.applyRemoteState({deposits:[],lastNyDepositAt:0,...player.fullSave},player.updatedAt);
       rememberBase(player);
-      if(round)return data;
+      if(round){
+        if(request.stake||request.game==='crashEnd')try{window.CasinoNFTs?.refreshAll()}catch{}
+        return data;
+      }
       if(data.offer)notifyGameEvent('offer',data.offer.to,data.offer.id);
       if(data.mail)notifyGameEvent('mail',data.mail.to,data.mail.txId);
       window.CasinoNFTs?.refreshAll();
@@ -2566,6 +2572,7 @@
   window.CasinoCloud = {
     refreshJtaMail:()=>fetchMail(false,{full:true}),
     trade,
+    crashWait:id=>serverCall('trade',{action:'crashWait',id},24000),
     notifyGameEvent,
     openPlayerProfile: openPublicPlayerProfile,
     now: serverNow,
