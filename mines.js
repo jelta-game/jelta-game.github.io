@@ -55,11 +55,12 @@
     }
   }
 
-  function generateMines() {
-    rawSet.clear();
-    while (rawSet.size < mineCount) {
-      rawSet.add(Math.floor(Math.random() * TOTAL));
-    }
+  let runId=null,pending=false;
+  async function submit(game,choice,bet){
+    if(pending)return;
+    pending=true;
+    try{return await window.CasinoCloud?.trade({action:'round',game,choice,bet})}
+    finally{pending=false}
   }
 
   // Clean broken egg lying flat (no frying pan)
@@ -76,8 +77,12 @@
     </svg>
   `;
 
-  function handleTileClick(idx, tileEl) {
-    if (!active || revealed.has(idx)) return;
+  async function handleTileClick(idx, tileEl) {
+    if (!active||pending||revealed.has(idx)) return;
+    tileEl.disabled=true;
+    const round=await submit('minesTile',{id:runId,idx});
+    if(!round){tileEl.disabled=false;return}
+    rawSet=new Set(round.outcome.raw||[]);
 
     if (rawSet.has(idx)) {
       // SPLAT! Raw egg!
@@ -86,7 +91,7 @@
       tileEl.innerHTML = BROKEN_EGG_SVG;
       CasinoAudio.lose();
       revealAll(idx);
-      CasinoApp.recordGame('Мины', `сырое яйцо (${mineCount} мин)`, currentBet, 0);
+      CasinoApp.recordGame('Мины', `сырое яйцо (${mineCount} мин)`, currentBet, 0, true);
       CasinoApp.toast('Сырое яйцо растеклось! Ставка сгорела.', 'error');
       hintEl.textContent = 'Попалось сырое яйцо — оно растеклось. Попробуйте снова.';
       endRoundUI();
@@ -104,7 +109,7 @@
 
     // Auto-cashout if all safe eggs peeled
     if (revealed.size >= TOTAL - mineCount) {
-      cashout();
+      cashout(round);
     }
   }
 
@@ -130,37 +135,39 @@
     document.querySelectorAll('#minesPresets .btn-preset').forEach(b => b.disabled = false);
   }
 
-  function cashout() {
-    if (!active || revealed.size === 0) return;
-    const mult = calcMultiplier(revealed.size, mineCount);
-    const payout = CasinoApp.fairRound(currentBet * mult);
+  async function cashout(completed) {
+    if(!active||!revealed.size||pending)return;
+    const round=completed?.outcome?completed:await submit('minesTake',{id:runId});
+    if(!round)return;
+    rawSet=new Set(round.outcome.raw);
+    const mult=calcMultiplier(revealed.size,mineCount);
+    const payout=round.payout;
     const winProbPct = (RTP / mult) * 100;
 
     active = false;
     revealAll(-1);
-    CasinoApp.credit(payout, true);
     CasinoApp.celebrateWin(winProbPct);
-    CasinoApp.recordGame('Мины', `${revealed.size} яиц (×${mult.toFixed(2)})`, currentBet, payout);
+    CasinoApp.recordGame('Мины', `${revealed.size} яиц (×${mult.toFixed(2)})`, currentBet, payout, true);
     CasinoApp.toast(`Мины: забрано +${CasinoApp.formatNum(payout)} золотых яиц (×${mult.toFixed(2)})`, 'win');
     hintEl.textContent = `Выигрыш забран: +${CasinoApp.formatNum(payout)} золотых яиц.`;
     endRoundUI();
   }
 
-  startBtn.addEventListener('click', () => {
+  startBtn.addEventListener('click', async () => {
     if (active) return;
     const bet = Math.floor(Number(betInput.value) || 0);
     if (bet <= 0) {
       CasinoApp.toast('Введите корректную ставку', 'error');
       return;
     }
-    if (!CasinoApp.spend(bet)) {
-      CasinoApp.toast('Недостаточно золотых яиц', 'error');
-      return;
-    }
-
-    currentBet = bet;
-    revealed.clear();
-    generateMines();
+    if(pending)return;
+    const round=await submit('minesStart',mineCount,bet);
+    if(round)resumeBoard(round.outcome.run);
+  });
+  function resumeBoard(run){
+    runId=run.id;mineCount=run.mines;currentBet=run.bet;
+    rawSet.clear();
+    revealed=new Set(run.opened||[]);
     active = true;
     CasinoApp.setGameActive('mines', true);
 
@@ -169,10 +176,14 @@
     betInput.disabled = true;
     document.querySelectorAll('#minesPresets .btn-preset').forEach(b => b.disabled = true);
     hintEl.textContent = 'Нажимайте на яйца, чтобы очистить их.';
-    CasinoAudio.chip();
     buildBoard();
+    for(const idx of revealed){
+      const tile=gridEl.children[idx];
+      tile.disabled=true;tile.classList.add('safe');tile.textContent='✨';
+    }
     updateControlsUI();
-  });
+  }
+  window.resumeMines=resumeBoard;
 
   cashoutBtn.addEventListener('click', cashout);
 
