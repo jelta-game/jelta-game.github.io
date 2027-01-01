@@ -73,14 +73,14 @@
     el.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
   }
 
-  rollBtn.addEventListener('click', () => {
+  rollBtn.addEventListener('click', async () => {
     if (rolling) return;
     const bet = Math.floor(Number(betInput.value) || 0);
     if (bet <= 0) {
       CasinoApp.toast('Введите корректную ставку!', 'error');
       return;
     }
-    if (!CasinoApp.spend(bet)) {
+    if (bet > CasinoApp.getBalance()) {
       CasinoApp.toast('Недостаточно яиц! 🥚', 'error');
       return;
     }
@@ -93,8 +93,9 @@
     CasinoAudio.diceShake();
 
     const mode = MODES[currentMode];
-    let d1 = 1 + Math.floor(Math.random() * 6);
-    let d2 = 1 + Math.floor(Math.random() * 6);
+    const round=await window.CasinoCloud?.trade({action:'round',game:'dice',choice:currentMode,bet});
+    if(!round){rolling=false;rollBtn.disabled=false;CasinoApp.setGameActive('dice',false);outcomeEl.textContent='Проверьте историю ставок';return}
+    const [d1,d2]=round.outcome;
 
     spinCount += 2;
 
@@ -114,7 +115,7 @@
       CasinoAudio.tick();
       const sum = d1 + d2;
       const isWin = mode.check(d1, d2);
-      const payout = isWin ? CasinoApp.fairRound(bet * mode.mult) : 0;
+      const payout = round.payout;
 
       sumNumEl.textContent = `${sum} (${d1}+${d2})`;
 
@@ -125,7 +126,7 @@
       while (historyEl.children.length > 8) historyEl.lastElementChild.remove();
 
       if (isWin) {
-        CasinoApp.credit(payout, true);
+        // The server committed the payout before returning the result.
         CasinoApp.celebrateWin(mode.chanceNum);
         outcomeEl.className = 'dice-outcome-text win';
         outcomeEl.textContent = `Победа (${mode.label})! +${CasinoApp.formatNum(payout)} яиц`;
@@ -136,7 +137,7 @@
         outcomeEl.textContent = `Не повезло (${mode.label})`;
       }
 
-      CasinoApp.recordGame('Кубики', `${d1}+${d2}=${sum} (${mode.label})`, bet, payout);
+      CasinoApp.recordGame('Кубики', `${d1}+${d2}=${sum} (${mode.label})`, bet, payout, true);
       rolling = false;
       CasinoApp.setGameActive('dice', false);
       rollBtn.disabled = false;
