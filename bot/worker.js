@@ -891,7 +891,7 @@ function groupRanking(board, bans, promos, defs, me) {
   const rows = [];
   for (const p of asList(board)) {
     const sid = Number(p.shortId);
-    if (!Number.isSafeInteger(sid) || sid < 1 || p.hidden || (sid===716 && sid!==me) || [546,195,312].includes(sid)
+    if (!Number.isSafeInteger(sid) || sid < 1 || p.deletedAt || (sid===716 ? me!==716 : p.hidden) || [546,195,312].includes(sid)
         || bans?.[sid] === true || typeof p.balance !== 'number') continue;
     const items = p.ownedNfts ?? p.fullSave?.nfts;
     if (sid !== me && Date.now() - (p.createdAt || p.updatedAt || Date.now()) >= 3600000
@@ -921,7 +921,8 @@ async function groupHold(link, claim, update, env) {
   const st = p?.fullSave;
   if (claim && p?.duelLock?.until>Date.now()) return 'Сейчас идёт дуэль. Повтори /claim чуть позже.';
   if (!st || p.id !== link.playerId || Number(p.shortId)!==sid || bans?.[sid] === true
-      || [546,195,312].includes(sid) || Number(card.data?.shortId)!==sid || card.data.hidden)
+      || [546,195,312].includes(sid) || Number(card.data?.shortId)!==sid || card.data.deletedAt
+      || p.banned || p.revoked || p.deletedAt || (sid===716 ? update.message.from.id!==ADMIN_USER_ID : card.data.hidden))
     return 'Не удалось подтвердить профиль. Открой игру и обнови данные.';
   const defs = groupCatalog(custom);
   const now = Date.now();
@@ -957,6 +958,7 @@ async function groupHold(link, claim, update, env) {
     ...asList(st.gameHistory)].slice(0,100);
   st.updatedAt = now;
   st.saveRev = Math.max(money(st.saveRev),money(p.saveRev))+1;
+  st.transferSeq = money(st.transferSeq)+1;
   Object.assign(p,{balance:st.balance,peakBalance:st.peakBalance,updatedAt:now,saveRev:st.saveRev,lastHoldUpdate:update.update_id});
   if (!await groupWrite(path,p,tag)) return 'Сохранение изменилось или запись отклонена. Проверь /hold и повтори команду.';
   // A stale leaderboard must never undo a successful payment or overwrite a newer transfer.
@@ -1001,7 +1003,7 @@ async function groupAnswer(cmd,update,verified,env) {
     if (String(link?.tgId)!==id || !/^[a-z0-9_-]{1,128}$/i.test(link?.playerId||'')) return hint;
     me = Number(link.shortId);
     const rev = await groupRead('tg_links_by_pid/'+link.playerId);
-    if (!Number.isSafeInteger(me) || me<=0 || String(rev?.tgId)!==id || Number(rev.shortId)!==me) return hint;
+    if (!Number.isSafeInteger(me) || me<=0 || (me===716 && msg.from.id!==ADMIN_USER_ID) || String(rev?.tgId)!==id || Number(rev.shortId)!==me) return hint;
     if (cmd==='hold'||cmd==='claim') return groupHold(link,cmd==='claim',update,env);
   }
   if (me===716 && cmd==='rank') return 'Профиль основателя показывается отдельно, вне топа.';
