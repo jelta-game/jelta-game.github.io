@@ -566,13 +566,14 @@
 
     isPulling = true;
     let appliedRemote = false;
+    let pendingRuns;
     try {
       const stCheck = CasinoApp.getState();
       const localTsCheck = Number(stCheck.updatedAt) || 0;
       // Lightweight 13-byte timestamp check on background polls so we don't redownload fullSave (~50-100KB) when unchanged
       if(!isStartup&&Object.hasOwn(opts,'remoteTs')){
         if(!(Number(opts.remoteTs)>localTsCheck))return false;
-      }else if (!isStartup) {
+      }else if (!isStartup&&!opts.afterTradeConflict) {
         const tsRes = await window.jeltaData(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}/updatedAt.json`, { cache: 'no-store' });
         if (!tsRes.ok) return false;
         const remoteTs = Number(await tsRes.json()) || 0;
@@ -646,7 +647,8 @@
       const shouldAdoptCloud=!canResumeLocal&&(conflict||paymentChanged||Boolean(data.fullSave)&&!localHasUnsyncedAdvance&&(
         (data.fullSave.duelNet || 0) !== (st.duelNet || 0) ||
         (isStartup&&(profileChanged||localIsEmpty||!bootHadDirtyLocal||localTs===0||cloudHasMoreProgress||cloudTs>localTs+1500))||
-        (!isStartup && ((cloudRev > 0 && localRevNow > 0) ? (cloudRev > localRevNow) : (cloudTs > localTs + 2500)))
+            (!isStartup && (opts.afterTradeConflict&&cloudBase!==stamp(data)||
+              ((cloudRev > 0 && localRevNow > 0) ? (cloudRev > localRevNow) : (cloudTs > localTs + 2500))))
       ));
 
       if (!isStartup&&!shouldAdoptCloud)return false;
@@ -654,9 +656,7 @@
       const tag=res.headers.get('etag');
       playerVersion=tag?{url:profileUrl,tag,net:data.fullSave.duelNet||0}:null;
       rememberBase(data);
-      if(isStartup&&data.crashRun)window.CasinoEggCrash?.recover(data.crashRun);
-      if(isStartup&&data.minesRun)window.resumeMines?.(data.minesRun);
-      if(isStartup&&data.gramRun)window.resumeGram?.(data.gramRun);
+      pendingRuns=data;
       if (shouldAdoptCloud) {
         const merged = normalizeServerSave(data.fullSave);
         // Respect manual top-level balance/peakBalance edits in Firebase Console if present
@@ -694,6 +694,12 @@
       // Only a verified startSession may restart a failed initial load.
     } finally {
       isPulling = false;
+    }
+    if(isStartup&&initialPullDone&&pendingRuns){
+      const {crashRun,minesRun,gramRun}=pendingRuns;
+      if(crashRun)window.CasinoEggCrash?.recover(crashRun);
+      if(minesRun)window.resumeMines?.(minesRun);
+      if(gramRun)window.resumeGram?.(gramRun);
     }
     return appliedRemote;
   }
@@ -1442,7 +1448,7 @@
         sent=sent||saved.fullSave.gameHistory?.some(op=>op.duelId===txId);
         if(uncertain&&!sent)throw Error('Check receipt');
         if(sent||saved.fullSave.transferSeq!==(st.transferSeq||undefined)){
-          CasinoApp.applyRemoteState(saved.fullSave,saved.updatedAt);
+          CasinoApp.applyRemoteState(normalizeServerSave(saved.fullSave),saved.updatedAt);
           rememberBase(saved);
           window.CasinoNFTs?.refreshAll();
         }
@@ -2564,6 +2570,10 @@
     }catch(error){
       if([400,403,404,409].includes(error.status)){
         if(incoming)return;
+        if(error.status===409){
+          transferring=false;
+          await pullFromCloud({afterTradeConflict:true});
+        }
         CasinoApp.toast(error.status===403?'Проверь вход в Telegram и доступ к торговле.':'Условия сделки изменились. Обнови список и проверь баланс.','error');
         return;
       }
