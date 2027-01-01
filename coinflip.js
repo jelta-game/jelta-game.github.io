@@ -194,7 +194,7 @@
     });
   });
 
-  flipBtn.addEventListener('click', () => {
+  flipBtn.addEventListener('click', async () => {
     if (flipping) return;
 
     let stakedNfts = [];
@@ -234,7 +234,7 @@
         CasinoApp.toast('Введите корректную ставку!', 'error');
         return;
       }
-      if (!CasinoApp.spend(bet)) {
+      if (bet > CasinoApp.getBalance()) {
         CasinoApp.toast('Недостаточно золотых яиц!', 'error');
         return;
       }
@@ -249,13 +249,16 @@
 
     const isNftRound = stakedNfts.length > 0;
     let isWin = false;
+    let serverPayout=0;
     let resultSide = 'yolk';
     if (isNftRound) {
 
       isWin = Math.random() < 0.5;
       resultSide = isWin ? chosenSide : (chosenSide === 'yolk' ? 'white' : 'yolk');
     } else {
-      resultSide = Math.random() < 0.5 ? 'yolk' : 'white';
+      const round=await window.CasinoCloud?.trade({action:'round',game:'coin',choice:chosenSide,bet});
+      if(!round){flipping=false;flipBtn.disabled=false;CasinoApp.setGameActive('coinflip',false);statusEl.textContent='Проверьте историю ставок';return}
+      serverPayout=round.payout;resultSide=round.outcome;
       isWin = resultSide === chosenSide;
     }
 
@@ -307,9 +310,9 @@
         CasinoApp.recordGame('Желток и Белок (NFT)', `${label} • ${sideRu} (${isWin ? '×2 NFT' : 'мимо'})`, bet, payoutVal);
         renderNftPicker();
       } else {
-        const payout = isWin ? Math.floor(bet * MULT) : 0;
+        const payout = serverPayout;
         if (isWin) {
-          CasinoApp.credit(payout, true);
+          // The server committed the payout before returning the result.
           CasinoApp.celebrateWin(50);
           statusEl.className = 'slot-status win';
           statusEl.textContent = `ВЫПАЛ ${sideRu.toUpperCase()}! +${CasinoApp.formatNum(payout)} 🥚`;
@@ -319,7 +322,7 @@
           statusEl.className = 'slot-status lose';
           statusEl.textContent = `ВЫПАЛ ${sideRu.toUpperCase()} — МИМО!`;
         }
-        CasinoApp.recordGame('Желток и Белок', `${sideRu} (${isWin ? '×2' : 'мимо'})`, bet, payout);
+        CasinoApp.recordGame('Желток и Белок', `${sideRu} (${isWin ? '×2' : 'мимо'})`, bet, payout, true);
       }
 
       flipping = false;
