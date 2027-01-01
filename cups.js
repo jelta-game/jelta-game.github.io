@@ -195,7 +195,7 @@
         CasinoApp.toast('Введите корректную ставку!', 'error');
         return;
       }
-      if (!CasinoApp.spend(bet)) {
+      if (bet > CasinoApp.getBalance()) {
         CasinoApp.toast('Недостаточно золотых яиц!', 'error');
         return;
       }
@@ -226,13 +226,14 @@
   });
 
   slots.forEach((slotEl, idx) => {
-    slotEl.addEventListener('click', () => {
+    slotEl.addEventListener('click', async () => {
       if (phase !== 'picking') return;
       phase = 'idle';
       slots.forEach(s => s.classList.remove('pickable'));
 
       const isNftRound = stakedNfts.length > 0;
       let isWin = false;
+      let serverPayout=0;
       let winIdx = 0;
       if (isNftRound) {
 
@@ -245,7 +246,11 @@
         }
       } else {
 
-        winIdx = Math.floor(Math.random() * 3);
+        phase='settling';
+        const round=await window.CasinoCloud?.trade({action:'round',game:'cups',choice:idx,bet:currentBet});
+        phase='idle';
+        if(!round){playBtn.disabled=false;CasinoApp.setGameActive('cups',false);setStatus('Проверьте историю ставок');return}
+        serverPayout=round.payout;winIdx=round.outcome;
         isWin = idx === winIdx;
       }
 
@@ -293,13 +298,13 @@
         stakedNfts = [];
         renderNftPicker();
       } else {
-        const payout = isWin ? Math.floor(currentBet * MULT) : 0;
+        const payout = serverPayout;
         pill.textContent = isWin ? `×${MULT}` : 'Мимо';
         historyEl?.prepend(pill);
         while (historyEl && historyEl.children.length > 10) historyEl.lastElementChild.remove();
 
         if (isWin) {
-          CasinoApp.credit(payout, true);
+          // The server committed the payout before returning the result.
           CasinoApp.celebrateWin(33.3);
           setStatus(`УГАДАЛИ! +${CasinoApp.formatNum(payout)} 🥚 (×${MULT})`, 'win');
           CasinoApp.toast(`Напёрстки: победа +${CasinoApp.formatNum(payout)} 🥚!`, 'win');
@@ -308,7 +313,7 @@
           CasinoAudio.lose();
           setStatus(`МИМО! Золотое яйцо было под #${winIdx + 1}`, 'lose');
         }
-        CasinoApp.recordGame('Напёрстки', isWin ? `×${MULT} (угадал)` : 'мимо', currentBet, payout);
+        CasinoApp.recordGame('Напёрстки', isWin ? `×${MULT} (угадал)` : 'мимо', currentBet, payout, true);
       }
 
       CasinoApp.setGameActive('cups', false);
