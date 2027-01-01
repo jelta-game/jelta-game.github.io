@@ -251,6 +251,7 @@
   }
 
   function updateBetSummary() {
+    if(['starting','settling','resume'].includes(phase))return;
     const { coinStake, total } = getPendingStake();
     if (pctLabel) pctLabel.textContent = `${betPct}%`;
     if (eggsAmountLabel) eggsAmountLabel.textContent = CasinoApp.formatNum(coinStake);
@@ -607,7 +608,25 @@
     }
   }
 
-  function startRun() {
+  let runId=null;
+  function recover(run){
+    if(!run?.id||runId||phase==='running')return;
+    runId=run.id;activeStake=run.bet;phase='resume';
+    actionBtn.disabled=false;actionBtn.textContent='ПОЛУЧИТЬ РЕЗУЛЬТАТ';
+    if(statusEl)statusEl.textContent='Есть незавершённая ставка. Нажми, чтобы проверить результат.';
+  }
+  async function watchRun(id){
+    try{
+      while(phase==='running'&&runId===id){
+        const result=await CasinoCloud.crashWait(id);
+        if(result.done){if(runId===id&&phase==='running')cashOut();return}
+      }
+    }catch{
+      if(runId===id&&phase==='running'&&statusEl)statusEl.textContent='Связь прервалась. Нажми «Забрать» для проверки.';
+    }
+  }
+  async function startRun() {
+    if(phase==='starting'||phase==='settling')return;
     if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
     if (watchBtn) watchBtn.classList.add('hidden');
     const { coinStake, nftItems, total } = getPendingStake();
@@ -615,24 +634,18 @@
       CasinoApp.toast('Выберите ставку ползунком или NFT яйца', 'error');
       return;
     }
-    if (coinStake > 0 && !CasinoApp.spend(coinStake)) {
-      CasinoApp.toast('Недостаточно золотых яиц', 'error');
-      return;
-    }
-    if (nftItems.length > 0) {
-      const st = CasinoApp.getState();
-      const removeSet = new Set(nftItems.map(x => x.uid));
-      st.nfts = st.nfts.filter(x => !removeSet.has(x.uid));
-      st.profile.pinnedNfts = st.profile.pinnedNfts.filter(u => !removeSet.has(u));
-      selectedNftUids.clear();
-      CasinoApp.saveState();
-      window.CasinoNFTs?.refreshAll();
-    }
-
-
+    const autoInput = document.getElementById('crashAutoCashoutInput');
+    const requested=Number(autoInput?.value);
+    const lockedAutoTarget=requested>=1.05?Math.min(requested,250):250;
+    phase='starting';actionBtn.disabled=true;
+    const stake={items:nftItems.map(n=>n.uid),coins:coinStake,quote:total,target:lockedAutoTarget};
+    const round=await window.CasinoCloud?.trade({action:'round',game:'crashStart',stake});
+    actionBtn.disabled=false;
+    if(!round){phase='idle';return}
+    runId=round.outcome.id;
+    selectedNftUids.clear();
     activeStake = total;
-    // Pr(reaching x) = 1/x, including an automatic exit at the cap.
-    crashPoint = 1 / (1 - Math.random());
+    crashPoint = Infinity;
 
     phase = 'running';
     CasinoApp.setGameActive('eggcrash', true);
@@ -647,8 +660,6 @@
     crashAnimT = 0;
     sparks.length = 0;
 
-    const autoInput = document.getElementById('crashAutoCashoutInput');
-    const lockedAutoTarget = Math.max(0, Number(autoInput?.value) || 0);
     if (autoInput) autoInput.disabled = true;
 
     if (pctSlider) pctSlider.disabled = true;
@@ -680,17 +691,7 @@
         });
       }
 
-      const target = lockedAutoTarget >= 1.05 ? Math.min(250,lockedAutoTarget) : 250;
-      if (currentMult >= target && target <= crashPoint) {
-        currentMult = target;
-        cashOut();
-        return;
-      }
-      if (currentMult > crashPoint) {
-        currentMult = crashPoint;
-        triggerCrash();
-        return;
-      }
+      if(currentMult>=lockedAutoTarget){currentMult=lockedAutoTarget;cashOut();return}
 
       const curVal = Math.round(activeStake * currentMult);
       if (multEl) {
@@ -704,6 +705,7 @@
     }
 
     animFrame = requestAnimationFrame(tick);
+    watchRun(runId);
   }
 
   function triggerCrash() {
@@ -721,7 +723,7 @@
       statusEl.textContent = `ЯЙЦО РАЗБИЛОСЬ НА ×${crashPoint.toFixed(2)}!`;
     }
     pushCrashHistory(crashPoint, false);
-    CasinoApp.recordGame('Яйцо-краш', `разбилось на ×${crashPoint.toFixed(2)}`, activeStake, 0);
+    CasinoApp.recordGame('Яйцо-краш', `разбилось на ×${crashPoint.toFixed(2)}`, activeStake, 0, true);
     CasinoApp.toast(`Яйцо разбилось на ×${crashPoint.toFixed(2)}`, 'error');
 
     if (pctSlider) pctSlider.disabled = false;
@@ -743,36 +745,34 @@
     animFrame = requestAnimationFrame(animBreak);
   }
 
-  function cashOut() {
-    if (phase !== 'running') return;
-    phase = 'cashed';
-    CasinoApp.setGameActive('eggcrash', false);
-    cashedAtMult = currentMult;
-    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
-
-    const winVal = CasinoApp.fairRound(activeStake * currentMult);
-    const prize = convertValueToPrize(winVal);
-
-    if (prize.nft) {
-      const st = CasinoApp.getState();
-      const inst = (window.CasinoNFTs && window.CasinoNFTs.createNftInstance)
-        ? window.CasinoNFTs.createNftInstance(prize.nft.id)
-        : { uid: `${prize.nft.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, id: prize.nft.id, serial: 1 + Math.floor(Math.random() * 10000) };
-      st.nfts.push(inst);
-      CasinoApp.saveState();
-      if (prize.eggs > 0) CasinoApp.credit(prize.eggs, true);
-      window.CasinoNFTs?.refreshAll();
+  async function cashOut() {
+    if(!runId||!['running','resume'].includes(phase))return;
+    phase='settling';actionBtn.disabled=true;
+    if(animFrame){cancelAnimationFrame(animFrame);animFrame=null}
+    if(statusEl)statusEl.textContent='Проверяем результат…';
+    const result=await window.CasinoCloud?.trade({action:'round',game:'crashEnd',choice:runId});
+    actionBtn.disabled=false;
+    if(!result){
+      phase='resume';actionBtn.textContent='ПРОВЕРИТЬ РЕЗУЛЬТАТ';
+      CasinoApp.setGameActive('eggcrash',false);return;
+    }
+    runId=null;crashPoint=result.outcome.point;
+    if(!result.win){currentMult=crashPoint;triggerCrash();return}
+    phase='cashed';CasinoApp.setGameActive('eggcrash',false);
+    currentMult=cashedAtMult=result.outcome.mult;
+    const winVal=result.payout;
+    const prize={eggs:result.outcome.gold,nft:result.prize&&window.CasinoNFTs?.getNftDef(result.prize.id)};
+    if(prize.nft){
       CasinoApp.toast(`Забрано на ×${currentMult.toFixed(2)}: NFT «${prize.nft.name}»${prize.eggs > 0 ? ' + ' + CasinoApp.formatNum(prize.eggs) + ' 🥚' : ''}!`, 'win');
       setTimeout(() => window.CasinoNFTs?.openHoloInspector(prize.nft), 350);
     } else {
-      CasinoApp.credit(prize.eggs, true);
       CasinoApp.toast(`Забрано на ×${currentMult.toFixed(2)}: +${CasinoApp.formatNum(prize.eggs)} золотых яиц!`, 'win');
     }
 
     const effChance = Math.min(99, 99 / currentMult);
     CasinoApp.celebrateWin(effChance);
     pushCrashHistory(currentMult, true);
-    CasinoApp.recordGame('Яйцо-краш', `забрано на ×${currentMult.toFixed(2)}`, activeStake, winVal);
+    CasinoApp.recordGame('Яйцо-краш', `забрано на ×${currentMult.toFixed(2)}`, activeStake, winVal, true);
 
     if (multEl) {
       multEl.style.color = '#4ADE80';
@@ -857,7 +857,7 @@
   }
 
   actionBtn.addEventListener('click', () => {
-    if (phase === 'running') cashOut();
+    if (phase === 'running'||phase==='resume') cashOut();
     else startRun();
   });
 
@@ -888,6 +888,7 @@
   });
 
   window.CasinoEggCrash = {
+    recover,
     refresh: () => {
       renderNftPicker();
       updateBetSummary();
