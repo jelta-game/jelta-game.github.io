@@ -444,6 +444,17 @@
     return tag;
   }
 
+  // A delta is valid only for the exact ETag acknowledged by the server.
+  let sentBase=null,legacySave=false,saveFailures=0;
+  function compactPlayer(player,tag){
+    if(!sentBase||sentBase.tag!==tag||sentBase.id!==player.id)return player;
+    const {fullSave,...base}=player,changes={},remove=[];
+    for(const [k,v] of Object.entries(fullSave)){
+      if(JSON.stringify(v)!==JSON.stringify(sentBase.fullSave[k]))changes[k]=v;
+    }
+    for(const k of Object.keys(sentBase.fullSave))if(!Object.hasOwn(fullSave,k))remove.push(k);
+    return {base,changes,remove};
+  }
   async function syncNow(opts = {}) {
     if(!linked||transferring||localStorage.getItem('jelta_last_tg_id_v1')!==tgId)return false;
     if (!initialPullDone) {
@@ -467,22 +478,34 @@
       const net = CasinoApp.getState().duelNet || 0;
       saveStage='подготовка профиля';
       const payload=buildPlayerPayload();
-      const playerBody = JSON.stringify(sanitizeFirebaseKeys(payload));
+      const fullBody=JSON.stringify(sanitizeFirebaseKeys(payload));
+      const frozen=JSON.parse(fullBody);
+      const bundle={format:'compact-v1',player:compactPlayer(frozen,tag)};
+      try{bundle.card=sanitizeFirebaseKeys(buildLeaderboardPayload())}catch{}
+      let playerBody=legacySave?fullBody:JSON.stringify(bundle);
+      const compact=!legacySave&&playerBody.length<2600000;
+      if(!compact)playerBody=fullBody;
       // Browsers silently reject fetch({ keepalive: true }) when body > 64KB! Only enable keepalive for <60KB payloads.
       const useKeepalivePlayer=!!opts.keepalive&&new Blob([playerBody]).size<60000;
       saveStage='запись профиля';
-      const pRes = await window.jeltaData(url, {
+      let pRes = await window.jeltaData(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'If-Match':tag, 'X-Firebase-ETag':'true' },
           keepalive: useKeepalivePlayer,signal:window.jeltaTimeout(18000),
           body: playerBody
         });
+      if(compact&&[400,413].includes(pRes.status)){
+        legacySave=true;
+        pRes=await window.jeltaData(url,{method:'PUT',headers:{'If-Match':tag},body:fullBody,signal:window.jeltaTimeout(18000)});
+      }
       saveStatus=pRes.status;
       const newTag = pRes.headers.get('etag');
       playerVersion = pRes.ok && newTag ? {url,tag:newTag,net} : null;
       if (pRes.ok) {
         rememberBase(payload);
-        try{
+        saveFailures=0;
+        sentBase=newTag?{tag:newTag,id:frozen.id,fullSave:frozen.fullSave}:null;
+        if(!compact||legacySave||!bundle.card)try{
         const lbBody=JSON.stringify(sanitizeFirebaseKeys(buildLeaderboardPayload()));
         window.jeltaData(`${cleanBaseUrl()}/leaderboard/${shortId}.json?print=silent`, {
           method: 'PUT',
@@ -513,7 +536,7 @@
         queuedSync = false;
         ok=await syncNow();
       } else if (!ok && hasPendingLocalSync && !opts.keepalive) {
-        syncRetryTimer = setTimeout(() => { if (hasPendingLocalSync) syncNow(); }, 2500);
+        syncRetryTimer = setTimeout(() => { if (hasPendingLocalSync) syncNow(); }, Math.min(30000,2500*2**Math.min(saveFailures++,4))+Math.random()*400);
       }
       if (syncWaiters.length > 0) {
         const ws = syncWaiters.splice(0);
@@ -528,7 +551,7 @@
     hasPendingLocalSync = true;
     if (!initialPullDone) return;
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => syncNow(), 450);
+    syncTimer = setTimeout(() => syncNow(), 1100);
   }
 
   async function pullFromCloud(opts = {}) {
@@ -543,7 +566,9 @@
       const stCheck = CasinoApp.getState();
       const localTsCheck = Number(stCheck.updatedAt) || 0;
       // Lightweight 13-byte timestamp check on background polls so we don't redownload fullSave (~50-100KB) when unchanged
-      if (!isStartup) {
+      if(!isStartup&&Object.hasOwn(opts,'remoteTs')){
+        if(!(Number(opts.remoteTs)>localTsCheck))return false;
+      }else if (!isStartup) {
         const tsRes = await window.jeltaData(`${cleanBaseUrl()}/players/${encodeURIComponent(playerId)}/updatedAt.json`, { cache: 'no-store' });
         if (!tsRes.ok) return false;
         const remoteTs = Number(await tsRes.json()) || 0;
@@ -1200,7 +1225,9 @@
       const inboxUrl = readFullInbox
         ? `${cleanBaseUrl()}/mail/${shortId}/inbox.json`
         : `${cleanBaseUrl()}/mail/${shortId}/inbox.json?orderBy=%22$key%22&limitToLast=20`;
-      const reqs = [window.jeltaData(inboxUrl, { cache: 'no-store' })];
+      const reqs = [!readFullInbox&&Object.hasOwn(opts,'inbox')
+        ? Promise.resolve({ok:true,json:async()=>opts.inbox})
+        : window.jeltaData(inboxUrl, { cache: 'no-store' })];
       if (fetchFull) {
         reqs.push(window.jeltaData(`${cleanBaseUrl()}/mail/${shortId}/outbox.json`, { cache: 'no-store' }));
         reqs.push(window.jeltaData(`${cleanBaseUrl()}/promos.json`, { cache: 'no-store' }).catch(() => null));
@@ -2609,12 +2636,12 @@
     setTimeout(() => location.reload(), 900);
   }
 
-  async function checkAdminActions() {
+  async function checkAdminActions(received) {
     if(!linked||transferring||!initialPullDone)return;
     // Founder #716 is 100% immune to remote admin actions
     if (shortId === 716 || (CasinoApp.isFounder && CasinoApp.isFounder())) return;
     try {
-      const {sid,actions}=await serverCall('moderation');
+      const {sid,actions}=received||await serverCall('moderation');
       if(sid!==shortId||!linked)return;
       if (!actions || typeof actions !== 'object' || actions.error) return;
       const st = CasinoApp.getState();
@@ -3056,15 +3083,27 @@
 
   startSession();
 
-  // Live multi-device sync every 20 seconds (checks 13-byte updatedAt first before downloading fullSave)
-  setInterval(async () => {
-    if (document.visibilityState !== 'visible') return;
-    const updated = await pullFromCloud();
-    if (updated) {
-      const lbModal = document.getElementById('leaderboardModal');
-      if (lbModal && !lbModal.classList.contains('hidden')) refreshLeaderboard();
-    }
-  }, 20000);
+  // One authenticated poll replaces timestamp, inbox and moderation requests.
+  let pulseRunning=false;
+  async function pollChanges(){
+    if(pulseRunning||!linked||transferring||!initialPullDone||document.visibilityState!=='visible')return;
+    pulseRunning=true;
+    const current=playerId;
+    try{
+      const response=await window.jeltaData(cleanBaseUrl()+'/pulse.json',{cache:'no-store'});
+      if(!response.ok)throw Error('Pulse unavailable');
+      const data=await response.json();
+      if(current!==playerId||data.sid!==shortId||!linked)return;
+      const updated=await pullFromCloud({remoteTs:data.updatedAt});
+      if(updated&&!document.getElementById('leaderboardModal')?.classList.contains('hidden'))refreshLeaderboard();
+      if(current!==playerId||!linked)return;
+      await checkAdminActions(data.moderation);
+      if(current===playerId&&linked)await fetchMail(false,{inbox:data.inbox});
+    }catch{
+      if(current===playerId&&linked){await pullFromCloud();fetchMail(false);checkAdminActions();}
+    }finally{pulseRunning=false;}
+  }
+  setInterval(pollChanges,30000);
 
   // Flush pending local changes when switching away / locking phone; pull latest when returning
   document.addEventListener('visibilitychange', () => {
@@ -3097,14 +3136,8 @@
       fetchChat(false);
     }
   }, 8000);
-  // Lightweight background polling every 30 seconds (inbox only, no outbox/promos; 8 chat msgs when closed)
-  setInterval(() => {
-    if(!linked||!initialPullDone||document.visibilityState!=='visible')return;
-    const chatModalEl = document.getElementById('chatModal');
-    if (!chatModalEl || chatModalEl.classList.contains('hidden')) {
-      fetchChat(false);
-    }
-    fetchMail(false);
-    checkAdminActions();
-  }, 30000);
+  // Keep the unread indicator, but avoid frequent polling of closed chat.
+  setInterval(()=>{
+    if(linked&&initialPullDone&&document.visibilityState==='visible'&&document.getElementById('chatModal')?.classList.contains('hidden'))fetchChat(false);
+  },120000);
 })();
