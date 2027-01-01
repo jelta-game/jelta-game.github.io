@@ -59,6 +59,7 @@
   gate.addEventListener('cancel',e=>e.preventDefault());
   let linked=false,connecting=false,transferring=false;
   function gateState(message,label,action){
+    gate.classList.toggle('gate-operation',transferring);
     gateText.textContent=message;
     gateBtn.hidden=!action;
     gateBtn.disabled=!action;
