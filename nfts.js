@@ -1,5 +1,6 @@
 // Aristocratic Egg Avatars, Collectible NFT Eggs Shop, Pinning (up to 3), Holographic Inspector & Balanced NFT Cases
 (() => {
+  let bronzeUpgSpinning = false;
   // ==================== 8 CLASSIC + 6 PREMIUM DETAILED EGG AVATARS (10 000 🥚) ====================
   const AVATAR_PREMIUM_COST = 10000;
   const AVATARS = [
@@ -3443,6 +3444,7 @@
   }
 
   function renderInventory() {
+    if (bronzeUpgSpinning) return;
     ensureAllSerials();
     const st = CasinoApp.getState();
     const items=inventoryRows(st.nfts);
@@ -3739,7 +3741,14 @@
       }
       const items=Array.from(baseByUid.keys());
       const choice={items,bases:Object.fromEntries(baseByUid)};
-      const receipt=await window.CasinoCloud?.trade({action:'round',game:'improve',choice,bet:totalCost});
+      bronzeUpgSpinning = true;
+      let receipt;
+      try {
+        receipt=await window.CasinoCloud?.trade({action:'round',game:'improve',choice,bet:totalCost});
+      } finally {
+        bronzeUpgSpinning = false;
+        if(!receipt)renderInventory();
+      }
       if(!receipt)return;
       const totalValue=receipt.outcome.value;
       const results=CasinoApp.getState().nfts.filter(it=>baseByUid.has(it.uid)).map(item=>({
@@ -3866,7 +3875,6 @@
 
   // ==================== BRONZE STRIPE 100-MODEL UPGRADE MODAL & IN-CARD ROULETTE ====================
   let pendingBronzeUpgItem = null;
-  let bronzeUpgSpinning = false;
   const bronzeUpgModalEl = document.getElementById('bronzeUpgradeModal');
   const bronzeUpgModalBox = document.getElementById('bronzeUpgModalBox');
   const bronzeUpgBackBtn = document.getElementById('bronzeUpgBackBtn');
@@ -4004,7 +4012,7 @@
     const scroll = !opts || opts.scroll !== false;
     const playTicks = !opts || opts.playTicks !== false;
     return new Promise(resolve => {
-      if (!cardEl || !window.CasinoNftBackdrops || !window.CasinoBronzeUpgrades) {
+      if (!cardEl?.isConnected || !winner || !window.CasinoNftBackdrops || !window.CasinoBronzeUpgrades) {
         resolve();
         return;
       }
@@ -4027,7 +4035,11 @@
 
       const allBgs = window.CasinoNftBackdrops.BACKDROPS;
       const modelSys = getUpgradeSystem(winner.upgradeBase || 'bronze_stripe');
-      const allModels = modelSys.CATALOG_ENTRIES;
+      const allModels = modelSys?.CATALOG_ENTRIES;
+      if (!allBgs?.length || !allModels?.length) {
+        resolve();
+        return;
+      }
       const winBg = window.CasinoNftBackdrops.getBackdrop(winBgId) || allBgs[0];
       const getGrad = bg => window.CasinoNftBackdrops.getBackdropGradient
         ? window.CasinoNftBackdrops.getBackdropGradient(bg)
@@ -4144,7 +4156,10 @@
   }
 
   function runInCardBronzeUpgradeAnimation(cardEl, burnedBronze, winner, upgradedInst, cost) {
-    animateCardBronzeUpgrade(cardEl, winner, upgradedInst.backdropId || null, { scroll: true, playTicks: true }).then(() => {
+    animateCardBronzeUpgrade(cardEl, winner, upgradedInst.backdropId || null, { scroll: true, playTicks: true }).catch(error => {
+      console.warn('NFT upgrade animation failed',error);
+    }).then(() => {
+      bronzeUpgSpinning = false;
       renderProfileHeader();
       renderInventory();
       renderExplorer();
@@ -4166,6 +4181,7 @@
       CasinoApp.recordGame(gameLabel, `${baseLabel} #${burnedBronze.serial} → ${winner.name} (${winner.chancePct})`, cost + baseCost, quote.grossPrice, true);
       CasinoApp.toast(`⚒️ Улучшено! ${winner.name} #${burnedBronze.serial} (${winner.chancePct} • ${cardPriceText(winner, quote)})`, 'win');
       openHoloInspector(winner, burnedBronze.serial, upgradedInst.backdropId || null);
+    }).finally(() => {
       pendingBronzeUpgItem = null;
       bronzeUpgSpinning = false;
       CasinoApp.setGameActive('bronzeupg', false);
@@ -4186,7 +4202,14 @@
     }
     const burnedBronze=st.nfts[itemIdx],uid=burnedBronze.uid;
     const cardEl=invGrid?.querySelector('.nft-card[data-uid="'+CSS.escape(uid)+'"]');
-    const receipt=await window.CasinoCloud?.trade({action:'round',game:'improve',choice:{items:[uid],bases:{[uid]:baseId}},bet:cost});
+    bronzeUpgSpinning = true;
+    let receipt;
+    try {
+      receipt=await window.CasinoCloud?.trade({action:'round',game:'improve',choice:{items:[uid],bases:{[uid]:baseId}},bet:cost});
+    } finally {
+      bronzeUpgSpinning = false;
+      if(!receipt)renderInventory();
+    }
     if(!receipt)return;
     const upgradedInst=receipt.player.fullSave.nfts.find(n=>n.uid===uid);
     const winner=getNftDef(upgradedInst.id);
