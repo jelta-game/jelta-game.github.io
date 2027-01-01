@@ -2002,6 +2002,7 @@ async function tradeAssets(env,actor,body){
   const balance=s.balance+delta;
   if(!Number.isSafeInteger(balance)||balance<0)return tradeFail();
   const nfts=current.filter(x=>!remove.has(x.uid));
+  if(current.length-nfts.length!==remove.size)return tradeFail();
   for(const item of add){
     if(nfts.some(x=>sameAsset(item,x)))return tradeFail();
     nfts.push({...assetRef(item),uid:'nft_'+now+'_'+txSuffix(),holdAt:now,receivedAt:now,unseen:true});
@@ -2332,6 +2333,17 @@ function cacheWrite(path,tag,data){
   if(recentWrites.size>=8)recentWrites.delete(recentWrites.keys().next().value);
   recentWrites.set(path,{tag,data,time:Date.now()});
 }
+function inventoryConflict(old,s){
+  if(!old||old.nfts===s.nfts)return false;
+  const before=asList(old.nfts),after=asList(s.nfts);
+  if(s.nfts!=null&&!Array.isArray(s.nfts))return true;
+  if(!before.length)return false;
+  const stale=s.saveRev<=old.saveRev;
+  if(!stale&&after.length>=before.length)return false;
+  const ids=new Set(after.map(n=>n.uid)),keys=new Set(after.map(n=>n.id+'#'+n.serial));
+  const silent=old.gameHistory?.[0]?.t===s.gameHistory?.[0]?.t;
+  return before.some(n=>!ids.has(n.uid)&&(stale||(silent&&keys.has(n.id+'#'+n.serial))));
+}
 function unpackSave(value,prior){
   if(!value?.changes)return value;
   if(!prior?.fullSave||!Array.isArray(value.remove)||typeof value.changes!=='object'||Array.isArray(value.changes))return null;
@@ -2424,7 +2436,7 @@ async function dataApi(env,actor,body,ctx){
     const prior=rec.data,old=prior?.fullSave;
     if(ban===true||prior?.banned||prior?.revoked)return apiResult(403);
     if(rec.tag!==tag||prior?.duelLock?.until>Date.now()||prior&&(prior.id!==me.pid||+prior.shortId!==me.sid||!old)||
-       (old?.transferSeq||0)!==(s.transferSeq||0)||(old?.duelNet||0)!==(s.duelNet||0)||s.saveRev<(old?.saveRev||0))return apiResult(412);
+       (old?.transferSeq||0)!==(s.transferSeq||0)||(old?.duelNet||0)!==(s.duelNet||0)||s.saveRev<(old?.saveRev||0)||inventoryConflict(old,s))return apiResult(412);
     const clean=select(value,'id shortId nick avatarId pinnedIds balance peakBalance gamesPlayed saveRev achievementsCount createdAt fullSave updatedAt');
     if(prior){
       for(const field of ['lastHoldUpdate','lastDuelUpdate','createdAt','eggPayments','eggRefundDebt'])if(Object.hasOwn(prior,field))clean[field]=prior[field];
