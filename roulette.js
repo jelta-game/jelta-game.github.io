@@ -101,11 +101,10 @@
 
   function placeBetOnCell(cell, amount) {
     if (spinning || !cell) return false;
-    if (CasinoApp.getBalance() < amount) {
+    if (CasinoApp.getBalance() < totalBetAmount()+amount) {
       CasinoApp.toast('Недостаточно яиц для этой фишки! 🥚', 'error');
       return false;
     }
-    if (!CasinoApp.spend(amount)) return false;
 
     CasinoAudio.chip();
     const key = `${cell.dataset.betType}:${cell.dataset.betVal}`;
@@ -248,7 +247,6 @@
     if (amt > 0) {
       bets.delete(key);
       betHistoryStack = betHistoryStack.filter(item => item.key !== key);
-      CasinoApp.credit(amt, false);
       CasinoAudio.chip();
       renderBets();
     }
@@ -262,7 +260,6 @@
     const next = Math.max(0, cur - last.amount);
     if (next === 0) bets.delete(last.key);
     else bets.set(last.key, next);
-    CasinoApp.credit(last.amount, false);
     CasinoAudio.chip();
     renderBets();
   });
@@ -275,11 +272,10 @@
     }
     let need = 0;
     lastRoundBets.forEach(v => need += v);
-    if (CasinoApp.getBalance() < need) {
+    if (CasinoApp.getBalance() < totalBetAmount()+need) {
       CasinoApp.toast('Недостаточно яиц для повтора ставки! 🥚', 'error');
       return;
     }
-    if (!CasinoApp.spend(need)) return;
     lastRoundBets.forEach((v, k) => {
       bets.set(k, (bets.get(k) || 0) + v);
       betHistoryStack.push({ key: k, amount: v });
@@ -294,7 +290,6 @@
     if (refund > 0) {
       bets.clear();
       betHistoryStack = [];
-      CasinoApp.credit(refund, false);
       CasinoAudio.chip();
       renderBets();
     }
@@ -304,11 +299,10 @@
     if (spinning) return;
     const need = totalBetAmount();
     if (need === 0) return;
-    if (CasinoApp.getBalance() < need) {
+    if (CasinoApp.getBalance() < totalBetAmount()+need) {
       CasinoApp.toast('Недостаточно яиц для удвоения ставок! 🥚', 'error');
       return;
     }
-    if (!CasinoApp.spend(need)) return;
     bets.forEach((v, k) => {
       bets.set(k, v * 2);
       betHistoryStack.push({ key: k, amount: v });
@@ -455,7 +449,7 @@
     rebetBtn.disabled = disabled;
   }
 
-  spinBtn.addEventListener('click', () => {
+  spinBtn.addEventListener('click', async () => {
     if (spinning) return;
     const betTotal = totalBetAmount();
     if (betTotal === 0) {
@@ -467,34 +461,10 @@
     spinning = true;
     setControlsDisabled(true);
 
-    let winningIndices = [];
-    let bestPayout = 0;
-    let bestIndices = [];
-    let worstPayout = Infinity;
-    let worstIndices = [];
-    for (let i = 0; i < WHEEL_ORDER.length; i++) {
-      const p = evaluateBets(WHEEL_ORDER[i]);
-      if (p > 0) {
-        winningIndices.push(i);
-        if (p > bestPayout) {
-          bestPayout = p;
-          bestIndices = [i];
-        } else if (p === bestPayout) {
-          bestIndices.push(i);
-        }
-      }
-      if (p < worstPayout) {
-        worstPayout = p;
-        worstIndices = [i];
-      } else if (p === worstPayout) {
-        worstIndices.push(i);
-      }
-    }
-    const winChancePct = Math.max(2.7, (winningIndices.length / WHEEL_ORDER.length) * 100);
-
-    let winIndex = Math.floor(Math.random() * WHEEL_ORDER.length);
-
-    const winNum = WHEEL_ORDER[winIndex];
+    const round=await window.CasinoCloud?.trade({action:'round',game:'roulette',choice:Array.from(bets),bet:betTotal});
+    if(!round){spinning=false;setControlsDisabled(false);return}
+    const winChancePct=Math.max(2.7,WHEEL_ORDER.filter(n=>evaluateBets(n)>0).length*100/WHEEL_ORDER.length);
+    const winNum=round.outcome,winIndex=WHEEL_ORDER.indexOf(winNum);
     const slice = (Math.PI * 2) / WHEEL_ORDER.length;
 
     const targetMod = ((-winIndex * slice) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
@@ -524,16 +494,15 @@
       if (t < 1) {
         requestAnimationFrame(animate);
       } else {
-        finishSpin(winNum, betTotal, winChancePct);
+        finishSpin(winNum, betTotal, winChancePct, round.payout);
       }
     }
 
     requestAnimationFrame(animate);
   });
 
-  function finishSpin(winNum, betTotal, winChancePct) {
+  function finishSpin(winNum, betTotal, winChancePct, payout) {
     const col = getColor(winNum);
-    const payout = evaluateBets(winNum);
 
     let numEl = resultBadge.querySelector('.res-num');
     const subEl = resultBadge.querySelector('.res-sub');
@@ -563,10 +532,8 @@
     if (lastWinEl) lastWinEl.textContent = CasinoApp.formatNum(payout);
 
     if (winNum===0 && payout===betTotal && !bets.has('number:0')) {
-      CasinoApp.credit(payout, false);
       subEl.textContent = 'Зеро • возврат групповых ставок';
     } else if (payout > 0) {
-      CasinoApp.credit(payout, true);
       CasinoApp.celebrateWin(winChancePct);
       subEl.textContent = `${colRu} • Выигрыш +${CasinoApp.formatNum(payout)}`;
       CasinoApp.toast(`Рулетка: выпало ${winNum} (${colRu})! Выигрыш +${CasinoApp.formatNum(payout)} яиц! 🥚`, 'win');
@@ -575,7 +542,7 @@
       subEl.textContent = `${colRu} • Ставка не сыграла`;
     }
 
-    CasinoApp.recordGame('Рулетка', `выпало ${winNum} (${colRu})`, betTotal, payout);
+    CasinoApp.recordGame('Рулетка', `выпало ${winNum} (${colRu})`, betTotal, payout, true);
 
     bets.clear();
     betHistoryStack = [];
