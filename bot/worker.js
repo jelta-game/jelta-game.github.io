@@ -1827,6 +1827,138 @@ const assetRef=x=>({id:x.id,serial:x.serial,backdropId:x.backdropId||null});
 const sameAsset=(a,b)=>a.id===b.id&&a.serial===b.serial;
 const txSuffix=()=>crypto.randomUUID().replaceAll('-','').slice(0,8);
 const tradeFail=()=>apiResult(409);
+const serverSlots=(()=>{
+  const SYMBOLS = [
+    { id: 'seven', name: 'Семёрка',        tripleProb: 1.0, tripleMult: 16.05,  pairProb: 2.5, pairMult: 1.8 },
+    { id: 'melon', name: 'Арбуз',          tripleProb: 1.5, tripleMult: 9,   pairProb: 3.5, pairMult: 1.2 },
+    { id: 'apple', name: 'Зелёное яблоко', tripleProb: 2.0, tripleMult: 6.5, pairProb: 4.5, pairMult: 0.85 },
+    { id: 'grape', name: 'Виноград',       tripleProb: 3.0, tripleMult: 4.5, pairProb: 5.5, pairMult: 0.6 },
+    { id: 'plum',  name: 'Слива',          tripleProb: 4.0, tripleMult: 3.0, pairProb: 6.5, pairMult: 0.45 },
+    { id: 'ban',   name: 'Банан',          tripleProb: 6.0, tripleMult: 1.8, pairProb: 8.0, pairMult: 0.3 }
+  ];
+
+  function rollOutcome() {
+    let r = duelRandom(200) / 2;
+    for (const s of SYMBOLS) {
+      if (r < s.tripleProb) {
+        return { kind: 'triple', sym: s, mult: s.tripleMult, prob: s.tripleProb, reels: [s.id, s.id, s.id] };
+      }
+      r -= s.tripleProb;
+    }
+    for (const s of SYMBOLS) {
+      if (r < s.pairProb) {
+        const others = SYMBOLS.filter(x => x.id !== s.id);
+        const odd = others[duelRandom(others.length)].id;
+        const arr = [s.id, s.id, odd];
+        // Shuffle positions so pairs appear in any order!
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = duelRandom((i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return { kind: 'pair', sym: s, mult: s.pairMult, prob: s.pairProb, reels: arr };
+      }
+      r -= s.pairProb;
+    }
+    // Losing spin: pick 3 completely distinct symbols so it never looks like a pair or triple!
+    const pool = [...SYMBOLS];
+    const picked = [];
+    for (let i = 0; i < 3; i++) {
+      const idx = duelRandom(pool.length);
+      picked.push(pool.splice(idx, 1)[0].id);
+    }
+    return { kind: 'lose', sym: null, mult: 0, prob: 52, reels: picked };
+  }
+
+  return rollOutcome;
+})();
+const serverPlinko=(()=>{
+  const TABLES = {
+    8: {
+      low:  [5.6, 2.1, 1.1, 1.0, 0.5, 1.0, 1.1, 2.1, 5.6],
+      med:  [13, 3.0, 1.3, 0.7, 0.4, 0.7, 1.3, 3.0, 13],
+      high: [29, 4.0, 1.5, 0.3, 0.2, 0.3, 1.5, 4.0, 29]
+    },
+    12: {
+      low:  [10, 3.0, 1.6, 1.4, 1.1, 1.0, 0.5, 1.0, 1.1, 1.4, 1.6, 3.0, 10],
+      med:  [33, 11, 4.0, 2.0, 1.1, 0.6, 0.3, 0.6, 1.1, 2.0, 4.0, 11, 33],
+      high: [170, 24, 8.1, 2.0, 0.7, 0.2, 0.2, 0.2, 0.7, 2.0, 8.1, 24, 170]
+    },
+    16: {
+      low:  [16, 9.0, 2.0, 1.4, 1.4, 1.2, 1.1, 1.0, 0.5, 1.0, 1.1, 1.2, 1.4, 1.4, 2.0, 9.0, 16],
+      med:  [110, 41, 10, 5.0, 3.0, 1.5, 1.0, 0.5, 0.3, 0.5, 1.0, 1.5, 3.0, 5.0, 10, 41, 110],
+      high: [1000, 130, 26, 9.0, 4.0, 2.0, 0.2, 0.2, 0.2, 0.2, 0.2, 2.0, 4.0, 9.0, 26, 130, 1000]
+    }
+  };
+
+  // Each left/right path is equally likely. Normalize by its binomial mass.
+  for (const [count,levels] of Object.entries(TABLES)) {
+    for (const table of Object.values(levels)) {
+      let paths=1, sum=0;
+      table.forEach((value,k)=>{
+        sum+=paths*value;
+        paths=paths*(count-k)/(k+1);
+      });
+      for(let k=0;k<table.length;k++) table[k]*=2**count/sum;
+    }
+  }
+  return TABLES;
+})();
+// One atomic profile write. Never reveal an outcome before the write succeeds.
+async function settleRound(path,p,tag,{game,choice,bet,rev},now,env,ctx){
+  const s=p.fullSave;
+  if(!Number.isSafeInteger(rev)||rev<0||rev>=Number.MAX_SAFE_INTEGER||
+     !Number.isSafeInteger(bet)||bet<1||bet>s.balance||bet>Math.floor(Number.MAX_SAFE_INTEGER/12))return apiResult(400);
+  let name,detail,win,mult,outcome;
+  if(game==='coin'&&['white','yolk'].includes(choice)){
+    name='Желток и Белок';
+    outcome=duelRandom(2)?'white':'yolk';
+    win=outcome===choice;mult=2;
+    detail=outcome==='white'?'Белок':'Желток';
+  }else if(game==='cups'&&[0,1,2].includes(choice)){
+    name='Напёрстки';outcome=duelRandom(3);win=choice===outcome;mult=3;
+    detail='Скорлупка №'+(outcome+1);
+  }else if(game==='dice'&&['under7','over7','exact7','double','even','odd'].includes(choice)){
+    name='Кубики';
+    const a=1+duelRandom(6),b=1+duelRandom(6),sum=a+b;
+    outcome=[a,b];
+    [win,mult,detail]={
+      under7:[sum<7,2.4,'Меньше 7'],over7:[sum>7,2.4,'Больше 7'],
+      exact7:[sum===7,6,'Ровно 7'],double:[a===b,6,'Дубль'],
+      even:[sum%2===0,2,'Чётная'],odd:[sum%2===1,2,'Нечётная']
+    }[choice];
+    detail=a+'+'+b+'='+sum+' ('+detail+')';
+  }else if(game==='slots'){
+    name='Слоты';outcome=serverSlots();mult=outcome.mult;win=mult>0;
+    detail=win?(outcome.kind==='triple'?'3× ':'2× ')+outcome.sym.name:'Без совпадений';
+  }else if(game==='plinko'&&[8,12,16].includes(choice?.rows)&&['low','med','high'].includes(choice.risk)){
+    name='Плинко';outcome=Array.from({length:choice.rows},()=>duelRandom(2));
+    mult=serverPlinko[choice.rows][choice.risk][outcome.reduce((a,b)=>a+b,0)];
+    win=true;detail=choice.rows+' рядов';
+  }else return apiResult(400);
+  const gross=win?bet*mult:0;
+  const payout=Math.floor(gross)+Number(duelRandom(1e9)<(gross%1)*1e9);
+  const balance=s.balance-bet+payout,totalWon=money(s.totalWon)+(mult>=1?payout:0);
+  const saveRev=rev+1,transferSeq=money(s.transferSeq)+1,gamesPlayed=money(s.gamesPlayed)+1;
+  const duelNet=(s.duelNet||0)+payout-bet;
+  if(![balance,totalWon,transferSeq,gamesPlayed,duelNet].every(Number.isSafeInteger))return apiResult(409);
+  const updatedAt=Math.max(now,Number(p.updatedAt||0)+1),peakBalance=Math.max(balance,money(p.peakBalance),money(s.peakBalance));
+  const op={game:name,detail:detail+(win?' ×'+Number(mult.toFixed(3)):' · мимо'),t:now,bet,payout,duelId:crypto.randomUUID()};
+  const next={...s,balance,totalWon,gamesPlayed,saveRev,transferSeq,duelNet,updatedAt,peakBalance,
+    totalOperations:money(s.totalOperations)+1,gameHistory:[op,...asList(s.gameHistory)].slice(0,100),
+    history:[...asList(s.history),{t:now,bal:balance}].slice(-120)};
+  const player={...p,balance,gamesPlayed,saveRev,updatedAt,peakBalance,fullSave:next};
+  if(!await groupWrite(path,player,tag))return apiResult(409);
+  const publish=async()=>{
+    const key='leaderboard/'+p.shortId;
+    const card=await groupRead(key,true);
+    if(card.data?.shortId!==p.shortId||card.data.deletedAt||Number(card.data.updatedAt)>=updatedAt)return;
+    const row={...card.data,balance,peakBalance,gamesPlayed,updatedAt};
+    if(await groupWrite(key,row,card.tag))await updateViews(env,{[key]:true});
+  };
+  const pending=publish().catch(()=>console.warn('Round leaderboard refresh deferred'));
+  if(ctx?.waitUntil)ctx.waitUntil(pending);else await pending;
+  return apiResult(200,{outcome,payout,seq:transferSeq,player:{id:p.id,balance,updatedAt,saveRev,fullSave:next}});
+}
 const archivedSids=new Set([157,172,178,249,258,261,329,395,422,450,499,511,543,579,584,607,658,681,693,773,795,800,805,873,897,973]);
 async function sellerKey(pid){
   return snapshotDigest(new TextEncoder().encode('jelta:market:v1:'+pid));
@@ -1837,7 +1969,7 @@ async function validSeller(db,lot,me){
   if(!owner?.pid)return false;
   return lot.sellerKey===await sellerKey(owner.pid);
 }
-async function tradeAssets(env,actor,body){
+async function tradeAssets(env,actor,body,ctx){
   const me=await accountByActor(env.JELTA_NOTIFY,actor);
   if(!me)return apiResult(403);
   const {action,rev,id,price}=body;
@@ -1846,6 +1978,7 @@ async function tradeAssets(env,actor,body){
   const p=rec.data,s=p?.fullSave;
   if(!s||p.id!==me.pid||p.shortId!==me.sid||p.revoked||p.banned||ban===true||p.duelLock?.until>now||
     s.saveRev!==rev||p.balance!==s.balance||!Number.isSafeInteger(s.balance)||s.balance<0)return tradeFail();
+  if(action==='round')return settleRound(path,p,rec.tag,body,now,env,ctx);
   if(actor!==ADMIN_USER_ID&&!(s.gamesPlayed>=100)&&!['unlist','declined','cancelled','redeem','receive'].includes(action))return apiResult(403);
   const current=asList(s.nfts),remove=new Set(),add=[],patch={},locks=[{path,...rec}],result={};
   let delta=0,detail='',game='Маркет NFT';
@@ -2498,7 +2631,7 @@ async function privateApi(request,env,route,ctx){
     const {actor,body,error}=await readMiniBody(request,env,route==='/api/data'?2800000:48000);
     if(error)return apiResult(error);
     if(route==='/api/data')return await dataApi(env,actor,body,ctx);
-    if(route==='/api/trade')return await tradeAssets(env,actor,body);
+    if(route==='/api/trade')return await tradeAssets(env,actor,body,ctx);
     if(route==='/api/send')return await sendAssets(env,actor,body);
     if(route==='/api/session')return await sessionApi(env,actor,body.create===true);
     return await moderationApi(env,actor,body);
