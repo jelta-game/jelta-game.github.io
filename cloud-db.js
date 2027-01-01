@@ -61,7 +61,7 @@
   function gateState(message,label,action){
     gate.classList.toggle('gate-operation',transferring);
     gate.classList.toggle('gate-operation-wait',transferring&&!action);
-    gateText.textContent=message;
+    gateText.textContent=transferring&&!action?'Подтверждаю операцию…':message;
     gateBtn.hidden=!action;
     gateBtn.disabled=!action;
     gateBtn.textContent=label||'';
