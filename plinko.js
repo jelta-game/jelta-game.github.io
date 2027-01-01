@@ -72,19 +72,21 @@
     return { x: startX + idx * colGap, y: bottomY + 24, w: colGap - 4 };
   }
 
-  function dropEgg() {
+  async function dropEgg() {
     const bet = Math.floor(Number(betInput.value) || 0);
     if (bet <= 0) {
       CasinoApp.toast('Введите корректную ставку', 'error');
       return;
     }
-    if (!CasinoApp.spend(bet)) {
+    if (bet>CasinoApp.getBalance()) {
       CasinoApp.toast('Недостаточно золотых яиц', 'error');
       return;
     }
 
     // Decide path of left(0)/right(1) bounces
-    const dirs = Array.from({length:rows}, () => Math.random()<0.5 ? 1 : 0);
+    const round=await window.CasinoCloud?.trade({action:'round',game:'plinko',choice:{risk,rows},bet});
+    if(!round)return;
+    const dirs=round.outcome;
 
     const bucketIdx = dirs.reduce((a, b) => a + b, 0);
     const mult = TABLES[rows][risk][bucketIdx];
@@ -111,6 +113,7 @@
       bet,
       bucketIdx,
       mult,
+      payout:round.payout,
       rowsAtDrop: rows,
       riskAtDrop: risk,
       waypoints,
@@ -124,11 +127,11 @@
   }
 
   function finishBall(ball) {
-    const payout = CasinoApp.fairRound(ball.bet * ball.mult);
+    const payout = ball.payout;
     bucketFlashes.set(ball.bucketIdx, performance.now());
 
     if (payout > 0) {
-      CasinoApp.credit(payout, ball.mult >= 1);
+      
     }
 
     if (ball.mult >= 10) {
@@ -147,7 +150,7 @@
     recentEl.prepend(pill);
     while (recentEl.children.length > 12) recentEl.lastElementChild.remove();
 
-    CasinoApp.recordGame('Плинко', `×${+ball.mult.toFixed(3)} (${ball.rowsAtDrop} рядов)`, ball.bet, payout);
+    CasinoApp.recordGame('Плинко', `×${+ball.mult.toFixed(3)} (${ball.rowsAtDrop} рядов)`, ball.bet, payout, true);
   }
 
   function bucketColor(m) {
@@ -286,14 +289,15 @@
     if (e.detail && e.detail.tab === 'plinko') wakePlinko();
   });
 
-  dropBtn.addEventListener('click', () => {
-    dropEgg();
+  dropBtn.addEventListener('click', async () => {
+    dropBtn.disabled=true;
+    try{await dropEgg()}finally{dropBtn.disabled=false}
     wakePlinko();
   });
 
   document.querySelectorAll('#plinkoRiskRow .btn-preset').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (balls.length > 0) return;
+      if (dropBtn.disabled || balls.length > 0) return;
       CasinoAudio.chip();
       risk = btn.dataset.risk;
       wakePlinko();
@@ -303,7 +307,7 @@
 
   document.querySelectorAll('#plinkoRowsRow .btn-preset').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (balls.length > 0) return;
+      if (dropBtn.disabled || balls.length > 0) return;
       CasinoAudio.chip();
       rows = Number(btn.dataset.rows);
       wakePlinko();
